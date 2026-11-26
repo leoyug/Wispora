@@ -14,6 +14,7 @@
   --color-canvas: #f4f1ed;
   --color-surface: #ffffff;
   --color-surface-secondary: #f6f5f4;
+  --color-surface-selected-subtle: #faf9f9;
   --color-surface-subtle: #f6f5f4;
   --color-surface-hover: rgb(46 46 46 / 6%);
   --color-surface-muted: #e8e3db;
@@ -164,6 +165,7 @@
     --color-canvas: color(display-p3 0.95479 0.94549 0.93104);
     --color-surface: color(display-p3 1 1 1);
     --color-surface-secondary: color(display-p3 0.96401 0.96091 0.95728);
+    --color-surface-selected-subtle: color(display-p3 0.98021 0.9785 0.9765);
     --color-surface-subtle: color(display-p3 0.96401 0.96091 0.95728);
     --color-surface-hover: color(display-p3 0.18039 0.18039 0.18039 / 6%);
     --color-surface-muted: color(display-p3 0.90636 0.89086 0.86205);

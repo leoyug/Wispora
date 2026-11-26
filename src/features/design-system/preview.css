@@ -37,6 +37,7 @@
 .form-preview .field:nth-child(3) { grid-column: 1 / -1; }
 .card-preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
 .card-layout-specimens { display: grid; gap: 28px; }
+.card-layout-specimens > .button { justify-self: start; }
 .card-layout-specimens > div { display: grid; gap: 10px; }
 .card-layout-specimens > div > span { color: var(--color-muted); font-size: var(--text-caption); }
 .compact-preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

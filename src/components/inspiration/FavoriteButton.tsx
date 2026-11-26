@@ -1,6 +1,7 @@
 import { RiBookmarkFill, RiBookmarkLine } from "@remixicon/react";
 import type { CSSProperties } from "react";
 import { t } from "@/src/i18n/ui";
+import { cn } from "@/src/lib/cn";
 
 interface FavoriteButtonProps {
   isFavorite: boolean;
@@ -14,11 +15,12 @@ interface FavoriteButtonProps {
  * acknowledge starring, matching the supplied like-button reference.
  */
 export function FavoriteButton({ isFavorite, onToggle, showLabel = false }: FavoriteButtonProps) {
+  const label = t("星标", "action");
   return (
     <button
-      className={`favorite-button${isFavorite ? " is-active" : ""}`}
+      className={cn("favorite-button", isFavorite && "is-active", showLabel && "has-label")}
       type="button"
-      aria-label={isFavorite ? t("取消星标") : t("添加星标")}
+      aria-label={showLabel ? label : isFavorite ? t("取消星标") : t("添加星标")}
       aria-pressed={isFavorite}
       onClick={(event) => {
         event.stopPropagation();
@@ -36,7 +38,7 @@ export function FavoriteButton({ isFavorite, onToggle, showLabel = false }: Favo
         <span className="favorite-spark" style={{ "--spark-x": "10px", "--spark-y": "3px" } as CSSProperties} />
         <span className="favorite-spark" style={{ "--spark-x": "0px", "--spark-y": "11px" } as CSSProperties} />
       </span>
-      {showLabel ? <span className="detail-status-label">{isFavorite ? t("已加星标") : t("星标")}</span> : null}
+      {showLabel ? <span className="favorite-button-label" aria-hidden="true">{label}</span> : null}
     </button>
   );
 }

@@ -4,7 +4,7 @@ import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
 import { CoverArt } from "./CoverArt";
 import { FavoriteButton } from "./FavoriteButton";
-import { ReadStatusButton } from "./ReadStatusButton";
+import { InspirationSourceIcon } from "./InspirationSourceIcon";
 import { getInspirationPresentation } from "./getInspirationPresentation";
 import { SiteIcon } from "./SiteIcon";
 import { TagSummary } from "./TagSummary";
@@ -14,12 +14,11 @@ interface InspirationListItemProps {
   variant?: "detail" | "compact";
   onOpen: () => void;
   onTagClick: (tag: string) => void;
-  onToggleRead?: () => void;
   onToggleFavorite: () => void;
   onContextMenu?: MouseEventHandler<HTMLElement>;
 }
 
-export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite, onToggleRead, onContextMenu, variant = "detail" }: InspirationListItemProps) {
+export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite, onContextMenu, variant = "detail" }: InspirationListItemProps) {
   const isCompact = variant === "compact";
   const hasCoverImage = Boolean(item.cover.image || item.cover.blob);
   const presentation = getInspirationPresentation(item);
@@ -36,7 +35,7 @@ export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite
     }}>
       {isCompact ? <>
         <div className="compact-list-info">
-          <SiteIcon item={item} />
+          <InspirationSourceIcon item={item} />
           <h2 className="compact-list-title" title={item.title}>{item.title}</h2>
         </div>
         <a className="card-url-link compact-list-url" href={item.url} target="_blank" rel="noreferrer" title={item.url} onClick={(event) => event.stopPropagation()}>
@@ -45,7 +44,7 @@ export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite
       </> : <>
         <div className="list-item-copy">
           <header className="list-item-source">
-            <SiteIcon item={item} />
+            <InspirationSourceIcon item={item} />
             <a className="card-url-link" href={item.url} target="_blank" rel="noreferrer" title={item.sourceLabel} onClick={(event) => event.stopPropagation()}>
               <span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" />
             </a>
@@ -56,7 +55,6 @@ export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite
         {item.kind === "website" && hasCoverImage ? <div className="list-item-cover"><CoverArt item={item} /></div> : null}
         {item.kind === "follow" ? <SiteIcon item={item} variant="avatar" /> : null}
         <div className="source-actions">
-          {item.kind === "article" && onToggleRead ? <ReadStatusButton isRead={item.isRead} onToggle={onToggleRead} /> : null}
           <FavoriteButton isFavorite={item.isFavorite} onToggle={onToggleFavorite} />
         </div>
       </>}
