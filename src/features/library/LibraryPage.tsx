@@ -7,6 +7,7 @@ import { capturePermissionPattern, importSavedUrls } from "@/src/features/import
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
 import { InspirationCard } from "@/src/components/inspiration/InspirationCard";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
+import { getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
 import { AppShell } from "@/src/components/layout/AppShell";
 import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
@@ -416,6 +417,11 @@ export function LibraryPage() {
     { id: "visit", label: t("访问网页"), icon: <RiExternalLinkLine size={16} />, onAction: () => window.open(contextItem.url, "_blank", "noopener,noreferrer") },
     { id: "copy", label: t("复制链接"), icon: <RiFileCopyLine size={16} />, onAction: () => copyLink(contextItem.url) },
     { id: "favorite", label: contextItem.isFavorite ? t("取消星标") : t("星标"), icon: contextItem.isFavorite ? <RiBookmarkFill size={16} /> : <RiBookmarkLine size={16} />, separatorBefore: true, onAction: () => toggleFavorite(contextItem.id) },
+    ...(contextItem.kind === "article" ? [{
+      id: "read",
+      ...getReadStatusAction(contextItem.isRead),
+      onAction: () => toggleRead(contextItem.id),
+    }] : []),
     { id: "tags", label: t("标签"), icon: <RiPriceTag3Line size={16} />, onAction: () => openDetail(contextItem.id, { editing: true, editFocus: "tags" }) },
     { id: "edit", label: t("编辑信息"), icon: <RiEditLine size={16} />, onAction: () => openDetail(contextItem.id, { editing: true }) },
     { id: "snapshot", label: t("查看快照"), icon: <RiTextSnippet size={16} />, separatorBefore: true, onAction: () => openDetail(contextItem.id, { mode: "snapshot" }) },
@@ -457,7 +463,7 @@ export function LibraryPage() {
           {liveItems === undefined ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>
           <div className="t-skel-content">
-            {liveItems !== undefined ? visibleItems.length ? (layoutMode === "list" || layoutMode === "compact-list") ? <div className="inspiration-list">{visibleItems.map((item) => <InspirationListItem key={item.id} item={item} variant={layoutMode === "compact-list" ? "compact" : "detail"} onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} onToggleRead={() => toggleRead(item.id)} />)}</div> : <div className={cn("inspiration-grid", layoutMode === "compact" && "is-compact")}>{visibleItems.map((item) => <InspirationCard key={item.id} item={item} layout={layoutMode} masonry onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} onToggleRead={() => toggleRead(item.id)} />)}</div> : <LibraryEmptyState
+            {liveItems !== undefined ? visibleItems.length ? (layoutMode === "list" || layoutMode === "compact-list") ? <div className="inspiration-list">{visibleItems.map((item) => <InspirationListItem key={item.id} item={item} variant={layoutMode === "compact-list" ? "compact" : "detail"} onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} />)}</div> : <div className={cn("inspiration-grid", layoutMode === "compact" && "is-compact")}>{visibleItems.map((item) => <InspirationCard key={item.id} item={item} layout={layoutMode} masonry onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} />)}</div> : <LibraryEmptyState
               kind={emptyStateKind}
               scope={activeScope}
               scopeTitle={viewTitle}

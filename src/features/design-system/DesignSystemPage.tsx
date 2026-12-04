@@ -6,6 +6,7 @@ import { buildDigest } from "@/src/domain/digest";
 import { DigestReadingRail } from "@/src/features/digest/DigestReadingRail";
 import { digestEntryAnchor } from "@/src/features/digest/readingNavigation";
 import { InspirationCard } from "@/src/components/inspiration/InspirationCard";
+import { ReadStatusButton } from "@/src/components/inspiration/ReadStatusButton";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
 import { LibraryLayoutSelect, type LibraryLayoutMode } from "@/src/components/inspiration/LibraryLayoutSelect";
@@ -52,11 +53,8 @@ function PreviewSection({ title, description, children }: { title: string; descr
 
 export function DesignSystemPage({ onBack }: { onBack: () => void }) {
   const [previewSearch, setPreviewSearch] = useState("");
-  const [readPreviewIds, setReadPreviewIds] = useState<string[]>([]);
-  const previewItems = inspirationItems.slice(0, 3).map((item) => ({ ...item, isRead: readPreviewIds.includes(item.id) }));
-  const togglePreviewRead = (id: string) => {
-    setReadPreviewIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
-  };
+  const [previewArticleRead, setPreviewArticleRead] = useState(false);
+  const previewItems = inspirationItems.slice(0, 3).map((item) => item.kind === "article" ? { ...item, isRead: previewArticleRead } : item);
   const [previewLayout, setPreviewLayout] = useState<LibraryLayoutMode>("cards");
   const [previewChipKeys, setPreviewChipKeys] = useState(new Set<string>(["title"]));
   const [checkedFields, setCheckedFields] = useState<string[]>(["title"]);
@@ -196,10 +194,11 @@ export function DesignSystemPage({ onBack }: { onBack: () => void }) {
 
         <PreviewSection title={t("内容卡片")} description={t("卡片与紧凑卡片复用领域卡片，列表使用 Figma 列表组件，并根据网站、文章和关注源调整内容结构。")}>
           <div className="card-layout-specimens">
-            <div><span>{t("卡片排列")}</span><div className="card-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="cards" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} onToggleRead={() => togglePreviewRead(item.id)} />)}</div></div>
-            <div><span>{t("紧凑卡片")}</span><div className="compact-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} onToggleRead={() => togglePreviewRead(item.id)} />)}</div></div>
+            <div><span>{t("卡片排列")}</span><div className="card-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="cards" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
+            <div><span>{t("紧凑卡片")}</span><div className="compact-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
             <div><span>{t("紧凑列表")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} variant="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
-            <div><span>{t("列表排列")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} onToggleRead={() => togglePreviewRead(item.id)} />)}</div></div>
+            <div><span>{t("列表排列")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
+            <ReadStatusButton isRead={previewArticleRead} onToggle={() => setPreviewArticleRead((current) => !current)} />
           </div>
         </PreviewSection>
 

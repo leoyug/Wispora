@@ -5,6 +5,7 @@ html[data-theme="dark"] {
   --color-canvas: #121212;
   --color-surface: #181818;
   --color-surface-secondary: #202020;
+  --color-surface-selected-subtle: #1f1f1f;
   --color-surface-subtle: #262626;
   --color-surface-hover: rgb(255 255 255 / 8%);
   --color-surface-muted: #2c2c2c;
@@ -53,6 +54,7 @@ html[data-theme="dark"] {
     --color-canvas: color(display-p3 0.07059 0.07059 0.07059);
     --color-surface: color(display-p3 0.09412 0.09412 0.09412);
     --color-surface-secondary: color(display-p3 0.12549 0.12549 0.12549);
+    --color-surface-selected-subtle: color(display-p3 0.12157 0.12157 0.12157);
     --color-surface-subtle: color(display-p3 0.14902 0.14902 0.14902);
     --color-surface-hover: color(display-p3 1 1 1 / 8%);
     --color-surface-muted: color(display-p3 0.17255 0.17255 0.17255);

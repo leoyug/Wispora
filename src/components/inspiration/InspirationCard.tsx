@@ -5,7 +5,7 @@ import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
 import { CoverArt } from "./CoverArt";
 import { FavoriteButton } from "./FavoriteButton";
-import { ReadStatusButton } from "./ReadStatusButton";
+import { InspirationSourceIcon } from "./InspirationSourceIcon";
 import { getArticleCardSummary, getInspirationPresentation } from "./getInspirationPresentation";
 import { SiteIcon } from "./SiteIcon";
 import { TagSummary } from "./TagSummary";
@@ -16,14 +16,13 @@ interface InspirationCardProps {
   item: LibraryItem;
   onOpen: () => void;
   onTagClick: (tag: string) => void;
-  onToggleRead?: () => void;
   onToggleFavorite?: () => void;
   onContextMenu?: MouseEventHandler<HTMLElement>;
   layout?: InspirationLayout;
   masonry?: boolean;
 }
 
-export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, onToggleRead, onContextMenu, layout = "cards", masonry = false }: InspirationCardProps) {
+export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, onContextMenu, layout = "cards", masonry = false }: InspirationCardProps) {
   const cardRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const presentation = getInspirationPresentation(item);
@@ -75,9 +74,8 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
         }
       }}>
         <header className="card-source-row">
-          <div><SiteIcon item={item} /><a className="card-url-link" href={item.url} target="_blank" rel="noreferrer" title={item.sourceLabel} onClick={(event) => event.stopPropagation()}><span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" /></a></div>
+          <div><InspirationSourceIcon item={item} /><a className="card-url-link" href={item.url} target="_blank" rel="noreferrer" title={item.sourceLabel} onClick={(event) => event.stopPropagation()}><span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" /></a></div>
           <div className="source-actions">
-            {item.kind === "article" && onToggleRead ? <ReadStatusButton isRead={item.isRead} onToggle={onToggleRead} /> : null}
             {onToggleFavorite && <FavoriteButton isFavorite={item.isFavorite} onToggle={onToggleFavorite} />}
           </div>
         </header>

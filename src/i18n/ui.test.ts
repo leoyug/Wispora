@@ -13,11 +13,14 @@ afterEach(() => applyLanguagePreference("zh-CN"));
 describe("interface translations", () => {
   it("switches existing copy immediately and preserves surrounding whitespace", () => {
     expect(t("界面语言")).toBe("界面语言");
+    expect(t("星标", "action")).toBe("星标");
     applyLanguagePreference("en-US");
     expect(t("界面语言")).toBe("Interface language");
     expect(t(" 导入收藏 ")).toBe(" Import bookmarks ");
     expect(t("作者")).toBe("Author");
     expect(t("清空搜索")).toBe("Clear search");
+    expect(t("星标")).toBe("Starred");
+    expect(t("星标", "action")).toBe("Star");
   });
 
   it("interpolates values without translating or reprocessing saved content", () => {
