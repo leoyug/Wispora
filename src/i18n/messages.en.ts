@@ -376,7 +376,7 @@ export const enUS: Record<string, string> = {
   "打开来源重试": "Open source and retry",
   "打开设置": "Open settings",
   "打开收藏库": "Open library",
-  "跳转": "Open link",
+  "在新标签页打开 {url}": "Open in a new tab: {url}",
   "待处理": "Unprocessed",
   "单个": "Single",
   "当前会话": "Current session",

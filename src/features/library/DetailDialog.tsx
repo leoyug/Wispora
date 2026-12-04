@@ -1,5 +1,5 @@
 import { SmoothCorners } from "@lisse/react";
-import { RiArrowLeftLine, RiArrowRightLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiImageLine, RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
+import { RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiImageLine, RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
 import { reveal } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
@@ -116,6 +116,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
   }, [item?.id, mode, isEditing]);
 
   if (!item) return null;
+  const sourceLinkLabel = tf("在新标签页打开 {url}", { url: item.sourceLabel });
   const kindLabel = { website: t("网站"), article: t("文章"), follow: t("关注源") }[item.kind];
   const snapshotLabel = item.snapshotStatus === "complete" ? t("完整") : item.snapshotStatus === "partial" ? t("部分内容") : item.snapshotStatus === "pending" ? t("等待采集") : t("采集失败");
   const aiLabel = item.aiStatus === "complete" ? t("已完成") : item.aiStatus === "failed" ? t("处理失败") : t("等待处理");
@@ -167,11 +168,15 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
         <Dialog className={cn("detail-dialog", `kind-${item.kind}`, isEditing && "is-editing")} aria-label={mode === "snapshot" ? t("正文快照") : t("收藏项详情")}>
           <header className={cn("detail-header", returnToSearch && mode === "details" && "has-search-return")}>
             {returnToSearch && mode === "details" ? <Button size="sm" variant="ghost" className="detail-return" aria-label={t("返回搜索")} onPress={onClose}><RiArrowLeftLine size={15} aria-hidden="true" /><span className="detail-return-label">{t("返回搜索")}</span></Button> : <Button size="icon" variant="ghost" aria-label={mode === "details" ? t("关闭详情") : t("返回详情")} onPress={() => mode === "details" ? onClose() : setMode("details")}><RiCloseLine size={19} /></Button>}
-            <span className="detail-host" title={item.sourceLabel}>{mode === "snapshot" ? t("本地正文快照") : item.sourceLabel}</span>
-            {mode === "details" ? isEditing ? <div className="detail-edit-controls"><Button variant="ghost" size="sm" onPress={() => setIsEditing(false)}>{t("取消")}</Button><Button variant="primary" size="sm" onPress={() => void save()}>{t("保存修改")}</Button></div> : <div className="detail-header-actions">
+            {mode === "details" && !isEditing ? (
+              <a className="button button-ghost button-sm detail-host" href={item.url} target="_blank" rel="noreferrer" aria-label={sourceLinkLabel} title={sourceLinkLabel}>
+                <span>{item.sourceLabel}</span>
+                <RiArrowRightUpLine size={14} aria-hidden="true" />
+              </a>
+            ) : <span className="detail-host" title={item.sourceLabel}>{mode === "snapshot" ? t("本地正文快照") : item.sourceLabel}</span>}
+            {mode === "details" ? isEditing ? <div className="detail-edit-controls"><Button variant="ghost" size="sm" onPress={() => setIsEditing(false)}>{t("取消")}</Button><Button variant="primary" size="sm" onPress={() => void save()}>{t("保存修改")}</Button></div> : (
               <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} showLabel />
-              <a className="button button-primary button-sm" href={item.url} target="_blank" rel="noreferrer">{t("跳转")}<RiExternalLinkLine size={15} aria-hidden="true" /></a>
-            </div> : <Button variant="primary" size="sm" onPress={() => setMode("details")}>{t("返回详情")}</Button>}
+            ) : <Button variant="primary" size="sm" onPress={() => setMode("details")}>{t("返回详情")}</Button>}
           </header>
           <div ref={scrollRef} className="detail-scroll">
             {mode === "snapshot" ? (
