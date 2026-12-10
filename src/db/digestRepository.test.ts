@@ -53,6 +53,22 @@ describe("content digests", () => {
     expect(records.map((record) => record.id)).toEqual(["weekly-2026.09.21", "weekly-2026.09.07"]);
     expect(records[0]!.entries).toHaveLength(0); expect(records[0]!.retrospective.map((entry) => entry.id)).toEqual([old.item.id]); db.close();
   });
+  it("catches up daily digests from the selected period and keeps weekly editions in history", async () => {
+    const db = database(); const repo = new InspirationRepository(db); const digests = new DigestRepository(db);
+    const saved = [];
+    for (const day of [17, 22, 24, 26]) {
+      const { item } = await repo.createSavedItem({ kind: "website", url: `https://example.com/day-${day}` });
+      await db.savedItems.update(item.id, { createdAt: date(day) });
+      saved.push(item);
+    }
+    await digests.generate("weekly", date(17));
+    await Promise.all([digests.ensureScheduledDigests("daily", date(26), date(22)), digests.ensureScheduledDigests("daily", date(26), date(22))]);
+    const records = await digests.list();
+    expect(records.map((record) => record.id)).toEqual(["daily-2026.09.24", "daily-2026.09.22", "weekly-2026.09.14"]);
+    expect(records[1]!.entries.map((entry) => entry.id)).toEqual([saved[1]!.id]);
+    expect(records[1]!.retrospective.map((entry) => entry.id)).toEqual([saved[0]!.id]);
+    db.close();
+  });
   it("upgrades existing collections without losing records", async () => {
     const name = `digest-test-${crypto.randomUUID()}`; names.push(name);
     const legacy = new Dexie(name);

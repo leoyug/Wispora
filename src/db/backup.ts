@@ -1,9 +1,10 @@
 import { z } from "zod";
 import DOMPurify from "dompurify";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
-import type { CoverData, PersistentTask, SavedItem, SavedView, Snapshot, Tag } from "@/src/domain/inspiration";
+import type { CollectionMembership, CoverData, InspirationCollection, PersistentTask, SavedItem, SavedView, Snapshot, Tag } from "@/src/domain/inspiration";
 import type { ContentDigest, DigestEntry } from "@/src/domain/digest";
 import { db, type WisporaDatabase } from "./database";
+import { normalizeCoverColors } from "./coverColors";
 
 const digestEntrySchema = z.object({
   id: z.string().min(1), kind: z.enum(["website", "article", "follow"]),
@@ -42,6 +43,8 @@ const backupSchema = z.object({
   tags: z.array(z.object({ id: z.string().min(1), name: z.string(), normalizedName: z.string().min(1), aliases: z.array(z.string()), usageCount: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   savedViews: z.array(z.object({ id: z.string().min(1), name: z.string(), scope: z.enum(["all", "unprocessed", "favorites", "website", "article", "follow"]), tagIds: z.array(z.string()), isSystem: z.boolean(), sortOrder: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   tasks: z.array(z.object({ id: z.string().min(1), itemId: z.string().min(1), type: z.enum(["capture", "ai"]), status: z.enum(["pending", "running", "failed", "complete"]), attempts: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
+  collections: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
+  collectionMemberships: z.array(z.object({ id: z.string().min(1), collectionId: z.string().min(1), itemId: z.string().min(1), createdAt: z.number() }).passthrough()).optional(),
 });
 
 export type Backup = z.infer<typeof backupSchema>;
@@ -58,7 +61,7 @@ async function encodeCover<T extends { cover: CoverData }>(item: T) {
 }
 
 function decodeCover(item: Backup["savedItems"][number]): SavedItem {
-  const { blob, ...cover } = item.cover;
+  const { blob, ...cover } = normalizeCoverColors(item.cover);
   if (!blob) return { ...item, cover } as SavedItem;
   return { ...item, cover: { ...cover, blob: decodeCoverBlob(blob) } } as SavedItem;
 }
@@ -72,7 +75,7 @@ function decodeCoverBlob(blob: string) {
 }
 
 function decodeDigestEntry(entry: z.infer<typeof digestEntrySchema>): DigestEntry {
-  const { blob, ...cover } = entry.cover;
+  const { blob, ...cover } = normalizeCoverColors(entry.cover);
   return { ...entry, cover: { ...cover, ...(blob ? { blob: decodeCoverBlob(blob) } : {}) } };
 }
 
@@ -82,8 +85,8 @@ function decodeDigest(digest: z.infer<typeof digestSchema>): ContentDigest {
 
 export async function createBackup(database: WisporaDatabase = db) {
   // Read every store in one readonly transaction to produce a consistent snapshot.
-  const [savedItems, snapshots, tags, savedViews, tasks, digests] = await database.transaction("r", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests], async () => Promise.all([
-    database.savedItems.toArray(), database.snapshots.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.digests.toArray(),
+  const [savedItems, snapshots, tags, savedViews, tasks, digests, collections, collectionMemberships] = await database.transaction("r", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => Promise.all([
+    database.savedItems.toArray(), database.snapshots.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.digests.toArray(), database.collections.toArray(), database.collectionMemberships.toArray(),
   ]));
   return {
     format: "wispora-backup" as const,
@@ -92,6 +95,7 @@ export async function createBackup(database: WisporaDatabase = db) {
     savedItems: await Promise.all(savedItems.map(encodeCover)),
     digests: await Promise.all(digests.map(async (digest) => ({ ...digest, entries: await Promise.all(digest.entries.map(encodeCover)), retrospective: await Promise.all(digest.retrospective.map(encodeCover)) }))),
     snapshots, tags, savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
+    collections, collectionMemberships,
   };
 }
 
@@ -101,11 +105,14 @@ export function parseBackup(value: unknown): Backup {
   const backup = result.data;
   const unique = (values: string[]) => values.length === new Set(values).size;
   if (!unique((backup.digests ?? []).map((digest) => digest.id))) throw new Error("备份中包含重复简报，未进行恢复。");
-  if (!unique(backup.savedItems.map((item) => item.id)) || !unique(backup.savedItems.map((item) => `${item.kind}\0${item.canonicalUrl}`)) || !unique(backup.tags.map((tag) => tag.id)) || !unique(backup.tags.map((tag) => tag.normalizedName)) || !unique(backup.snapshots.map((snapshot) => snapshot.id)) || !unique(backup.savedViews.map((view) => view.id)) || !unique(backup.tasks.map((task) => task.id))) throw new Error("备份中包含重复记录，未进行恢复。");
+  const collections = backup.collections ?? [];
+  const memberships = backup.collectionMemberships ?? [];
+  if (!unique(backup.savedItems.map((item) => item.id)) || !unique(backup.savedItems.map((item) => `${item.kind}\0${item.canonicalUrl}`)) || !unique(backup.tags.map((tag) => tag.id)) || !unique(backup.tags.map((tag) => tag.normalizedName)) || !unique(backup.snapshots.map((snapshot) => snapshot.id)) || !unique(backup.savedViews.map((view) => view.id)) || !unique(backup.tasks.map((task) => task.id)) || !unique(collections.map((collection) => collection.id)) || !unique(memberships.map((membership) => membership.id)) || !unique(memberships.map((membership) => `${membership.collectionId}\0${membership.itemId}`))) throw new Error("备份中包含重复记录，未进行恢复。");
   const itemIds = new Set(backup.savedItems.map((item) => item.id));
   const tagIds = new Set(backup.tags.map((tag) => tag.id));
   const snapshotIds = new Set(backup.snapshots.map((snapshot) => snapshot.id));
-  if (backup.savedItems.some((item) => item.tagIds.some((id) => !tagIds.has(id)) || (item.snapshotId && !snapshotIds.has(item.snapshotId)) || !/^https?:$/.test(new URL(item.canonicalUrl).protocol) || !/^https?:$/.test(new URL(item.originalUrl).protocol)) || backup.snapshots.some((snapshot) => !itemIds.has(snapshot.itemId)) || backup.tasks.some((task) => !itemIds.has(task.itemId)) || backup.savedViews.some((view) => view.tagIds.some((id) => !tagIds.has(id)))) throw new Error("备份中的网址或关联数据无效，未进行恢复。");
+  const collectionIds = new Set(collections.map((collection) => collection.id));
+  if (backup.savedItems.some((item) => item.tagIds.some((id) => !tagIds.has(id)) || (item.snapshotId && !snapshotIds.has(item.snapshotId)) || !/^https?:$/.test(new URL(item.canonicalUrl).protocol) || !/^https?:$/.test(new URL(item.originalUrl).protocol)) || backup.snapshots.some((snapshot) => !itemIds.has(snapshot.itemId)) || backup.tasks.some((task) => !itemIds.has(task.itemId)) || backup.savedViews.some((view) => view.tagIds.some((id) => !tagIds.has(id))) || memberships.some((membership) => !collectionIds.has(membership.collectionId) || !itemIds.has(membership.itemId))) throw new Error("备份中的网址或关联数据无效，未进行恢复。");
   for (const item of backup.savedItems) decodeCover(item);
   for (const digest of backup.digests ?? []) decodeDigest(digest);
   return backup;
@@ -115,11 +122,11 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
   // Revalidate at the write boundary, even when called without the import dialog.
   const valid = parseBackup(backup);
   const items = valid.savedItems.map(decodeCover);
-  return database.transaction("rw", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests], async () => {
-    const [existingItems, existingTags, existingViews, existingTasks, existingSnapshots] = await Promise.all([
-      database.savedItems.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.snapshots.toArray(),
+  return database.transaction("rw", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => {
+    const [existingItems, existingTags, existingViews, existingTasks, existingSnapshots, existingCollections, existingMemberships] = await Promise.all([
+      database.savedItems.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.snapshots.toArray(), database.collections.toArray(), database.collectionMemberships.toArray(),
     ]);
-    const usedIds = new Set([...existingItems, ...existingTags, ...existingViews, ...existingTasks, ...existingSnapshots].map((record) => record.id));
+    const usedIds = new Set([...existingItems, ...existingTags, ...existingViews, ...existingTasks, ...existingSnapshots, ...existingCollections, ...existingMemberships].map((record) => record.id));
     const nextId = (id: string) => { let result = id; while (usedIds.has(result)) result = `${id}-${crypto.randomUUID()}`; usedIds.add(result); return result; };
     const tagMap = new Map<string, string>();
     const identityFor = (name: string) => name.trim().replace(/^#/, "").normalize("NFKC");
@@ -133,20 +140,26 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       if (!existing) { tagsToAdd.push({ ...tag, id, normalizedName, usageCount: 0 }); tagsByName.set(normalizedName, id); }
     }
     const itemKey = (item: SavedItem) => `${item.kind}\0${normalizeUrl(item.canonicalUrl)}`;
-    const existingKeys = new Set(existingItems.map(itemKey));
+    const existingByKey = new Map(existingItems.map((item) => [itemKey(item), item.id]));
     const itemMap = new Map<string, string>();
+    const addedBackupIds = new Set<string>();
     const snapshotMap = new Map(valid.snapshots.map((snapshot) => [snapshot.id, nextId(snapshot.id)]));
     const itemsToAdd: SavedItem[] = [];
     for (const item of items) {
       const key = itemKey(item);
-      if (existingKeys.has(key)) continue;
+      const existingId = existingByKey.get(key);
+      if (existingId) {
+        itemMap.set(item.id, existingId);
+        continue;
+      }
       const id = nextId(item.id);
       itemMap.set(item.id, id);
+      addedBackupIds.add(item.id);
       itemsToAdd.push({ ...item, id, tagIds: item.tagIds.map((tagId) => tagMap.get(tagId)!), snapshotId: item.snapshotId ? snapshotMap.get(item.snapshotId) : undefined });
-      existingKeys.add(key);
+      existingByKey.set(key, id);
     }
-    const snapshotsToAdd: Snapshot[] = valid.snapshots.filter((snapshot) => itemMap.has(snapshot.itemId)).map((snapshot) => ({ ...snapshot, id: snapshotMap.get(snapshot.id)!, itemId: itemMap.get(snapshot.itemId)!, cleanHtml: DOMPurify.sanitize(snapshot.cleanHtml) }) as Snapshot);
-    const tasksToAdd: PersistentTask[] = valid.tasks.filter((task) => itemMap.has(task.itemId)).map((task) => ({ ...task, lastError: undefined, id: nextId(task.id), itemId: itemMap.get(task.itemId)!, status: task.status === "running" ? "pending" : task.status }) as PersistentTask);
+    const snapshotsToAdd: Snapshot[] = valid.snapshots.filter((snapshot) => addedBackupIds.has(snapshot.itemId)).map((snapshot) => ({ ...snapshot, id: snapshotMap.get(snapshot.id)!, itemId: itemMap.get(snapshot.itemId)!, cleanHtml: DOMPurify.sanitize(snapshot.cleanHtml) }) as Snapshot);
+    const tasksToAdd: PersistentTask[] = valid.tasks.filter((task) => addedBackupIds.has(task.itemId)).map((task) => ({ ...task, lastError: undefined, id: nextId(task.id), itemId: itemMap.get(task.itemId)!, status: task.status === "running" ? "pending" : task.status }) as PersistentTask);
     const viewKeys = new Set(existingViews.map((view) => `${view.name}\0${view.scope}\0${[...view.tagIds].sort().join(",")}`));
     const viewNames = new Set(existingViews.map((view) => view.name));
     const viewsToAdd: SavedView[] = [];
@@ -165,17 +178,44 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       viewKeys.add(key);
       viewNames.add(name);
     }
+    const collectionsById = new Map(existingCollections.map((collection) => [collection.id, collection.id]));
+    const collectionMap = new Map<string, string>();
+    const collectionsToAdd: InspirationCollection[] = [];
+    for (const collection of valid.collections ?? []) {
+      const existingId = collectionsById.get(collection.id);
+      if (existingId) {
+        collectionMap.set(collection.id, existingId);
+        continue;
+      }
+      const id = nextId(collection.id);
+      collectionMap.set(collection.id, id);
+      collectionsToAdd.push({ id, name: collection.name, createdAt: collection.createdAt, updatedAt: collection.updatedAt });
+      collectionsById.set(id, id);
+    }
+    const membershipKeys = new Set(existingMemberships.map((membership) => `${membership.collectionId}\0${membership.itemId}`));
+    const membershipsToAdd: CollectionMembership[] = [];
+    for (const membership of valid.collectionMemberships ?? []) {
+      const collectionId = collectionMap.get(membership.collectionId);
+      const itemId = itemMap.get(membership.itemId);
+      if (!collectionId || !itemId) continue;
+      const key = `${collectionId}\0${itemId}`;
+      if (membershipKeys.has(key)) continue;
+      membershipsToAdd.push({ id: nextId(membership.id), collectionId, itemId, createdAt: membership.createdAt });
+      membershipKeys.add(key);
+    }
     await database.tags.bulkAdd(tagsToAdd);
     await database.savedItems.bulkAdd(itemsToAdd);
     await database.snapshots.bulkAdd(snapshotsToAdd);
     await database.tasks.bulkAdd(tasksToAdd);
     await database.savedViews.bulkAdd(viewsToAdd);
+    await database.collections.bulkAdd(collectionsToAdd);
+    await database.collectionMemberships.bulkAdd(membershipsToAdd);
     for (const digest of valid.digests ?? []) {
       if (!await database.digests.get(digest.id)) await database.digests.add(decodeDigest(digest));
     }
     const counts = new Map<string, number>();
     for (const item of [...existingItems, ...itemsToAdd]) for (const tagId of item.tagIds) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
     for (const tagId of new Set([...existingTags, ...tagsToAdd].map((tag) => tag.id))) await database.tags.update(tagId, { usageCount: counts.get(tagId) ?? 0 });
-    return { added: itemsToAdd.length, skipped: items.length - itemsToAdd.length, views: viewsToAdd.length };
+    return { added: itemsToAdd.length, skipped: items.length - itemsToAdd.length, views: viewsToAdd.length, collections: collectionsToAdd.length };
   });
 }

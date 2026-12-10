@@ -2,6 +2,7 @@ import { RiArticleLine, RiGlobalLine, RiLinksLine, RiUserFollowLine } from "@rem
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Field } from "@/src/components/ui/Field";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { Dialog, FormDialogHeader, FormDialogFooter, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Switch } from "@/src/components/ui/Switch";
 import type { SavedItemKind } from "@/src/domain/inspiration";
@@ -15,9 +16,10 @@ const kindMeta = {
 
 interface ImportDialogProps {
   kind: SavedItemKind | null;
+  collectionName?: string;
   onClose: () => void;
   onAdd: (input: { kind: SavedItemKind; url: string; description: string; enrichMetadata: boolean }) => Promise<boolean>;
-  onBulkAdd: (kind: SavedItemKind, urls: string[], enrichMetadata: boolean) => Promise<{ added: number; skipped: number }>;
+  onBulkAdd: (kind: SavedItemKind, urls: string[], enrichMetadata: boolean) => Promise<{ added: number; skipped: number; joinedExistingIds?: string[]; mergedInCollection?: number }>;
 }
 
 type AddMode = "single" | "multiple";
@@ -39,7 +41,7 @@ function parsePastedUrls(value: string) {
   return { urls: [...urls], error: "" };
 }
 
-export function ImportDialog({ kind, onClose, onAdd, onBulkAdd }: ImportDialogProps) {
+export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }: ImportDialogProps) {
   const [mode, setMode] = useState<AddMode>("single");
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
@@ -69,7 +71,7 @@ export function ImportDialog({ kind, onClose, onAdd, onBulkAdd }: ImportDialogPr
       setIsSubmitting(true);
       try {
         const result = await onBulkAdd(kind, parsed.urls, enrichMetadata);
-        if (result.added === 0) {
+        if (result.added === 0 && !result.joinedExistingIds?.length && !result.mergedInCollection) {
           setError(tf("没有新增内容，{count} 个链接已存在。", { count: result.skipped }));
           return;
         }
@@ -109,17 +111,21 @@ export function ImportDialog({ kind, onClose, onAdd, onBulkAdd }: ImportDialogPr
       <Modal className="form-modal add-item-modal" style={modalHeight ? { height: modalHeight } : undefined}>
         <Dialog ref={dialogRef} className="form-dialog add-item-dialog">
           {({ close }) => <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <FormDialogHeader icon={<Icon size={20} />} title={<>{t("添加")} {t(meta.label)}</>} description={t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
+            <FormDialogHeader icon={<Icon size={20} />} title={<>{t("添加")} {t(meta.label)}</>} description={collectionName ? tf("保存到灵感库，并加入「{name}」。", { name: collectionName }) : t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
             <div className={`form-dialog-body ${mode === "multiple" ? "is-multiple" : ""}`}>
-              <div className="import-mode" aria-label={t("添加方式")}>
-                <button type="button" aria-pressed={mode === "single"} onClick={() => { setMode("single"); setError(""); }}><RiGlobalLine size={15} />{t("单个")}</button>
-                <button type="button" aria-pressed={mode === "multiple"} onClick={() => { setMode("multiple"); setDescription(""); setError(""); }}><RiLinksLine size={15} />{t("多个")}</button>
-              </div>
+              <SegmentedControl label={t("添加方式")} value={mode} options={[
+                { id: "single", label: t("单个"), icon: <RiGlobalLine size={15} aria-hidden="true" /> },
+                { id: "multiple", label: t("多个"), icon: <RiLinksLine size={15} aria-hidden="true" /> },
+              ]} onChange={(next) => {
+                setMode(next);
+                if (next === "multiple") setDescription("");
+                setError("");
+              }} />
               {mode === "multiple" ? <><Field className="batch-url-field" label={t("链接列表")} placeholder={`https://example.com\nhttps://another-example.com`} value={url} onChange={setUrl} multiline rows={8} autoFocus /><p className="form-help">{t("每行粘贴一个链接；重复链接会自动跳过。")}</p></> : <><Field label={t("链接")} placeholder="https://example.com" value={url} onChange={setUrl} autoFocus /><Field label={t("描述（可选）")} placeholder={t("写下一段便于以后识别的描述")} value={description} onChange={setDescription} multiline /><p className="form-help">{t("不填写也可以保存，系统会优先采用网页描述，必要时再由 AI 总结。")}</p></>}
-              <Switch isSelected={enrichMetadata} onChange={setEnrichMetadata} label={t("补全网站信息")} description={t("添加时临时读取相关网站的标题、描述、favicon 和公开封面；完成后立即撤销访问权限。")} />
+              <Switch controlOnly isSelected={enrichMetadata} onChange={setEnrichMetadata} label={t("补全网站信息")} description={t("添加时临时读取相关网站的标题、描述、favicon 和公开封面；完成后立即撤销访问权限。")} />
               {error ? <p className="form-error" role="alert">{error}</p> : null}
             </div>
-            <FormDialogFooter onCancel={close} isPending={isSubmitting} submitLabel={isSubmitting ? t("正在添加…") : t("添加到收藏库")} />
+            <FormDialogFooter onCancel={close} isPending={isSubmitting} submitLabel={isSubmitting ? t("正在添加…") : t(collectionName ? "保存并加入灵感集" : "添加到收藏库")} />
           </form>}
         </Dialog>
       </Modal>

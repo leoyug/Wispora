@@ -77,7 +77,6 @@ export function ContextMenu({ label, position, actions, onClose }: ContextMenuPr
       style={{
         left: resolvedPosition?.x ?? position.x,
         top: resolvedPosition?.y ?? position.y,
-        visibility: resolvedPosition ? "visible" : "hidden",
       }}
       onContextMenu={(event) => event.preventDefault()}
     >

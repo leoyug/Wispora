@@ -1,16 +1,20 @@
-import { RiArchiveLine, RiArrowUpDownLine, RiBookmarkFill, RiBookmarkLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiPriceTag3Line, RiSparkling2Line, RiTextSnippet } from "@remixicon/react";
+import { RiAddLine, RiArchiveLine, RiArrowUpDownLine, RiBookmarkFill, RiBookmarkLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiFolderAddLine, RiFolderReduceLine, RiPriceTag3Line, RiSparkling2Line, RiTextSnippet } from "@remixicon/react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { capturePermissionPattern, importSavedUrls } from "@/src/features/import/importSavedUrls";
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
+import { CollectionCard } from "@/src/components/inspiration/CollectionCard";
+import { CollectionEmptyState } from "@/src/components/inspiration/CollectionEmptyState";
 import { InspirationCard } from "@/src/components/inspiration/InspirationCard";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
 import { getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
-import { AppShell } from "@/src/components/layout/AppShell";
+import { AppShell, type LibraryDestination } from "@/src/components/layout/AppShell";
 import { Badge } from "@/src/components/ui/Badge";
+import { Breadcrumbs, BreadcrumbsItem } from "@/src/components/ui/Breadcrumbs";
 import { Button } from "@/src/components/ui/Button";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
 import { ContextMenu, type ContextMenuAction } from "@/src/components/ui/ContextMenu";
 import { FacetFilter } from "@/src/components/ui/FacetFilter";
@@ -20,13 +24,15 @@ import { SelectedTagBar } from "@/src/components/ui/SelectedTagBar";
 import { useToast } from "@/src/components/ui/Toast";
 import { seedDevelopmentData } from "@/src/db/developmentSeed";
 import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repository";
-import { type LibraryItem, type LibraryScope, type SavedItemKind, type UpdateSavedItemInput } from "@/src/domain/inspiration";
+import { type CollectionMembership, type InspirationCollection, type LibraryItem, type LibraryScope, type SavedItemKind, type UpdateSavedItemInput } from "@/src/domain/inspiration";
 import { isSavedItemProcessed, isUnreadArticle, readLaterViewId } from "@/src/domain/inspiration";
 import { getAdjacentSearchPreviewId, createSearchPresentations, createLibrarySearchIndex, queryLibraryItems, type LibrarySortOrder } from "@/src/search/librarySearch";
-import { readSearchFields, readSearchScope, readSearchTimeRange, searchConditionCount, searchFieldLabels, searchTimeLabels, type LibraryQuery } from "@/src/search/searchQuery";
+import { readSearchFields, readSearchScope, readSearchTimeRange, searchConditionCount, searchFieldLabels, searchTimeLabels, searchTimeStart, scopeLabels, type LibraryQuery } from "@/src/search/searchQuery";
 import { searchHistoryRepository } from "@/src/search/searchHistory";
 import { primaryModifier } from "@/src/lib/platform";
 import { cn } from "@/src/lib/cn";
+import { AddToCollectionDialog } from "./AddToCollectionDialog";
+import { CollectionNameDialog } from "./CollectionNameDialog";
 import { DataImportDialog } from "./DataImportDialog";
 import { DetailDialog } from "./DetailDialog";
 import { ImportDialog } from "./ImportDialog";
@@ -36,6 +42,8 @@ import { LibrarySearchDialog, type SearchPosition, type SearchDraft } from "./Li
 import { t, tf } from "@/src/i18n/ui";
 
 type SortOrder = LibrarySortOrder;
+type SearchFilters = Pick<SearchDraft, "query" | "fields" | "timeRange" | "starred" | "readingStatus" | "collectionsOnly"> & { type: SearchDraft["scope"] };
+const defaultSearchFilters: SearchFilters = { query: "", fields: ["all"], timeRange: "all", type: "all", starred: false, readingStatus: undefined, collectionsOnly: false };
 interface SearchSession extends SearchDraft {
   mode: "search" | "preview";
   previewId: string | null;
@@ -50,43 +58,86 @@ const sortOptions = [
 const relevanceOption = { value: "relevance", label: "最相关" } as const;
 
 const validScopes = new Set<LibraryScope>(["all", "unprocessed", "favorites", "website", "article", "follow"]);
+type LibraryPlace = { kind: "library" } | { kind: "read-later" } | { kind: "collections" } | { kind: "collection"; id: string };
+
+function readPlace(view: string | null, collectionId: string | null): LibraryPlace {
+  if (collectionId) return { kind: "collection", id: collectionId };
+  if (view === "collections") return { kind: "collections" };
+  if (view === readLaterViewId) return { kind: "read-later" };
+  return { kind: "library" };
+}
 
 function readInitialState() {
   const params = new URLSearchParams(location.search);
   const scope = params.get("scope") as LibraryScope | null;
+  const place = readPlace(params.get("view"), params.get("collection"));
   return {
-    scope: scope && validScopes.has(scope) ? scope : "all" as LibraryScope,
-    query: params.get("q") ?? "",
+    scope: place.kind === "read-later" ? "article" as const : scope && validScopes.has(scope) ? scope : "all" as LibraryScope,
+    place,
+    search: {
+      query: params.get("q") ?? "",
+      type: readSearchScope((params.get("type") as LibraryScope | null) ?? (place.kind === "collection" ? scope : null) ?? "all"),
+      starred: params.get("starred") === "1",
+      readingStatus: params.get("reading") === "read" ? "read" as const : params.get("reading") === "unread" ? "unread" as const : undefined,
+      collectionsOnly: place.kind === "library" && (!scope || scope === "all") && params.get("type") === "collections",
+      fields: readSearchFields(params.getAll("field")),
+      timeRange: readSearchTimeRange(params.get("time")),
+    },
     tags: [...params.getAll("tagId"), ...params.getAll("tag").map((name) => `legacy-tag:${name}`)],
-    fields: readSearchFields(params.getAll("field")),
-    timeRange: readSearchTimeRange(params.get("time")),
     sort: params.get("sort") === "relevance" && params.get("q")?.trim() ? "relevance" as const : params.get("sort") === "oldest" ? "oldest" as const : "newest" as const,
     layout: params.get("layout") === "compact-list" ? "compact-list" as const : params.get("layout") === "compact" ? "compact" as const : params.get("layout") === "list" ? "list" as const : "cards" as const,
     item: params.get("item"),
-    view: params.get("view"),
   };
 }
 
-export function LibraryPage() {
+function collectionCovers(collectionId: string, memberships: CollectionMembership[], items: LibraryItem[]) {
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const visible = memberships
+    .filter((membership) => membership.collectionId === collectionId)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .flatMap((membership) => {
+      const item = itemById.get(membership.itemId);
+      return item && !item.archivedAt ? [item] : [];
+    });
+  return visible.slice(0, 3);
+}
+
+export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; hasNewDigest?: boolean }) {
+  const libraryPanelActive = Boolean(digests);
   const { showToast, showUndoToast } = useToast();
   const initialState = useMemo(readInitialState, []);
   const liveItems = useLiveQuery(() => inspirationRepository.listLibraryItems(), []);
   const liveTags = useLiveQuery(() => inspirationRepository.listTags(), []);
-  const liveViews = useLiveQuery(() => inspirationRepository.listLibrarySavedViews(), []);
+  const liveCollections = useLiveQuery(() => inspirationRepository.listCollections(), []);
+  const liveMemberships = useLiveQuery(() => inspirationRepository.listMemberships(), []);
   const items = liveItems ?? emptyItems;
-  const views = liveViews ?? [];
-  const [activeScope, setActiveScope] = useState<LibraryScope>(initialState.scope);
-  const [activeSavedView, setActiveSavedView] = useState<string | null>(initialState.view);
-  const [selectedSearchFields, setSearchFields] = useState(initialState.fields);
-  const [selectedSearchTime, setSearchTime] = useState(initialState.timeRange);
-  const [query, setQuery] = useState(initialState.query);
+  const collections = liveCollections ?? [];
+  const memberships = liveMemberships ?? [];
+  const startsInCollection = initialState.place.kind === "collection";
+  const [activeScope, setActiveScope] = useState<LibraryScope>(startsInCollection ? "all" : initialState.scope);
+  const [place, setPlace] = useState<LibraryPlace>(initialState.place);
+  const [animateCollectionEntry, setAnimateCollectionEntry] = useState(false);
+  const [librarySearch, setLibrarySearch] = useState<SearchFilters>(startsInCollection ? defaultSearchFilters : initialState.search);
+  const [collectionSearch, setCollectionSearch] = useState<SearchFilters>(startsInCollection ? initialState.search : defaultSearchFilters);
+  const inCollection = place.kind === "collection";
+  const { query, fields: selectedSearchFields, timeRange: selectedSearchTime, type: selectedType, starred, readingStatus, collectionsOnly } = inCollection ? collectionSearch : librarySearch;
+  const collectionsScope = place.kind === "collections";
+  const showCollections = collectionsScope || (place.kind === "library" && activeScope === "all" && collectionsOnly);
+  const updateSearch = (patch: Partial<SearchFilters>) => {
+    const setSearch = inCollection ? setCollectionSearch : setLibrarySearch;
+    setSearch((current) => ({ ...current, ...patch }));
+  };
   const [selectedTags, setSelectedTags] = useState<string[]>(initialState.tags);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialState.sort);
   const [layoutMode, setLayoutMode] = useState<LibraryLayoutMode>(initialState.layout);
   const [selectedId, setSelectedId] = useState<string | null>(initialState.item);
   const [importKind, setImportKind] = useState<SavedItemKind | null>(null);
   const [bookmarkImportOpen, setBookmarkImportOpen] = useState(false);
+  const [collectionTargetId, setCollectionTargetId] = useState<string | null>(null);
+  const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; id: string; name: string } | null>(null);
+  const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number; trigger: HTMLElement } | null>(null);
+  const contextMenuFocusRef = useRef<HTMLElement | null>(null);
   const [detailIntent, setDetailIntent] = useState<{ mode: "details" | "snapshot"; editing: boolean; editFocus?: "tags" }>({ mode: "details", editing: false });
   const searchRef = useRef<HTMLButtonElement>(null);
   const [searchSession, setSearchSession] = useState<SearchSession | null>(null);
@@ -95,7 +146,8 @@ export function LibraryPage() {
   const searchScrollRef = useRef(0);
   const detailTriggerRef = useRef<HTMLElement | null>(null);
   const detailScrollRef = useRef(0);
-  const hydratedSavedViewRef = useRef<string | null>(null);
+  const overviewScrollRef = useRef(0);
+  const collectionTitleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     // URL 同步 effect 会在挂载后重写地址栏，必须在它之前同步读取 seed 参数
@@ -109,20 +161,12 @@ export function LibraryPage() {
   }, [liveTags]);
 
   useEffect(() => {
-    if (!activeSavedView) {
-      hydratedSavedViewRef.current = null;
-      return;
-    }
-    if (!liveViews || hydratedSavedViewRef.current === activeSavedView) return;
-    const view = liveViews.find((candidate) => candidate.id === activeSavedView);
-    if (!view) {
-      setActiveSavedView(null);
-      return;
-    }
-    hydratedSavedViewRef.current = activeSavedView;
-    setActiveScope(view.scope);
-    setSelectedTags(view.tagIds);
-  }, [liveViews, activeSavedView]);
+    if (place.kind !== "collection" || !liveCollections) return;
+    if (liveCollections.some((collection) => collection.id === place.id)) return;
+    setPlace({ kind: "collections" });
+    setSelectedTags([]);
+    setSortOrder("newest");
+  }, [liveCollections, place]);
 
   useEffect(() => {
     // Resolve old tag-name links before emitting canonical ID parameters.
@@ -130,59 +174,83 @@ export function LibraryPage() {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (!selectedSearchFields.includes("all")) selectedSearchFields.forEach((field) => params.append("field", field));
-    if (activeScope !== "all") params.set("scope", activeScope);
+    if (place.kind === "library" && activeScope !== "all") params.set("scope", activeScope);
+    if (collectionsOnly) params.set("type", "collections");
+    else if (selectedType !== "all") params.set("type", selectedType);
+    if (starred) params.set("starred", "1");
+    if (readingStatus) params.set("reading", readingStatus);
     if (selectedSearchTime !== "all") params.set("time", selectedSearchTime);
     selectedTags.forEach((tag) => params.append("tagId", tag));
     if (sortOrder !== "newest" && (sortOrder !== "relevance" || query.trim())) params.set("sort", sortOrder);
     if (layoutMode !== "cards") params.set("layout", layoutMode);
     if (selectedId) params.set("item", selectedId);
-    if (activeSavedView) params.set("view", activeSavedView);
+    if (place.kind === "read-later") params.set("view", readLaterViewId);
+    if (place.kind === "collections") params.set("view", "collections");
+    if (place.kind === "collection") params.set("collection", place.id);
     const next = params.size ? `?${params}` : location.pathname;
-    history.replaceState(null, "", next);
-  }, [activeSavedView, activeScope, layoutMode, query, selectedSearchFields, selectedSearchTime, selectedId, selectedTags, sortOrder, liveTags]);
+    history.replaceState(null, "", next + location.hash);
+  }, [activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);
 
-  const allTags = liveTags ?? [];
+  const allTags = useMemo(() => liveTags ?? [], [liveTags]);
   const tagName = (id: string) => allTags.find((tag) => tag.id === id)?.name ?? t("标签已删除");
-  const tagId = (name: string) => allTags.find((tag) => tag.name === name)?.id ?? `legacy-tag:${name}`;
+  const tagId = useCallback((name: string) => allTags.find((tag) => tag.name === name)?.id ?? `legacy-tag:${name}`, [allTags]);
 
-  const currentView = views.find((view) => view.id === activeSavedView) ?? null;
-  const isReadLaterView = activeSavedView === readLaterViewId;
+  const isReadLaterView = place.kind === "read-later";
+  const activeCollection = place.kind === "collection" ? collections.find((collection) => collection.id === place.id) ?? null : null;
+  const collectionItemIds = useMemo(() => place.kind === "collection" ? new Set(memberships.filter((membership) => membership.collectionId === place.id).map((membership) => membership.itemId)) : undefined, [memberships, place]);
   const searchIndex = useMemo(() => {
     try { return createLibrarySearchIndex(items); }
     catch { return null; }
   }, [items, indexRevision]);
-  const effectiveTags = useMemo(() => [...new Set([...selectedTags, ...(currentView?.tagIds ?? [])])], [selectedTags, currentView]);
+  const browseScope: LibraryScope = isReadLaterView ? "article" : inCollection || collectionsScope ? "all" : activeScope;
+  const findCollections = useCallback((keyword: string, time: SearchDraft["timeRange"]) => {
+    const value = keyword.trim().normalize("NFKC").toLocaleLowerCase();
+    const since = searchTimeStart(time);
+    return (liveCollections ?? []).filter(({ name, createdAt }) =>
+      name.normalize("NFKC").toLocaleLowerCase().includes(value) && (since === null || createdAt >= since));
+  }, [liveCollections]);
+  const visibleCollections = showCollections ? findCollections(query, selectedSearchTime) : collections;
+  // Keep checkbox feedback responsive while the result tree catches up.
+  const resultTags = useDeferredValue(selectedTags);
   const visibleItems = useMemo(() => {
-    try { return queryLibraryItems(items, searchIndex, { query, scope: activeScope, tagIds: effectiveTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, sort: sortOrder }); }
+    try { return queryLibraryItems(items, searchIndex, { query, scope: browseScope, type: selectedType, starred, readingStatus, tagIds: resultTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds, sort: sortOrder }); }
     catch { return []; }
-  }, [activeScope, effectiveTags, isReadLaterView, items, query, searchIndex, selectedSearchFields, selectedSearchTime, sortOrder]);
+  }, [browseScope, collectionItemIds, isReadLaterView, items, query, readingStatus, resultTags, searchIndex, selectedSearchFields, selectedSearchTime, selectedType, starred, sortOrder]);
   const hasLibraryItems = items.some((item) => !item.archivedAt);
-  const hasScopeItems = items.some((item) => !item.archivedAt && (!isReadLaterView || isUnreadArticle(item)) && (activeScope === "all" || (activeScope === "favorites" ? item.isFavorite : activeScope === "unprocessed" ? !isSavedItemProcessed(item) : item.kind === activeScope)));
-  const emptyStateKind = !hasLibraryItems ? "library" : !hasScopeItems ? "scope" : !searchIndex && query.trim() ? "search-unavailable" : "filtered";
-  const draftScope = searchSession?.scope ?? activeScope;
+  const hasCollectionItems = collectionItemIds ? items.some((item) => !item.archivedAt && collectionItemIds.has(item.id)) : false;
+  const hasScopeItems = place.kind === "collection"
+    ? hasCollectionItems
+    : items.some((item) => !item.archivedAt && (!isReadLaterView || isUnreadArticle(item)) && (browseScope === "all" || (browseScope === "favorites" ? item.isFavorite : browseScope === "unprocessed" ? !isSavedItemProcessed(item) : item.kind === browseScope)));
+  const emptyStateKind = place.kind === "collection" && !hasCollectionItems ? "scope" : !hasLibraryItems ? "library" : !hasScopeItems ? "scope" : !searchIndex && query.trim() ? "search-unavailable" : "filtered";
+  const draftType = searchSession?.scope ?? selectedType;
   const draftFields = searchSession?.fields ?? selectedSearchFields;
-  const draftTags = searchSession?.tagIds ?? effectiveTags;
+  const draftTags = searchSession?.tagIds ?? selectedTags;
   const draftTime = searchSession?.timeRange ?? selectedSearchTime;
-  const draftUnreadArticlesOnly = searchSession?.savedViewId === readLaterViewId;
+  const draftStarred = searchSession?.starred;
+  const draftReadingStatus = searchSession?.readingStatus;
+  const searchCollections = collectionsScope || Boolean(searchSession?.collectionsOnly);
   const searchItems = useCallback((draft: string) => {
-    const options = { query: draft, scope: draftScope, fields: draftFields, tagIds: draftTags, timeRange: draftTime, unreadArticlesOnly: draftUnreadArticlesOnly };
+    if (searchCollections) return { items: [], collections: findCollections(draft, draftTime), presentations: new Map() };
+    const options = { query: draft, scope: browseScope, type: draftType, starred: draftStarred, readingStatus: draftReadingStatus, fields: draftFields, tagIds: draftTags, timeRange: draftTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds };
     const matches = queryLibraryItems(items, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" });
     return { items: matches, presentations: createSearchPresentations(matches, searchIndex, draft, draftFields) };
-  }, [items, searchIndex, draftScope, draftFields, draftTags, draftTime, draftUnreadArticlesOnly]);
-  const viewTitle = currentView ? currentView.isSystem ? t(currentView.name) : currentView.name : (activeScope === "all" ? t("全部内容") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]));
+  }, [browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, items, searchCollections, searchIndex]);
+  const viewTitle = place.kind === "collections" || place.kind === "collection" ? (activeCollection?.name ?? t("灵感集")) : isReadLaterView ? t("稍后阅读") : activeScope === "all" ? t("全部内容") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]);
   const previewing = searchSession?.mode === "preview";
   const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
   const selectedSiteItemCount = selectedItem ? items.filter((item) => item.siteHost === selectedItem.siteHost).length : 0;
-  const conditionCount = searchConditionCount({ query, scope: activeScope, fields: selectedSearchFields, tagIds: effectiveTags, timeRange: selectedSearchTime });
+  const manualTypeLabel = selectedType !== "all" ? t(kindLabels[selectedType]) : null;
+  const conditionCount = searchConditionCount({ query, scope: browseScope, fields: selectedSearchFields, tagIds: selectedTags, timeRange: selectedSearchTime, starred, readingStatus, collectionsOnly }) + Number(Boolean(manualTypeLabel));
   const modifier = primaryModifier();
   const openSearch = useCallback(() => {
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
     searchScrollRef.current = window.scrollY;
     searchPosition.current = { activeId: null, scrollTop: 0 };
-    setSearchSession({ mode: "search", query, scope: readSearchScope(activeScope), tagIds: effectiveTags, fields: selectedSearchFields, timeRange: selectedSearchTime, savedViewId: currentView && currentView.scope === readSearchScope(activeScope) ? currentView.id : null, previewId: null, previewIds: [], filtersOpen: false, immediateRevision: 0 });
-  }, [activeScope, query, selectedSearchFields, selectedSearchTime, effectiveTags, currentView]);
+    setSearchSession({ mode: "search", query, scope: selectedType, starred, readingStatus, collectionsOnly, tagIds: selectedTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, previewId: null, previewIds: [], filtersOpen: false, immediateRevision: 0 });
+  }, [collectionsOnly, isReadLaterView, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedTags, selectedType, starred]);
 
   useEffect(() => {
+    if (libraryPanelActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
@@ -193,7 +261,7 @@ export function LibraryPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSearch]);
+  }, [openSearch, libraryPanelActive]);
 
   useEffect(() => {
     if (previewing && liveItems !== undefined && !selectedItem) {
@@ -210,15 +278,11 @@ export function LibraryPage() {
     });
   };
   const submitSearch = (draft: LibraryQuery) => {
-    setQuery(draft.query);
-    setActiveScope(draft.scope);
+    updateSearch({ query: draft.query, fields: draft.fields, timeRange: draft.timeRange ?? "all", type: readSearchScope(draft.scope),
+      starred: draft.starred, readingStatus: draft.readingStatus, collectionsOnly: draft.collectionsOnly });
     setSelectedTags(draft.tagIds);
-    setSearchFields(draft.fields);
-    setSearchTime(draft.timeRange ?? "all");
-    const chosenView = views.find((view) => view.id === searchSession?.savedViewId);
-    setActiveSavedView(chosenView && chosenView.scope === draft.scope && chosenView.tagIds.length === draft.tagIds.length && chosenView.tagIds.every((id) => draft.tagIds.includes(id)) ? chosenView.id : null);
     setSortOrder(draft.query ? "relevance" : "newest");
-    void searchHistoryRepository.record(draft);
+    if (!inCollection && !collectionsScope && !draft.collectionsOnly) void searchHistoryRepository.record(draft);
     setSearchSession(null);
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
@@ -226,34 +290,50 @@ export function LibraryPage() {
     });
   };
   const resetBrowseControls = () => { setSelectedTags([]); setSortOrder("newest"); };
-  const changeScope = (scope: LibraryScope) => { setActiveScope(scope); setActiveSavedView(null); resetBrowseControls(); };
-  const changeSavedView = (id: string) => {
-    const view = views.find((candidate) => candidate.id === id);
-    hydratedSavedViewRef.current = id;
-    setActiveSavedView(id);
-    setActiveScope(view?.scope ?? "all");
-    setSelectedTags(view?.tagIds ?? []);
-    setSortOrder("newest");
+  const changeScope = (scope: LibraryScope) => { setPlace({ kind: "library" }); setActiveScope(scope); setLibrarySearch((current) => ({ ...current, type: "all", starred: false, readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
+  const openReadLater = () => { setPlace({ kind: "read-later" }); setActiveScope("article"); setLibrarySearch((current) => ({ ...current, type: "all", readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
+  const openCollections = () => {
+    const restoreOverview = place.kind === "collection";
+    setPlace({ kind: "collections" });
+    setLibrarySearch((current) => restoreOverview ? { ...defaultSearchFilters, query: current.query, timeRange: current.timeRange } : defaultSearchFilters);
+    resetBrowseControls();
+    requestAnimationFrame(() => window.scrollTo({ top: restoreOverview ? overviewScrollRef.current : 0 }));
   };
-  const renameSavedView = async (id: string, name: string) => {
-    await inspirationRepository.renameSavedView(id, name);
-    showToast(t("快捷视图已保存"), { tone: "success" });
+  const resetCollectionFilters = () => {
+    setCollectionSearch(defaultSearchFilters);
+    resetBrowseControls();
   };
-  const deleteSavedView = async (id: string) => {
-    await inspirationRepository.deleteSavedView(id);
-    setActiveSavedView((current) => current === id ? null : current);
-    showToast(t("快捷视图已删除"), { tone: "success" });
+  const openCollection = (id: string, animate = false) => {
+    if (place.kind === "collections") overviewScrollRef.current = window.scrollY;
+    setAnimateCollectionEntry(animate);
+    setPlace({ kind: "collection", id });
+    resetCollectionFilters();
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      if (!animate) collectionTitleRef.current?.focus({ preventScroll: true });
+    });
   };
-  const moveSavedView = (sourceId: string, targetId: string) => {
-    void inspirationRepository.moveSavedView(sourceId, targetId);
+  const saveCollectionName = async (name: string) => {
+    if (!nameDialog) return;
+    if (nameDialog.mode === "create") {
+      await inspirationRepository.createCollection(name);
+      showToast(t("灵感集已创建"), { tone: "success" });
+      return;
+    }
+    await inspirationRepository.renameCollection(nameDialog.id, name);
+    showToast(t("灵感集已重命名"), { tone: "success" });
   };
-  const createSavedView = async () => {
-    const view = await inspirationRepository.createSavedView({ name: t("新快捷视图"), scope: activeScope, tags: selectedTags.map(tagName) });
-    hydratedSavedViewRef.current = view.id;
-    setActiveSavedView(view.id);
-    showToast(t("快捷视图已保存"), { tone: "success" });
+  const removeCollection = async () => {
+    if (!deleteCollectionId) return;
+    await inspirationRepository.deleteCollection(deleteCollectionId);
+    showToast(t("灵感集已删除，收藏项仍在收藏库"), { tone: "success" });
   };
-  const toggleFavorite = (id: string) => { void inspirationRepository.toggleFavorite(id); };
+  const saveItemCollections = async (changes: Parameters<typeof inspirationRepository.updateItemCollections>[1]) => {
+    if (!collectionTargetId) return;
+    await inspirationRepository.updateItemCollections(collectionTargetId, changes);
+    showToast(t("已更新灵感集"), { tone: "success" });
+  };
+  const toggleFavorite = useCallback((id: string) => { void inspirationRepository.toggleFavorite(id); }, []);
   const toggleRead = (id: string) => {
     void inspirationRepository.toggleArticleRead(id).catch(() => {
       showToast(t("未能更新阅读状态，请重试。"), { tone: "danger" });
@@ -332,12 +412,12 @@ export function LibraryPage() {
     if (next) setSelectedId(next.id);
   }
 
-  function openDetail(id: string, intent: { mode?: "details" | "snapshot"; editing?: boolean; editFocus?: "tags" } = {}) {
+  const openDetail = useCallback((id: string, intent: { mode?: "details" | "snapshot"; editing?: boolean; editFocus?: "tags" } = {}) => {
     detailTriggerRef.current = document.activeElement as HTMLElement | null;
     detailScrollRef.current = window.scrollY;
     setDetailIntent({ mode: intent.mode ?? "details", editing: intent.editing ?? false, editFocus: intent.editFocus });
     setSelectedId(id);
-  }
+  }, []);
 
   function closeDetail() {
     if (previewing) {
@@ -353,35 +433,68 @@ export function LibraryPage() {
   }
 
   async function addItem({ kind, url, description, enrichMetadata }: { kind: SavedItemKind; url: string; description: string; enrichMetadata: boolean }) {
+    const collectionId = activeCollection?.id;
     const permissionPattern = capturePermissionPattern(url);
     const outcome = await withRequestedHostPermissions(enrichMetadata ? [permissionPattern] : [], async (granted) => {
-      const result = await inspirationRepository.createSavedItem({ kind, url, description, captureMethod: "manual-url" });
+      const result = await inspirationRepository.createSavedItem({ kind, url, description, captureMethod: "manual-url" }, collectionId);
+      if (result.joinedCollection) return { joined: result.item } as const;
+      if (collectionId && !result.created) return null;
       const refreshArticleCover = !result.created && kind === "article" && !result.item.cover.isUserSelected;
       if (granted && (result.created || refreshArticleCover)) {
         const response: CaptureResponse = await browser.runtime.sendMessage({
           type: "capture:remote", itemId: result.item.id, url, permissionPattern, refreshArticleCover,
         } satisfies ExtensionRequest);
         if (response.ok && response.coverUpdated) return { coverUpdated: true } as const;
-        if (response.ok && response.itemId !== result.item.id) return null;
+        if (response.ok && response.itemId !== result.item.id) {
+          return collectionId ? { merged: true } as const : null;
+        }
       }
       return result.created ? { item: result.item } : null;
     });
     if (!outcome) return false;
+    if ("merged" in outcome) {
+      resetCollectionFilters();
+      showToast(t("已加入当前灵感集"), { tone: "success" });
+      return true;
+    }
+    if ("joined" in outcome && outcome.joined && collectionId) {
+      resetCollectionFilters();
+      const joined = outcome.joined;
+      showUndoToast(t("已加入当前灵感集"), { subject: joined.title, onUndo: () => inspirationRepository.removeFromCollection(collectionId, joined.id) });
+      return true;
+    }
     if ("coverUpdated" in outcome) {
       showToast(t("文章封面已更新"), { tone: "success" });
       return true;
     }
+    if (!("item" in outcome) || !outcome.item) return false;
     const { item } = outcome;
     void browser.runtime.sendMessage({ type: "ai:process" } satisfies ExtensionRequest);
-    changeScope(kind);
+    if (collectionId) resetCollectionFilters();
+    else changeScope(kind);
     const addedItem = await inspirationRepository.getSavedItem(item.id);
-    showUndoToast(t("已添加收藏项"), { subject: addedItem?.title ?? item.title, onUndo: () => undoAddedItems([item.id]) });
+    showUndoToast(t(collectionId ? "已加入当前灵感集" : "已添加收藏项"), { subject: addedItem?.title ?? item.title, onUndo: () => undoAddedItems([item.id]) });
     return true;
   }
 
   async function importItems(kind: SavedItemKind, urls: string[], enrichMetadata: boolean) {
-    const result = await importSavedUrls(kind, urls, enrichMetadata);
+    const collectionId = activeCollection?.id;
+    const result = await importSavedUrls(kind, urls, enrichMetadata, collectionId);
     void browser.runtime.sendMessage({ type: "ai:process" } satisfies ExtensionRequest);
+    if (collectionId) {
+      const joined = result.joinedExistingIds ?? [];
+      const count = result.added + joined.length + (result.mergedInCollection ?? 0);
+      if (count > 0) {
+        resetCollectionFilters();
+        const message = tf("已将 {count} 个收藏项加入当前灵感集", { count });
+        if (result.mergedInCollection) showToast(message, { tone: "success" });
+        else showUndoToast(message, { onUndo: async () => {
+          await Promise.all(joined.map((id) => inspirationRepository.removeFromCollection(collectionId, id)));
+          if (result.addedItems.length) await undoAddedItems(result.addedItems.map((item) => item.id));
+        } });
+      }
+      return result;
+    }
     if (result.added > 0) {
       changeScope(kind);
       showUndoToast(tf("已添加 {count} 个收藏项", { count: result.added }), { onUndo: () => undoAddedItems(result.addedItems.map((item) => item.id)) });
@@ -390,28 +503,25 @@ export function LibraryPage() {
   }
 
   const clearConditions = () => {
-    setSearchTime("all");
-    setSearchFields(["all"]);
-    setQuery("");
-    setSelectedTags([]);
-    setSortOrder("newest");
-    if (!isReadLaterView) setActiveSavedView(null);
+    updateSearch(defaultSearchFilters);
+    resetBrowseControls();
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
       searchRef.current?.focus({ preventScroll: true });
     });
   };
-  const removeTag = (tag: string) => { setSelectedTags((current) => current.filter((value) => value !== tag)); setActiveSavedView(null); };
+  const removeTag = (tag: string) => { setSelectedTags((current) => current.filter((value) => value !== tag)); };
   const contextItem = contextMenu ? items.find((item) => item.id === contextMenu.itemId) ?? null : null;
-  const openItemContextMenu = (event: React.MouseEvent<HTMLElement>, itemId: string) => {
+  const openItemContextMenu = useCallback((event: React.MouseEvent<HTMLElement>, itemId: string) => {
     event.preventDefault();
     event.stopPropagation();
+    contextMenuFocusRef.current = event.currentTarget;
     setContextMenu({ itemId, x: event.clientX, y: event.clientY, trigger: event.currentTarget });
-  };
+  }, []);
   const closeItemContextMenu = () => {
-    const trigger = contextMenu?.trigger;
+    const focusTarget = contextMenuFocusRef.current;
     setContextMenu(null);
-    requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : searchRef.current)?.focus({ preventScroll: true }));
   };
   const contextActions: ContextMenuAction[] = contextItem ? [
     { id: "visit", label: t("访问网页"), icon: <RiExternalLinkLine size={16} />, onAction: () => window.open(contextItem.url, "_blank", "noopener,noreferrer") },
@@ -420,8 +530,19 @@ export function LibraryPage() {
     ...(contextItem.kind === "article" ? [{
       id: "read",
       ...getReadStatusAction(contextItem.isRead),
-      onAction: () => toggleRead(contextItem.id),
+      onAction: () => {
+        if (isReadLaterView && !contextItem.isRead && contextMenu) {
+          // This action removes the trigger from the unread view.
+          const results = contextMenu.trigger.closest(".library-results");
+          const entries = Array.from(results?.querySelectorAll<HTMLElement>("article[tabindex='0']") ?? []);
+          const index = entries.indexOf(contextMenu.trigger);
+          contextMenuFocusRef.current = entries[index + 1] ?? entries[index - 1] ?? searchRef.current;
+        }
+        toggleRead(contextItem.id);
+      },
     }] : []),
+    { id: "collection", label: t("加入灵感集"), icon: <RiFolderAddLine size={16} />, separatorBefore: true, onAction: () => setCollectionTargetId(contextItem.id) },
+    ...(place.kind === "collection" ? [{ id: "remove-collection", label: t("从此灵感集移除"), icon: <RiFolderReduceLine size={16} />, onAction: () => { void inspirationRepository.removeFromCollection(place.id, contextItem.id).then(() => showToast(t("已从灵感集移除"), { tone: "success" })); } }] : []),
     { id: "tags", label: t("标签"), icon: <RiPriceTag3Line size={16} />, onAction: () => openDetail(contextItem.id, { editing: true, editFocus: "tags" }) },
     { id: "edit", label: t("编辑信息"), icon: <RiEditLine size={16} />, onAction: () => openDetail(contextItem.id, { editing: true }) },
     { id: "snapshot", label: t("查看快照"), icon: <RiTextSnippet size={16} />, separatorBefore: true, onAction: () => openDetail(contextItem.id, { mode: "snapshot" }) },
@@ -430,59 +551,160 @@ export function LibraryPage() {
     { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} />, danger: true, onAction: () => deleteItem(contextItem.id) },
   ] : [];
 
+  const destination: LibraryDestination = digests ? "digests" : place.kind === "read-later" ? "read-later" : place.kind === "library" ? "library" : "collections";
+  const collectionTarget = collectionTargetId ? items.find((item) => item.id === collectionTargetId) ?? null : null;
+  const targetMemberships = collectionTarget ? memberships.filter((membership) => membership.itemId === collectionTarget.id).map((membership) => membership.collectionId) : [];
+  const visibleCollectionCount = (collection: InspirationCollection) => memberships.filter((membership) => membership.collectionId === collection.id && items.some((item) => item.id === membership.itemId && !item.archivedAt)).length;
+  const collectionsReady = liveCollections !== undefined && liveMemberships !== undefined;
+  const libraryReady = liveItems !== undefined && (!showCollections && (place.kind === "library" || place.kind === "read-later") || collectionsReady);
+  const collectionCount = collections.length;
+  const visibleCount = visibleItems.length;
+  const overviewCount = collectionsReady ? { value: visibleCollections.length, label: visibleCollections.length === 1 ? t("1 个灵感集") : tf("{count} 个灵感集", { count: visibleCollections.length }) } : undefined;
+  const resultCount = libraryReady && (!inCollection || activeCollection) && emptyStateKind !== "search-unavailable"
+    ? { value: visibleCount, label: visibleCount === 1 ? t("1 个收藏项") : tf("{count} 个收藏项", { count: visibleCount }) }
+    : undefined;
+  const addTag = useCallback((tag: string) => {
+    const id = tagId(tag);
+    setSelectedTags((current) => current.includes(id) ? current : [...current, id]);
+  }, [tagId]);
+  const resultCards = useMemo(() => {
+    if (!libraryReady || showCollections || !visibleItems.length) return null;
+    if (layoutMode === "list" || layoutMode === "compact-list") {
+      return <div className="inspiration-list">
+        {visibleItems.map((item) => (
+          <InspirationListItem
+            key={item.id}
+            item={item}
+            variant={layoutMode === "compact-list" ? "compact" : "detail"}
+            onOpen={() => openDetail(item.id)}
+            onContextMenu={(event) => openItemContextMenu(event, item.id)}
+            onTagClick={addTag}
+            onToggleFavorite={() => toggleFavorite(item.id)}
+          />
+        ))}
+      </div>;
+    }
+    return <div className={cn("inspiration-grid", layoutMode === "compact" && "is-compact")}>
+      {visibleItems.map((item) => (
+        <InspirationCard
+          key={item.id}
+          item={item}
+          layout={layoutMode}
+          masonry
+          onOpen={() => openDetail(item.id)}
+          onContextMenu={(event) => openItemContextMenu(event, item.id)}
+          onTagClick={addTag}
+          onToggleFavorite={() => toggleFavorite(item.id)}
+        />
+      ))}
+    </div>;
+  }, [addTag, layoutMode, libraryReady, openDetail, openItemContextMenu, showCollections, toggleFavorite, visibleItems]);
+
+  const leaveLibraryPanel = () => {
+    if (libraryPanelActive) window.location.hash = "";
+  };
+
   return (
-    <AppShell items={items} activeScope={activeScope} activeSavedView={activeSavedView} savedViews={views} onScopeChange={changeScope} onSavedViewChange={changeSavedView} onSavedViewRename={renameSavedView} onSavedViewDelete={deleteSavedView} onSavedViewMove={moveSavedView} onOpenSettings={() => { window.location.hash = "#settings"; }}>
+    <AppShell
+      items={items}
+      activeScope={activeScope}
+      destination={destination}
+      collectionCount={collectionCount}
+      hasNewDigest={hasNewDigest}
+      onScopeChange={(scope) => { leaveLibraryPanel(); changeScope(scope); }}
+      onOpenReadLater={() => { leaveLibraryPanel(); openReadLater(); }}
+      onOpenCollections={() => { leaveLibraryPanel(); openCollections(); }}
+      onOpenDigests={() => {
+        if (location.hash === "#digests") return;
+        window.location.hash = "#digests";
+        window.scrollTo(0, 0);
+      }}
+      onOpenSettings={() => {
+        window.location.hash = "#settings";
+        window.scrollTo(0, 0);
+      }}
+    >
+      {digests ?? <>
       <div className="library-page">
         <header className="library-intro">
-          <SearchTrigger ref={searchRef} query={query} placeholder={t("搜索收藏…")} conditionLabel={conditionCount ? tf("筛选 {count}", { count: conditionCount }) : undefined} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} />
+          <SearchTrigger ref={searchRef} query={query} placeholder={t("搜索收藏…")} conditionLabel={conditionCount ? tf("筛选 {count}", { count: conditionCount }) : undefined} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} onClear={clearConditions} />
         </header>
 
-        <div className="collection-toolbar">
-          <div className="toolbar-main-row">
-            <div className="toolbar-left">
-              <div className="view-heading"><h1>{viewTitle}</h1><span aria-label={tf("{count} 个收藏项", { count: visibleItems.length })}>{visibleItems.length}</span></div>
-              <div className="facet-filter-bar" aria-label={t("内容筛选")}>
-                <FacetFilter label={t("标签")} icon={<RiPriceTag3Line size={15} aria-hidden="true" />} options={allTags.map((tag) => ({ id: tag.id, label: tag.name, count: tag.usageCount }))} selectedValues={selectedTags} onChange={(values) => { setSelectedTags(values); setActiveSavedView(null); }} searchable searchPlaceholder={t("搜索标签")} />
-              </div>
-            </div>
-            <div className="toolbar-right">
-              <SelectMenu<SortOrder> label={t("排序方式")} value={!query.trim() && sortOrder === "relevance" ? "newest" : sortOrder} options={(query.trim() ? [relevanceOption, ...sortOptions] : sortOptions).map((option) => ({ ...option, label: t(option.label) }))} onChange={setSortOrder} icon={<RiArrowUpDownLine size={15} aria-hidden="true" />} className="sort-control" />
-              <LibraryLayoutSelect value={layoutMode} onChange={setLayoutMode} />
+        {showCollections ? (
+          <div className="collection-toolbar">
+            <div className="toolbar-main-row">
+              <Breadcrumbs aria-label={t("面包屑")}>
+                <BreadcrumbsItem count={overviewCount}><h1 className="breadcrumb-title" aria-current="page">{t("灵感集")}</h1></BreadcrumbsItem>
+              </Breadcrumbs>
+              <Button variant="primary" onPress={() => setNameDialog({ mode: "create" })}><RiAddLine size={16} aria-hidden="true" />{t("新建灵感集")}</Button>
             </div>
           </div>
-          {selectedSearchTime !== "all" || !selectedSearchFields.includes("all") ? (
-            <div className="library-search-field-condition" aria-label={t("筛选条件")}>
-              {selectedSearchTime !== "all" ? <Badge variant="neutral" size="sm" removable onPress={() => setSearchTime("all")} aria-label={tf("移除条件 {name}", { name: t(searchTimeLabels[selectedSearchTime]) })}>{t(searchTimeLabels[selectedSearchTime])}</Badge> : null}
-              {!selectedSearchFields.includes("all") ? selectedSearchFields.map((field) => <Badge key={field} variant="neutral" size="sm" removable onPress={() => setSearchFields(readSearchFields(selectedSearchFields.filter((value) => value !== field)))} aria-label={tf("移除搜索字段 {name}", { name: t(searchFieldLabels[field]) })}>{t(searchFieldLabels[field])}</Badge>) : null}
+        ) : (
+          <div className={cn("collection-toolbar", inCollection && "collection-detail-toolbar")}>
+            <div className="toolbar-main-row">
+              <Breadcrumbs aria-label={t(place.kind === "collection" ? "灵感集路径" : "面包屑")}>
+                {place.kind === "collection" && (
+                  <BreadcrumbsItem href="?view=collections" onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    openCollections();
+                  }}>{t("灵感集")}</BreadcrumbsItem>
+                )}
+                <BreadcrumbsItem count={resultCount}>
+                  <h1 ref={inCollection ? collectionTitleRef : undefined} className="breadcrumb-title" aria-current="page" tabIndex={inCollection ? -1 : undefined}>{viewTitle}</h1>
+                </BreadcrumbsItem>
+              </Breadcrumbs>
+              <div className="toolbar-right">
+                <FacetFilter label={t("标签")} icon={<RiPriceTag3Line size={15} aria-hidden="true" />} options={allTags.map((tag) => ({ id: tag.id, label: tag.name, count: tag.usageCount }))} selectedValues={selectedTags} onChange={setSelectedTags} searchable searchPlaceholder={t("搜索标签")} />
+                <SelectMenu<SortOrder> label={t("排序方式")} value={!query.trim() && sortOrder === "relevance" ? "newest" : sortOrder} options={(query.trim() ? [relevanceOption, ...sortOptions] : sortOptions).map((option) => ({ ...option, label: t(option.label) }))} onChange={setSortOrder} icon={<RiArrowUpDownLine size={15} aria-hidden="true" />} className="sort-control" />
+                <LibraryLayoutSelect value={layoutMode} onChange={setLayoutMode} />
+              </div>
             </div>
-          ) : null}
-          {selectedTags.length ? <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="secondary" size="sm" onPress={createSavedView}>{t("保存为快捷视图")}</Button>{query.trim() || !selectedSearchFields.includes("all") || selectedSearchTime !== "all" ? <span className="search-filter-help">{t("仅保存范围和标签")}</span> : null}<Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} /> : null}
-        </div>
+            {manualTypeLabel || starred || readingStatus || selectedSearchTime !== "all" || !selectedSearchFields.includes("all") ? (
+              <div className="library-search-field-condition" aria-label={t("筛选条件")}>
+                {manualTypeLabel ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ type: "all", readingStatus: browseScope === "article" ? readingStatus : undefined })} aria-label={tf("移除条件 {name}", { name: manualTypeLabel })}>{manualTypeLabel}</Badge> : null}
+                {starred ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ starred: false })} aria-label={tf("移除条件 {name}", { name: t("星标") })}>{t("星标")}</Badge> : null}
+                {readingStatus ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ readingStatus: undefined })} aria-label={tf("移除条件 {name}", { name: t(readingStatus === "read" ? "已读" : "未读") })}>{t(readingStatus === "read" ? "已读" : "未读")}</Badge> : null}
+                {selectedSearchTime !== "all" ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ timeRange: "all" })} aria-label={tf("移除条件 {name}", { name: t(searchTimeLabels[selectedSearchTime]) })}>{t(searchTimeLabels[selectedSearchTime])}</Badge> : null}
+                {!selectedSearchFields.includes("all") ? selectedSearchFields.map((field) => <Badge key={field} variant="neutral" size="sm" removable onPress={() => updateSearch({ fields: readSearchFields(selectedSearchFields.filter((value) => value !== field)) })} aria-label={tf("移除搜索字段 {name}", { name: t(searchFieldLabels[field]) })}>{t(searchFieldLabels[field])}</Badge>) : null}
+              </div>
+            ) : null}
+            {selectedTags.length ? <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} /> : null}
+          </div>
+        )}
 
-        <div className={cn("library-results", "t-skel", liveItems !== undefined && "is-revealed")} aria-busy={liveItems === undefined} aria-live={liveItems === undefined ? "polite" : undefined}>
-          {liveItems === undefined ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
+        <div className={cn("library-results", "t-skel", libraryReady && "is-revealed")} aria-busy={!libraryReady} aria-live={!libraryReady ? "polite" : undefined}>
+          {!libraryReady ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>
           <div className="t-skel-content">
-            {liveItems !== undefined ? visibleItems.length ? (layoutMode === "list" || layoutMode === "compact-list") ? <div className="inspiration-list">{visibleItems.map((item) => <InspirationListItem key={item.id} item={item} variant={layoutMode === "compact-list" ? "compact" : "detail"} onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} />)}</div> : <div className={cn("inspiration-grid", layoutMode === "compact" && "is-compact")}>{visibleItems.map((item) => <InspirationCard key={item.id} item={item} layout={layoutMode} masonry onOpen={() => openDetail(item.id)} onContextMenu={(event) => openItemContextMenu(event, item.id)} onTagClick={(tag) => { setSelectedTags((current) => current.includes(tagId(tag)) ? current : [...current, tagId(tag)]); setActiveSavedView(null); }} onToggleFavorite={() => toggleFavorite(item.id)} />)}</div> : <LibraryEmptyState
+            <div className={inCollection && animateCollectionEntry ? "collection-detail-entry" : undefined}>
+            {libraryReady && showCollections ? (visibleCollections.length ? <div className="collection-grid">{visibleCollections.map((collection) => <CollectionCard key={collection.id} name={collection.name} count={visibleCollectionCount(collection)} covers={collectionCovers(collection.id, memberships, items)} onOpen={(animate) => openCollection(collection.id, animate)} onRename={() => setNameDialog({ mode: "rename", id: collection.id, name: collection.name })} onDelete={() => setDeleteCollectionId(collection.id)} />)}</div> : query || selectedSearchTime !== "all" ? <CollectionEmptyState onClear={clearConditions} onSearch={openSearch} /> : <CollectionEmptyState onCreate={() => setNameDialog({ mode: "create" })} />) : null}
+            {libraryReady && !showCollections ? visibleItems.length ? resultCards : <LibraryEmptyState
               kind={emptyStateKind}
-              scope={activeScope}
+              scope={browseScope}
               scopeTitle={viewTitle}
               isReadLaterView={isReadLaterView}
-              onAdd={() => setImportKind(emptyStateKind !== "library" && (activeScope === "article" || activeScope === "follow") ? activeScope : "website")}
+              isCollection={place.kind === "collection"}
+              onAdd={() => setImportKind(!inCollection && emptyStateKind !== "library" && (activeScope === "article" || activeScope === "follow") ? activeScope : "website")}
               onImport={() => setBookmarkImportOpen(true)}
-              onShowAll={() => { clearConditions(); changeScope("all"); }}
+              onShowAll={() => { if (place.kind === "collection") openCollections(); else { clearConditions(); changeScope("all"); } }}
               onClear={clearConditions}
               onSearch={openSearch}
             /> : null}
+            </div>
           </div>
         </div>
       </div>
-      <FloatingAddMenu onSelect={setImportKind} />
-      <ImportDialog kind={importKind} onClose={() => setImportKind(null)} onAdd={addItem} onBulkAdd={importItems} />
+      {!showCollections ? <FloatingAddMenu onSelect={setImportKind} /> : null}
+      <ImportDialog kind={importKind} collectionName={activeCollection?.name} onClose={() => setImportKind(null)} onAdd={addItem} onBulkAdd={importItems} />
       <DataImportDialog isOpen={bookmarkImportOpen} onClose={() => setBookmarkImportOpen(false)} onImport={(urls, enrichMetadata) => importItems("website", urls, enrichMetadata)} />
       {contextMenu && contextItem ? <ContextMenu label={tf("{title} 操作菜单", { title: contextItem.title })} position={contextMenu} actions={contextActions} onClose={closeItemContextMenu} /> : null}
-      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds } : null); }} search={searchItems} ready={liveItems !== undefined && liveTags !== undefined && liveViews !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
-      <DetailDialog item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} onDelete={async () => { if (!selectedItem) return; await deleteItem(selectedItem.id); closeDetail(); }} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; setQuery(selectedItem.siteHost); setSearchFields(["all"]); setSortOrder("relevance"); setActiveScope("all"); setActiveSavedView(null); setSelectedTags([]); closeDetail(); }} />
+      {collectionTarget && collectionsReady ? <AddToCollectionDialog key={collectionTarget.id} title={collectionTarget.title} collections={collections} selectedIds={targetMemberships} onClose={() => setCollectionTargetId(null)} onSave={saveItemCollections} /> : null}
+      {nameDialog ? <CollectionNameDialog title={nameDialog.mode === "create" ? t("新建灵感集") : t("重命名灵感集")} description={nameDialog.mode === "create" ? t("创建后可以从收藏菜单把内容加进来。") : t("只更改名称，里面的收藏项保持不变。")} initialName={nameDialog.mode === "rename" ? nameDialog.name : ""} submitLabel={nameDialog.mode === "create" ? t("创建") : t("保存")} onClose={() => setNameDialog(null)} onSubmit={saveCollectionName} /> : null}
+      <ConfirmDialog isOpen={Boolean(deleteCollectionId)} title={t("删除这个灵感集？")} description={t("删除只解除归属。收藏项会保留在收藏库，也可以继续留在其他灵感集里。")} confirmLabel={t("删除灵感集")} onConfirm={removeCollection} onClose={() => setDeleteCollectionId(null)} />
+      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds } : null); }} search={searchItems} ready={searchCollections ? liveCollections !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
+      <DetailDialog item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} onDelete={async () => { if (!selectedItem) return; await deleteItem(selectedItem.id); closeDetail(); }} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
+      </>}
     </AppShell>
   );
 }

@@ -31,6 +31,9 @@ export interface LibraryQuery {
   tagIds: string[];
   fields: SearchField[];
   timeRange?: SearchTimeRange;
+  starred?: boolean;
+  readingStatus?: "read" | "unread";
+  collectionsOnly?: boolean;
 }
 export const searchFieldLabels: Record<SearchField, string> = {
   all: "全部字段", "title-description": "标题及描述", tags: "标签", title: "标题",
@@ -58,7 +61,7 @@ export function updateSearchFields(_current: readonly SearchField[], next: reado
 }
 export function searchConditionCount(query: LibraryQuery) {
   const fields = readSearchFields(query.fields);
-  return query.tagIds.length + (fields.includes("all") ? 0 : fields.length) + Number(readSearchTimeRange(query.timeRange) !== "all");
+  return Number(Boolean(query.starred)) + Number(Boolean(query.readingStatus)) + Number(Boolean(query.collectionsOnly)) + query.tagIds.length + (fields.includes("all") ? 0 : fields.length) + Number(readSearchTimeRange(query.timeRange) !== "all");
 }
 
 export function hasSearchResultIntent(query: Pick<LibraryQuery, "query" | "scope" | "tagIds" | "timeRange">) {

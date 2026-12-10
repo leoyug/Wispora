@@ -1,6 +1,6 @@
-import { useSmoothCorners } from "@lisse/react";
 import { RiArrowRightUpLine } from "@remixicon/react";
 import { useLayoutEffect, useRef, type MouseEventHandler } from "react";
+import { Card } from "@/src/components/ui/Card";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
 import { CoverArt } from "./CoverArt";
@@ -23,14 +23,8 @@ interface InspirationCardProps {
 }
 
 export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, onContextMenu, layout = "cards", masonry = false }: InspirationCardProps) {
-  const cardRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const presentation = getInspirationPresentation(item);
-  useSmoothCorners(cardRef, { radius: 12, smoothing: 0.6 }, {
-    wrapperRef: shellRef,
-    autoEffects: false,
-    effects: { innerBorder: { width: 0.5, color: "var(--smooth-card-border)", opacity: 1 } },
-  });
 
   useLayoutEffect(() => {
     const shell = shellRef.current;
@@ -63,8 +57,8 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
   const followContent = <div className="follow-profile"><SiteIcon item={item} variant="avatar" />{body}</div>;
 
   return (
-    <div ref={shellRef} className="inspiration-card-shell">
-      <article ref={cardRef} className={cn("inspiration-card", `kind-${item.kind}`, layout === "compact" && "is-compact")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
+    <Card ref={shellRef} interactive className="inspiration-card-shell">
+      <article className={cn("inspiration-card", `kind-${item.kind}`, layout === "compact" && "is-compact")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter") onOpen();
         if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
@@ -92,6 +86,6 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
           {tags}
         </div>
       </article>
-    </div>
+    </Card>
   );
 }

@@ -120,7 +120,7 @@ Manifest V3 的 Service Worker 会在闲置时停止，因此抓取和 AI 处理
 
 界面语言通过 `src/i18n/language.ts` 统一管理并保存在 `chrome.storage.local`，提供 `system | zh-CN | en-US` 三种偏好；未设置时默认 `zh-CN`。`system` 根据浏览器首选语言解析为中文或英文，并响应浏览器语言变化。Dashboard 与网页内快速收藏浮层共享偏好，界面文案即时更新。由于扩展存储限制在可信上下文内，浮层通过与 Service Worker 的 Runtime Port 接收初始语言和后续变更，不读取当前网页的 localStorage。Service Worker 在每次 AI 任务开始时读取当前生效语言用于新生成的描述与标签；切换偏好不修改 IndexedDB 中已保存的标题、描述或标签，也不重新排入 AI 队列。
 
-共享 UI 层的 `LocaleProvider` 将当前语言传给 React Aria，确保内置控件的读屏提示与界面一致；通知区域独立订阅语言状态。开发预览通过 `storage` 事件同步多个工作台标签页。英文文案测试检查生产界面的静态翻译调用与插值参数，防止新增文案遗漏翻译。封面占位中的固定类型名称随界面切换，其他封面文字保留原值。
+共享 UI 层的 `LocaleProvider` 将当前语言传给 React Aria，确保内置控件的读屏提示与界面一致；通知区域独立订阅语言状态。开发预览通过 `storage` 事件同步多个工作台标签页。英文文案测试检查生产界面的静态翻译调用与插值参数，防止新增文案遗漏翻译。默认封面的可访问名称随界面语言切换，标题使用已保存的原文。
 
 参考：[Chrome Service Worker 迁移说明](https://developer.chrome.com/docs/extensions/develop/migrate/to-service-workers)
 
@@ -130,7 +130,7 @@ Manifest V3 的 Service Worker 会在闲置时停止，因此抓取和 AI 处理
 
 Dexie/IndexedDB 作为唯一业务数据源，保存：
 
-- 收藏项、固定内容类型、星标、标签、快捷视图和描述来源。
+- 收藏项、固定内容类型、星标、标签、灵感集及其归属关系、描述来源。旧快捷视图记录仅保留到用户完成一次性迁移。
 - 已清理的正文文本与 HTML。
 - 封面和缩略图 Blob。
 - AI 任务状态和错误信息。
@@ -158,9 +158,9 @@ MiniSearch 索引可以从 Dexie 重建，不是业务数据源。已实现字�
 
 `LibraryQuery` 统一关键词、单一范围、稳定标签 ID、`fields[]` 与可选 `timeRange`；搜索面板 `SearchDraft` 使用同一完整查询，并追加当前快捷视图、筛选页状态和立即查询版本。共用 `queryLibraryItems` 的字段并集、多词 AND、精确标签 AND、归档排除与相关性规则。`readSearchFields` 在 URL／历史边界把旧 `title-description` 展开为 `title` 和 `description`，按标题、描述、标签、域名、快照正文规范排序；空选择、无效输入或五项齐全统一为 `["all"]`。UI 中全部字段表现为五项均未限定，并明确说明默认搜索全部，不再设置字段预设或最后一项禁用。关键词提交默认最相关；URL 使用 `q / scope / tagId / field / time`，字段可重复，旧单一 `field` 与 `tag=名称` 链接可读。工作台条件数量计实际限定字段、精确标签及一个非默认时间，不计范围；面板结果页另显示可移除条件，筛选页不重复摘要。
 
-搜索面板通过共享 Intent UI Command Menu 适配层实现 Autocomplete 的受控输入、虚拟焦点和可访问结果列表；外部 MiniSearch 负责匹配，不按标题二次过滤描述或正文命中。筛选只含类型、时间、标签和字段四组；类型、时间与字段使用 Intent UI 适配的共享 `ToggleGroup / ToggleGroupItem`，标签使用 `FacetFilter presentation="inline"`。可移除条件使用 `Badge variant="choice"`，与选项共用 choice-chip 几何；默认使用 muted／surface-secondary／0.5px 内描边，编辑控件选中使用 accent-soft／accent-ink 并去除描边，结果条件保持中性灰色且删除图标提供独立悬停反馈。选择与条件统一 `13px / 400 / 20px`、`4px 12px` 内边距、`12px` 间距、round 和 28／44px 最小高度。业务层不直接导入 React Aria。类型和时间为可取消单选，字段和精确标签为多选；没有额外标签浮层、候选计数查询或 Portal。原 Checkbox、Popover FacetFilter 的灰边、橙框、白色勾线与动画不变。输入查询防抖 200ms，结果绑定当前查询与索引版本，显式提交可立即执行排队查询；前 8 条按需提取命中片段，使用 React 文本与 mark，不拼接 HTML。
+搜索面板通过共享 Intent UI Command Menu 适配层实现 Autocomplete 的受控输入、虚拟焦点和可访问结果列表；外部 MiniSearch 负责匹配，不按标题二次过滤描述或正文命中。筛选只含类型、时间、标签和字段四组；类型、时间与字段使用 Intent UI 适配的共享 `ToggleGroup / ToggleGroupItem`，标签使用 `FacetFilter presentation="inline"`。可移除条件使用 `Badge variant="choice"`，与选项共用 choice-chip 几何；默认使用 muted／surface-secondary／0.5px 内描边，编辑控件选中使用 accent-soft／accent-ink 并去除描边，结果条件保持中性灰色且删除图标提供独立悬停反馈。选择与条件统一 `13px / 300 / 20px`、`4px 12px` 内边距、`12px` 间距、round 和 28／44px 最小高度。业务层不直接导入 React Aria。类型和时间为可取消单选，字段和精确标签为多选；没有额外标签浮层、候选计数查询或 Portal。原 Checkbox、Popover FacetFilter 的灰边、橙框、白色勾线与动画不变。输入查询防抖 200ms，结果绑定当前查询与索引版本，显式提交可立即执行排队查询；前 8 条按需提取命中片段，使用 React 文本与 mark，不拼接 HTML。
 
-筛选标题是 `h2`；最近记录、筛选标题、条件摘要和结果统计统一为 12px／16px／600／text，首个小标题距输入分割线 16px，组名为 12px／400。“未限定时搜索全部字段”在标题后内联，以 12px／400／muted 呈现，并通过字段 ToggleGroup 的 aria-describedby 关联。正常默认页不渲染闲置提示状态行，加载、更新、失败和结果计数仍保留。精确标签候选与对应条件只在搜索展示层添加 `#`，存储、ID、其他页面及字段名称不变。标签横向滚动使用共享 ScrollArea：隐藏原生横向滚动条，保留原生 viewport 与触控板／触屏／键盘滚动，以 4px DOM 滑块显示状态；12px 指针轨道、8px 稳定留位。模块 hover、键盘可见焦点或拖动时绘制滑块，闲置无绘制、无布局位移；几何由 rAF、ResizeObserver 与溢出标记更新，拖动沿用 AppShell 的 pointer-capture 方式。样式收口 scroll-area.css，无新依赖或颜色。底栏桌面 64px、窄屏 68px；筛选取消／确定为桌面 64×32px、14px／500、左右内边距 11px、间距 12px，窄屏最小高 44px；结果提交高 32px，KeyboardShortcut 高 24px、字号 12px。默认记录页和筛选页通过 CommandMenu 的 stable 模式统一为 480px，受视口上限约束；结果页保留 content 模式。颜色、字号与几何由共享组件和语义 token 负责。
+筛选标题是 `h2`；最近记录、筛选标题、条件摘要和结果统计统一为 12px／16px／400／text，首个小标题距输入分割线 16px，组名为 12px／300。“未限定时搜索全部字段”在标题后内联，以 12px／300／muted 呈现，并通过字段 ToggleGroup 的 aria-describedby 关联。正常默认页不渲染闲置提示状态行，加载、更新、失败和结果计数仍保留。精确标签候选与对应条件只在搜索展示层添加 `#`，存储、ID、其他页面及字段名称不变。标签横向滚动使用共享 ScrollArea：隐藏原生横向滚动条，保留原生 viewport 与触控板／触屏／键盘滚动，以 4px DOM 滑块显示状态；12px 指针轨道、8px 稳定留位。模块 hover、键盘可见焦点或拖动时绘制滑块，闲置无绘制、无布局位移；几何由 rAF、ResizeObserver 与溢出标记更新，拖动沿用 AppShell 的 pointer-capture 方式。样式收口 scroll-area.css，无新依赖或颜色。底栏桌面 64px、窄屏 68px；筛选取消／确定为桌面 64×32px、14px／400、左右内边距 11px、间距 12px，窄屏最小高 44px；结果提交高 32px，KeyboardShortcut 高 24px、字号 12px。默认记录页和筛选页通过 CommandMenu 的 stable 模式统一为 480px，受视口上限约束；结果页保留 content 模式。颜色、字号与几何由共享组件和语义 token 负责。
 
 `timeRange` 的有效限定为 `today / week / month / year`，UI 分别显示今天、过去 7 天、过去 30 天、今年；缺失、未知或取消选择规范化为 `all`。`searchTimeStart` 使用本地时区零点，过去 7 天从今天前 6 天开始，过去 30 天从今天前 29 天开始，今年从 1 月 1 日开始；均包含今天并处理日历及夏令时边界。`week` 保留为 URL 和历史中的兼容键。`queryLibraryItems` 按收藏项 `createdAt` 过滤到当前时刻，未来时间记录不进入已限定结果；与类型、标签及全文查询共同生效，不触发网络读取。
 
@@ -228,7 +228,7 @@ V1 不为了自动补全而要求读取所有网站。
 封面按以下顺序选择：
 
 1. 尺寸和比例合适的 Open Graph 图。
-2. 默认占位封面。
+2. 图片缺失或重试后仍无法加载时，由共享 `CoverArt` 根据收藏项 ID 从 `public/assets/covers/gradient-wall/` 选择本地 WebP 背景，并实时叠加收藏标题。已有收藏和备份直接使用新样式，无需迁移。
 
 站点 Logo 与 favicon 不进入封面候选，favicon 只作为站点图标。自动封面保存为远程图片 URL，卡片展示时直接加载；用户手动选择的封面保存为 Blob，展示时创建 Object URL。用户手动选择封面后，后续自动处理不得覆盖。
 

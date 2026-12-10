@@ -1,7 +1,7 @@
 import { RiCloseLine, RiSearchLine } from "@remixicon/react";
 import { Button } from "./Button";
 import { t } from "@/src/i18n/ui";
-import { forwardRef, useRef, type RefObject, type ComponentProps } from "react";
+import { forwardRef, useId, useRef, type RefObject, type ComponentProps } from "react";
 import { Input as AriaInput, SearchField as AriaSearchField } from "react-aria-components";
 
 // Intent UI search-field anatomy, adapted to Wispora's semantic CSS.
@@ -24,10 +24,11 @@ export function CompactSearchField({ value, onChange, placeholder, clearLabel, i
   iconSize?: number;
 }) {
   const localInputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const resolvedInputRef = inputRef ?? localInputRef;
   return <SearchField {...props} className={className} value={value} onChange={onChange}>
-    <RiSearchLine size={iconSize} aria-hidden="true" />
-    <SearchInput ref={resolvedInputRef} autoFocus={autoFocus} placeholder={placeholder} />
+    <label className="compact-search-icon" htmlFor={inputId}><RiSearchLine size={iconSize} aria-hidden="true" /></label>
+    <SearchInput id={inputId} ref={resolvedInputRef} autoFocus={autoFocus} placeholder={placeholder} />
     {value ? <Button size="icon" variant="ghost" aria-label={clearLabel ?? t("清空搜索")} onPress={() => { onChange(""); resolvedInputRef.current?.focus(); }}><RiCloseLine size={iconSize} aria-hidden="true" /></Button> : null}
   </SearchField>;
 }

@@ -114,7 +114,7 @@ export function RareToastCard({ id, type, title, description, action, shortcut, 
       }}
     >
       <div ref={cardRef} className="toast-card" style={{ borderRadius: CARD_RADIUS, clipPath: outline ? `path('${outline}')` : undefined }}>
-        {outline ? <svg className="toast-outline" width={width} height={height} aria-hidden="true"><path d={outline} fill="none" strokeWidth={2} /></svg> : null}
+        {outline ? <svg className="toast-outline" width={width} height={height} aria-hidden="true"><path d={outline} fill="none" /></svg> : null}
         <div className="toast-body">
           {type !== "neutral" ? <ToastIcon type={type} /> : null}
           <div className="toast-content">

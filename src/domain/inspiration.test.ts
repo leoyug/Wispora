@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSavedItemProcessed, resolveDescription } from "./inspiration";
+import { isSavedItemProcessed, itemMatchesSavedView, resolveDescription } from "./inspiration";
 
 describe("resolveDescription", () => {
   it("never lets page or AI processing overwrite a user description", () => {
@@ -37,5 +37,16 @@ describe("isSavedItemProcessed", () => {
     expect(isSavedItemProcessed({ descriptionSource: "page", tagIds: [] })).toBe(false);
     expect(isSavedItemProcessed({ descriptionSource: "user", tagIds: [] })).toBe(true);
     expect(isSavedItemProcessed({ descriptionSource: undefined, tagIds: ["tag-1"] })).toBe(true);
+  });
+});
+
+describe("itemMatchesSavedView", () => {
+  const item = { archivedAt: undefined, kind: "website" as const, isFavorite: false, descriptionSource: undefined, tagIds: ["design"] };
+
+  it("matches scope and every saved tag, and ignores archived items", () => {
+    expect(itemMatchesSavedView(item, { scope: "website", tagIds: ["design"] })).toBe(true);
+    expect(itemMatchesSavedView(item, { scope: "article", tagIds: [] })).toBe(false);
+    expect(itemMatchesSavedView(item, { scope: "website", tagIds: ["design", "missing"] })).toBe(false);
+    expect(itemMatchesSavedView({ ...item, archivedAt: 1 }, { scope: "website", tagIds: [] })).toBe(false);
   });
 });

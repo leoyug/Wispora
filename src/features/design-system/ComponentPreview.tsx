@@ -1,6 +1,7 @@
 import { RiDeleteBinLine, RiEditLine } from "@remixicon/react";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
+import { Tab, TabList, TabPanel, Tabs } from "@/src/components/ui/Tabs";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { ContextMenu } from "@/src/components/ui/ContextMenu";
@@ -10,16 +11,30 @@ import { TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { Field } from "@/src/components/ui/Field";
+import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { SelectedTagBar } from "@/src/components/ui/SelectedTagBar";
 import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
 import { TagSummary } from "@/src/components/inspiration/TagSummary";
 import { CoverArt } from "@/src/components/inspiration/CoverArt";
 import { SettingsCard, SettingsHeader, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
 import { BookmarkImportFields } from "@/src/components/import/BookmarkImportFields";
+import type { LibraryItem } from "@/src/domain/inspiration";
 import { t } from "@/src/i18n/ui";
+
+const previewCover: LibraryItem["cover"] = { label: "网站", background: "", foreground: "", motif: "type" };
+const coverExamples = [
+  { id: "cover-preview-1", title: "图形与色彩", cover: previewCover },
+  { id: "cover-preview-2", title: "A Field Guide to Digital Gardens", cover: previewCover },
+  { id: "cover-preview-3", title: "Wispora", cover: { ...previewCover, image: "/assets/covers/inspiration-growth.png" } },
+];
 
 export function ComponentPreview() {
   const [tags, setTags] = useState<string[]>(["React"]);
+  const [selectedTags, setSelectedTags] = useState(["Design", "Motion"]);
+  const [segment, setSegment] = useState<"single" | "multiple">("single");
+  const [selectedFileName, setSelectedFileName] = useState("");
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<"form" | "confirm" | null>(null);
   const [context, setContext] = useState<{ x: number; y: number } | null>(null);
@@ -32,8 +47,21 @@ export function ComponentPreview() {
   const tagsOptions = ["React", "Design", "Motion", "Type"].map((name) => ({ id: name, name, normalizedName: name.toLowerCase(), aliases: [], usageCount: 1, createdAt: 0, updatedAt: 0 }));
   const closeContext = () => { setContext(null); requestAnimationFrame(() => contextTrigger.current?.focus()); };
   return <div className="component-stack">
+    <h3>{t("标签页示例")}</h3>
+    <Tabs variant="pill" aria-label={t("标签页示例")}>
+      <TabList>
+        <Tab id="primitive">{t("基础变量")}</Tab>
+        <Tab id="semantic">{t("语义角色")}</Tab>
+        <Tab id="disabled" isDisabled>{t("禁用选项")}</Tab>
+      </TabList>
+      <TabPanel id="primitive">{t("浅色和深色主题共用的基础值。")}</TabPanel>
+      <TabPanel id="semantic">{t("按界面用途选择的变量。")}</TabPanel>
+    </Tabs>
+    <SegmentedControl label={t("添加方式")} value={segment} onChange={setSegment}
+      options={[{ id: "single", label: t("单个") }, { id: "multiple", label: t("多个") }]} />
     <h3>{t("标签输入与普通搜索")}</h3>
     <TagInput label={t("标签")} tags={tags} options={tagsOptions} onChange={setTags} />
+    <SelectedTagBar tags={selectedTags} onRemove={(tag) => setSelectedTags((current) => current.filter((item) => item !== tag))} />
     <CompactSearchField aria-label={t("搜索示例")} placeholder={t("搜索标签")} value={query} onChange={setQuery} />
     <h3>{t("菜单、弹窗与提示")}</h3>
     <div className="component-row">
@@ -45,6 +73,8 @@ export function ComponentPreview() {
       <Button ref={contextTrigger} onPress={() => { const rect = contextTrigger.current!.getBoundingClientRect(); setContext({ x: rect.left, y: rect.bottom }); }} onContextMenu={(event) => { event.preventDefault(); setContext({ x: event.clientX, y: event.clientY }); }}>{t("打开右键菜单")}</Button>
       <Button onPress={() => setDialog("form")}>{t("打开表单弹窗")}</Button>
       <Button onPress={() => setDialog("confirm")}>{t("打开确认弹窗")}</Button>
+      <FilePickerButton accept="image/*" onSelect={(file) => setSelectedFileName(file.name)}>{t("更换封面")}</FilePickerButton>
+      <span role="status">{selectedFileName}</span>
       <Tooltip content={t("支持悬停与键盘聚焦")}><Button>{t("提示气泡")}</Button></Tooltip>
     </div>
     <p role="status">{t(feedback)}</p>
@@ -54,7 +84,7 @@ export function ComponentPreview() {
     <h3>{t("图标、封面与标签展开")}</h3>
     <div className="component-row preview-favorite"><FavoriteButton isFavorite={favorite} onToggle={() => setFavorite((value) => !value)} showLabel /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} variant="avatar" /><SiteIcon item={{ url: "" }} /></div>
     <TagSummary tags={["React", "Design", "Motion", "Type", "CSS"]} onTagClick={setFeedback} />
-    <CoverArt item={{ title: "Wispora", cover: { label: "网站", background: "var(--color-surface-subtle)", foreground: "var(--color-muted)", motif: "type" } }} />
+    <div className="card-preview-grid">{coverExamples.map((item) => <CoverArt key={item.id} item={item} />)}</div>
     <h3>{t("横向滚动区域")}</h3><ScrollArea orientation="horizontal"><div className="preview-scroll-items">{tagsOptions.map((tag) => <span key={tag.id}>{tag.name} · Wispora design system</span>)}</div></ScrollArea>
     <SettingsHeader title={t("设置布局示例")} description={t("设置页与简报共用的布局组件。")} />
     <SettingsSectionHeading title={t("模型与连接")} description={t("选择服务并配置请求地址、模型和 API Key。")} />

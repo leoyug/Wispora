@@ -69,13 +69,13 @@ function snapshot(item: LibraryItem): DigestEntry {
   };
 }
 
-export function buildDigest(kind: DigestKind, periodStart: number, items: LibraryItem[], now = Date.now()): ContentDigest {
+export function buildDigest(kind: DigestKind, periodStart: number, items: LibraryItem[], now = Date.now(), includeRetrospective = kind === "weekly"): ContentDigest {
   const period = digestPeriod(kind, periodStart);
   const active = items.filter((item) => !item.archivedAt && safeDigestUrl(item.url));
   const current = active.filter((item) => item.createdAt >= period.start && item.createdAt < period.end)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   const currentUrls = new Set(current.map((item) => item.canonicalUrl));
-  const old = kind === "weekly" ? active.filter((item) => item.createdAt < period.start && !currentUrls.has(item.canonicalUrl))
+  const old = includeRetrospective ? active.filter((item) => item.createdAt < period.start && !currentUrls.has(item.canonicalUrl))
     .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.createdAt - a.createdAt || a.id.localeCompare(b.id)) : [];
   const retrospective: LibraryItem[] = [];
   const seen = new Set<string>();
@@ -87,8 +87,8 @@ export function buildDigest(kind: DigestKind, periodStart: number, items: Librar
   const topics = new Map<string, number>();
   for (const item of current) for (const tag of new Set(item.tags)) topics.set(tag, (topics.get(tag) ?? 0) + 1);
   const themes = [...topics].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2).map(([name]) => name);
-  const title = themes.length ? `${themes.join("与")}的新发现` : kind === "daily" ? "今天收藏的灵感" : "这一周，值得留住的灵感";
-  const subject = kind === "daily" ? "今天" : "这一周";
+  const title = themes.length ? `${themes.join("与")}的新发现` : kind === "daily" ? "这一天收藏的灵感" : "这一周，值得留住的灵感";
+  const subject = kind === "daily" ? "这一天" : "这一周";
   const introduction = current.length
     ? `${subject}新增了 ${current.length} 条收藏${themes.length ? `，内容围绕${themes.join("、")}展开` : ""}。按网站、文章与关注源整理，方便继续阅读与探索。${retrospective.length ? `最后还有 ${retrospective.length} 条过往收藏，值得再看一遍。` : ""}`
     : `${subject}还没有新增收藏。${retrospective.length ? `这次回顾 ${retrospective.length} 条过往收藏，从已有灵感中重新出发。` : "遇到喜欢的内容时，先把链接留在库里。"}`;

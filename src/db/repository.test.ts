@@ -633,4 +633,107 @@ describe("InspirationRepository", () => {
     });
     database.close();
   });
+
+  it("keeps collection membership independent from archive and delete", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const first = await repository.createSavedItem({ kind: "website", url: "https://example.com/one", title: "One" });
+    const second = await repository.createSavedItem({ kind: "article", url: "https://example.com/two", title: "Two" });
+    const design = await repository.createCollection("设计");
+    const reading = await repository.createCollection("阅读");
+    await repository.addToCollection(design.id, first.item.id);
+    await repository.addToCollection(design.id, first.item.id);
+    await repository.addToCollection(reading.id, first.item.id);
+    await repository.addToCollection(design.id, second.item.id);
+    expect(await database.collectionMemberships.count()).toBe(3);
+
+    await repository.setArchived(first.item.id, true);
+    expect(await database.collectionMemberships.where("itemId").equals(first.item.id).count()).toBe(2);
+    await repository.setArchived(first.item.id, false);
+
+    await repository.removeFromCollection(reading.id, first.item.id);
+    await repository.deleteCollection(design.id);
+    expect(await database.savedItems.count()).toBe(2);
+    expect(await database.collectionMemberships.count()).toBe(0);
+
+    const kept = await repository.createCollection("保留");
+    await repository.addToCollection(kept.id, second.item.id);
+    const removed = await repository.createCollection("将删除");
+    await repository.addToCollection(removed.id, second.item.id);
+    const deleted = await repository.deleteSavedItem(second.item.id);
+    expect(deleted?.memberships).toHaveLength(2);
+    expect(await database.collectionMemberships.count()).toBe(0);
+    await repository.deleteCollection(removed.id);
+    expect(await repository.restoreSavedItem(deleted!)).toBe(true);
+    const restored = await database.collectionMemberships.toArray();
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ collectionId: kept.id, itemId: second.item.id });
+    database.close();
+  });
+
+  it("applies only changed memberships and preserves changes from another window", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const item = await repository.createSavedItem({ kind: "article", url: "https://example.com/project" });
+    const original = await repository.createCollection("原有");
+    const elsewhere = await repository.createCollection("另一窗口添加");
+    await repository.addToCollection(original.id, item.item.id);
+    await repository.addToCollection(elsewhere.id, item.item.id);
+
+    await repository.updateItemCollections(item.item.id, { addIds: [], removeIds: [original.id], newName: "本次新建" });
+    const created = (await repository.listCollections()).find((collection) => collection.name === "本次新建");
+    expect(created).toBeDefined();
+    const memberships = await database.collectionMemberships.where("itemId").equals(item.item.id).toArray();
+    expect(memberships.map((membership) => membership.collectionId).sort()).toEqual([elsewhere.id, created!.id].sort());
+    database.close();
+  });
+
+  it("does not create a collection if a membership change cannot be saved", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const item = await repository.createSavedItem({ kind: "article", url: "https://example.com/deleted-collection" });
+    await expect(repository.updateItemCollections(item.item.id, {
+      addIds: ["deleted-collection"], removeIds: [], newName: "本次新建",
+    })).rejects.toThrow("灵感集不存在");
+    expect(await repository.listCollections()).toEqual([]);
+    expect(await database.collectionMemberships.count()).toBe(0);
+    database.close();
+  });
+
+  it("saves items from a collection into the library and reuses existing links", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const collection = await repository.createCollection("官网参考");
+    const existingUrl = "https://example.com/existing";
+    const newUrl = "https://example.com/new";
+    const existing = await repository.createSavedItem({ kind: "website", url: existingUrl, title: "Original title" });
+    const result = await repository.importUrls("website", [newUrl, existingUrl, existingUrl], collection.id);
+    expect(result).toMatchObject({ added: 1, skipped: 1, joinedExistingIds: [existing.item.id] });
+    expect(await database.savedItems.count()).toBe(2);
+    expect(await database.collectionMemberships.where("collectionId").equals(collection.id).count()).toBe(2);
+    expect((await repository.getSavedItem(existing.item.id))?.title).toBe("Original title");
+    database.close();
+  });
+
+  it("does not create a saved item or tasks when the destination collection was removed", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    await expect(repository.createSavedItem({ kind: "website", url: "https://example.com/missing-collection" }, "removed")).rejects.toThrow("灵感集不存在");
+    expect(await database.savedItems.count()).toBe(0);
+    expect(await database.tasks.count()).toBe(0);
+    database.close();
+  });
+
+  it("turns a legacy saved view into a manually managed collection", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const match = await repository.createSavedItem({ kind: "website", url: "https://example.com/match", tags: ["设计"] });
+    await repository.createSavedItem({ kind: "article", url: "https://example.com/other" });
+    const view = await repository.createSavedView({ name: "设计网站", scope: "website", tags: ["设计"] });
+    const collection = await repository.migrateSavedViewToCollection(view.id, [match.item.id]);
+    expect(await database.savedViews.get(view.id)).toBeUndefined();
+    expect(collection.name).toBe("设计网站");
+    expect(await database.collectionMemberships.toArray()).toMatchObject([{ collectionId: collection.id, itemId: match.item.id }]);
+    database.close();
+  });
 });

@@ -23,14 +23,14 @@ type Language = keyof typeof grammarLoaders;
 const theme: ThemeRegistrationRaw = {
   name: "wispora-snapshot",
   type: "light",
-  fg: "var(--color-text)",
-  bg: "var(--color-surface-subtle)",
+  fg: "var(--color-content-secondary)",
+  bg: "var(--color-background-subtle)",
   settings: [
-    { scope: ["comment"], settings: { foreground: "var(--color-muted)" } },
-    { scope: ["keyword", "storage", "entity.name.tag", "entity.other.attribute-name.class", "entity.other.attribute-name.id", "markup.heading"], settings: { foreground: "var(--color-accent-ink)" } },
-    { scope: ["string", "support.constant.property-value", "markup.inline.raw"], settings: { foreground: "color-mix(in oklab, var(--color-success) 47%, var(--color-ink))" } },
-    { scope: ["entity.name.function", "entity.name.type", "support.type", "support.function", "entity.other.attribute-name", "support.type.property-name", "markup.underline.link"], settings: { foreground: "color-mix(in oklab, var(--color-info) 72%, var(--color-ink))" } },
-    { scope: ["constant.numeric", "constant.language", "constant.character.escape"], settings: { foreground: "var(--color-accent-ink)" } },
+    { scope: ["comment"], settings: { foreground: "var(--color-content-tertiary)" } },
+    { scope: ["keyword", "storage", "entity.name.tag", "entity.other.attribute-name.class", "entity.other.attribute-name.id", "markup.heading"], settings: { foreground: "var(--color-action-secondary-content)" } },
+    { scope: ["string", "support.constant.property-value", "markup.inline.raw"], settings: { foreground: "color-mix(in oklab, var(--color-feedback-success-content) 47%, var(--color-content-primary))" } },
+    { scope: ["entity.name.function", "entity.name.type", "support.type", "support.function", "entity.other.attribute-name", "support.type.property-name", "markup.underline.link"], settings: { foreground: "color-mix(in oklab, var(--color-feedback-info-content) 72%, var(--color-content-primary))" } },
+    { scope: ["constant.numeric", "constant.language", "constant.character.escape"], settings: { foreground: "var(--color-action-secondary-content)" } },
   ],
 };
 

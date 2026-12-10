@@ -1,6 +1,6 @@
 import MiniSearch from "minisearch";
 import { isUnreadArticle, isSavedItemProcessed, type LibraryItem, type LibraryScope } from "@/src/domain/inspiration";
-import { expandSearchFields, readSearchTimeRange, searchTimeStart, type SearchField, type SearchTimeRange } from "./searchQuery";
+import { expandSearchFields, readSearchTimeRange, searchTimeStart, type SearchField, type SearchScope, type SearchTimeRange } from "./searchQuery";
 
 export type LibrarySortOrder = "newest" | "oldest" | "relevance";
 
@@ -64,6 +64,10 @@ export function queryLibraryItems(items: LibraryItem[], index: LibrarySearchInde
   fields?: readonly SearchField[];
   timeRange?: SearchTimeRange;
   unreadArticlesOnly?: boolean;
+  type?: SearchScope;
+  starred?: boolean;
+  readingStatus?: "read" | "unread";
+  itemIds?: ReadonlySet<string>;
   now?: number;
   sort: LibrarySortOrder;
 }) {
@@ -77,10 +81,13 @@ export function queryLibraryItems(items: LibraryItem[], index: LibrarySearchInde
   const exact = (item: LibraryItem) => Number(((!fields || fields.includes("title")) && item.title.toLocaleLowerCase() === normalized)
     || ((!fields || fields.includes("siteHost")) && item.siteHost.toLocaleLowerCase() === normalized));
   const matches = items.filter((item) => {
-    if (item.archivedAt || (scores && !scores.has(item.id)) || (since !== null && (item.createdAt < since || item.createdAt > now))) return false;
+    if (item.archivedAt || (options.itemIds && !options.itemIds.has(item.id)) || (scores && !scores.has(item.id)) || (since !== null && (item.createdAt < since || item.createdAt > now))) return false;
     const scopeMatches = options.scope === "all" || (options.scope === "favorites" ? item.isFavorite
       : options.scope === "unprocessed" ? !isSavedItemProcessed(item) : item.kind === options.scope);
-    return scopeMatches && (!options.unreadArticlesOnly || isUnreadArticle(item))
+    return scopeMatches && (!options.type || options.type === "all" || item.kind === options.type)
+      && (!options.starred || item.isFavorite)
+      && (!options.readingStatus || (item.kind === "article" && Boolean(item.isRead) === (options.readingStatus === "read")))
+      && (!options.unreadArticlesOnly || isUnreadArticle(item))
       && (options.tags ?? []).every((tag) => item.tags.includes(tag))
       && (options.tagIds ?? []).every((id) => item.tagIds.includes(id));
   });

@@ -1,7 +1,8 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { PersistentTask, SavedItem, SavedView, Snapshot, Tag } from "@/src/domain/inspiration";
+import type { CollectionMembership, InspirationCollection, PersistentTask, SavedItem, SavedView, Snapshot, Tag } from "@/src/domain/inspiration";
 
 import type { ContentDigest } from "@/src/domain/digest";
+import { normalizeCoverColors } from "./coverColors";
 
 // Keep the original storage identity so a brand update opens the existing library.
 export const DATABASE_NAME = "wanderland";
@@ -13,6 +14,8 @@ export class WisporaDatabase extends Dexie {
   tags!: EntityTable<Tag, "id">;
   savedViews!: EntityTable<SavedView, "id">;
   tasks!: EntityTable<PersistentTask, "id">;
+  collections!: EntityTable<InspirationCollection, "id">;
+  collectionMemberships!: EntityTable<CollectionMembership, "id">;
 
   constructor(name = DATABASE_NAME) {
     super(name);
@@ -113,6 +116,24 @@ export class WisporaDatabase extends Dexie {
     });
     this.version(7).stores({
       digests: "id,kind,periodStart,periodEnd,createdAt,readAt",
+    });
+
+    this.version(8).stores({
+      collections: "id,createdAt,updatedAt",
+      collectionMemberships: "id,&[collectionId+itemId],collectionId,itemId,createdAt",
+    }).upgrade(async (transaction) => {
+      await transaction.table("savedViews").where("id").equals("read-later").delete();
+    });
+
+    this.version(9).upgrade(async (transaction) => {
+      await transaction.table<SavedItem, string>("savedItems").toCollection().modify((item) => {
+        item.cover = normalizeCoverColors(item.cover);
+      });
+      await transaction.table<ContentDigest, string>("digests").toCollection().modify((digest) => {
+        for (const entry of [...digest.entries, ...digest.retrospective]) {
+          entry.cover = normalizeCoverColors(entry.cover);
+        }
+      });
     });
   }
 }

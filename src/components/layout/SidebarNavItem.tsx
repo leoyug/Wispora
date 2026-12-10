@@ -8,17 +8,19 @@ interface SidebarNavItemProps {
   icon: ReactNode;
   label: string;
   count?: number;
+  status?: string;
   isActive?: boolean;
   onPress: () => void;
   tooltip?: ReactNode;
 }
 
-export function SidebarNavItem({ className, icon, label, count, isActive = false, onPress, tooltip }: SidebarNavItemProps) {
+export function SidebarNavItem({ className, icon, label, count, status, isActive = false, onPress, tooltip }: SidebarNavItemProps) {
   const button = (
-    <Button type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label}>
+    <Button type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label} aria-description={status}>
       {icon}
-      <span>{label}</span>
+      <span className="nav-item-label">{label}</span>
       {typeof count === "number" ? <span className="nav-count">{count}</span> : null}
+      {status ? <span className="nav-status-dot" aria-hidden="true" /> : null}
     </Button>
   );
   return tooltip ? <Tooltip content={tooltip} placement="right" offset={10} className="sidebar-tooltip-bubble">{button}</Tooltip> : button;

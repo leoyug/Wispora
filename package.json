@@ -19,7 +19,7 @@
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "check": "pnpm typecheck && pnpm test && WISPORA_CHECK_BUILD=1 pnpm build",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

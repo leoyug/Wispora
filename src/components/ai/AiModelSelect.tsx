@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestAiModels } from "@/src/ai/client";
 import { aiModelLabel, aiProviderPresets } from "@/src/ai/presets";
 import type { AiModelOption, AiProviderId, AiSettings } from "@/src/ai/types";
+import { SettingsRow } from "@/src/components/settings/SettingsPrimitives";
 import { Button } from "@/src/components/ui/Button";
 import { Field } from "@/src/components/ui/Field";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
@@ -55,13 +56,15 @@ export function AiModelSelect({ provider, value, onChange, settings, apiKey }: A
     }
   };
 
-  return <div className="ai-model-control" aria-busy={loading}>
+  const description = provider === "custom"
+    ? t("填写提供商的模型 ID")
+    : t("当前为内置预设。填写 API Key 后可获取提供商的模型列表。");
+
+  return <SettingsRow title="Model" description={catalog ? undefined : description} align="first-control" control={<div className="ai-model-control" aria-busy={loading}>
     {options.length > 0 ? <SelectMenu label={t("模型选择")} value={isCustom ? manualSelection : modelSelection(value)} options={[...options.map((model) => ({ value: modelSelection(model.id), label: model.name && model.name !== model.id ? `${model.name}（${model.id}）` : model.name ?? aiModelLabel(provider, model.id) })), { value: manualSelection, label: t("自定义模型") }]} onChange={selectModel} /> : null}
     {isCustom ? <Field label={t("模型 ID")} value={value} onChange={onChange} placeholder={t("填写提供商的模型 ID")} /> : null}
-    {settings ? <>
-      <Button variant="secondary" size="sm" isDisabled={loading} onPress={() => void refresh()}><RiRefreshLine size={15} aria-hidden="true" />{loading ? t("正在获取…") : catalog ? t("刷新模型") : t("获取模型")}</Button>
-      <small className="ai-model-hint" role="status">{catalog ? tf("已获取 {count} 个模型；能否用于整理请测试连接。", { count: catalog.length }) : t("当前为内置预设。填写 API Key 后可获取提供商的模型列表。")}</small>
-      {error ? <small className="ai-model-error" role="alert">{error}</small> : null}
-    </> : null}
-  </div>;
+    <Button variant="soft" size="sm" isDisabled={!settings || loading} onPress={() => void refresh()}><RiRefreshLine size={15} aria-hidden="true" />{loading ? t("正在获取…") : catalog ? t("刷新模型") : t("获取模型")}</Button>
+    <div role="status">{catalog ? <small className="ai-model-hint">{tf("已获取 {count} 个模型；能否用于整理请测试连接。", { count: catalog.length })}</small> : null}</div>
+    {error ? <small className="ai-model-error" role="alert">{error}</small> : null}
+  </div>} />;
 }

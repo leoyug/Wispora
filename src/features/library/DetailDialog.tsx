@@ -1,4 +1,3 @@
-import { SmoothCorners } from "@lisse/react";
 import { RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiImageLine, RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
 import { reveal } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -9,6 +8,7 @@ import { ReadStatusButton } from "@/src/components/inspiration/ReadStatusButton"
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
 import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
+import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
 import { Field } from "@/src/components/ui/Field";
 import { Dialog, DialogTitle, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { RadioGroup } from "@/src/components/ui/RadioGroup";
@@ -116,7 +116,8 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
   }, [item?.id, mode, isEditing]);
 
   if (!item) return null;
-  const sourceLinkLabel = tf("在新标签页打开 {url}", { url: item.sourceLabel });
+  const sourceLinkText = item.url.replace(/^https?:\/\//i, "");
+  const sourceLinkLabel = tf("在新标签页打开 {url}", { url: sourceLinkText });
   const kindLabel = { website: t("网站"), article: t("文章"), follow: t("关注源") }[item.kind];
   const snapshotLabel = item.snapshotStatus === "complete" ? t("完整") : item.snapshotStatus === "partial" ? t("部分内容") : item.snapshotStatus === "pending" ? t("等待采集") : t("采集失败");
   const aiLabel = item.aiStatus === "complete" ? t("已完成") : item.aiStatus === "failed" ? t("处理失败") : t("等待处理");
@@ -164,13 +165,13 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
   return (
     <ModalOverlay className="detail-overlay" isOpen onOpenChange={(open) => !open && onClose()} isDismissable>
       <Modal className="detail-modal">
-        <SmoothCorners className="detail-smooth-surface" corners={{ radius: 16, smoothing: 0.6 }} autoEffects={false}>
+        <div className="detail-surface">
         <Dialog className={cn("detail-dialog", `kind-${item.kind}`, isEditing && "is-editing")} aria-label={mode === "snapshot" ? t("正文快照") : t("收藏项详情")}>
           <header className={cn("detail-header", returnToSearch && mode === "details" && "has-search-return")}>
             {returnToSearch && mode === "details" ? <Button size="sm" variant="ghost" className="detail-return" aria-label={t("返回搜索")} onPress={onClose}><RiArrowLeftLine size={15} aria-hidden="true" /><span className="detail-return-label">{t("返回搜索")}</span></Button> : <Button size="icon" variant="ghost" aria-label={mode === "details" ? t("关闭详情") : t("返回详情")} onPress={() => mode === "details" ? onClose() : setMode("details")}><RiCloseLine size={19} /></Button>}
             {mode === "details" && !isEditing ? (
               <a className="button button-ghost button-sm detail-host" href={item.url} target="_blank" rel="noreferrer" aria-label={sourceLinkLabel} title={sourceLinkLabel}>
-                <span>{item.sourceLabel}</span>
+                <span>{sourceLinkText}</span>
                 <RiArrowRightUpLine size={14} aria-hidden="true" />
               </a>
             ) : <span className="detail-host" title={item.sourceLabel}>{mode === "snapshot" ? t("本地正文快照") : item.sourceLabel}</span>}
@@ -208,7 +209,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
                       </div>
                     </div>
                     {saveError ? <p className="form-error" role="alert">{saveError}</p> : null}
-                    <div className="cover-picker"><span>{t("封面")}</span><div><label className="button button-secondary button-sm" htmlFor="detail-cover-input">{t("更换封面")}</label><small>{coverBlob ? tf("已选择：{name}", { name: coverBlob.name }) : t("保存后将锁定封面，不再被自动采集覆盖。")}</small></div><div className="cover-paste-target" tabIndex={0} role="textbox" aria-label={t("粘贴封面图片")} aria-multiline="false" onPaste={pasteCover}>{t("点击这里，然后按 ⌘V / Ctrl+V 粘贴图片")}</div>{coverPasteError ? <small role="alert">{coverPasteError}</small> : null}<input id="detail-cover-input" type="file" accept="image/*" onChange={(event) => { setCoverBlob(event.target.files?.[0]); setCoverPasteError(""); }} /></div>
+                    <div className="cover-picker"><span>{t("封面")}</span><div><FilePickerButton variant="secondary" size="sm" accept="image/*" onSelect={(file) => { setCoverBlob(file); setCoverPasteError(""); }}>{t("更换封面")}</FilePickerButton><small>{coverBlob ? tf("已选择：{name}", { name: coverBlob.name }) : t("保存后将锁定封面，不再被自动采集覆盖。")}</small></div><div className="cover-paste-target" tabIndex={0} role="textbox" aria-label={t("粘贴封面图片")} aria-multiline="false" onPaste={pasteCover}>{t("点击这里，然后按 ⌘V / Ctrl+V 粘贴图片")}</div>{coverPasteError ? <small role="alert">{coverPasteError}</small> : null}</div>
                   </form> : <>
                     <div className="detail-title-row"><div><DialogTitle>{item.title}</DialogTitle><p>{item.description || t("暂无描述")}</p></div></div>
                     <section className="detail-section"><div className="detail-taxonomy"><span className="kind-chip">{kindLabel}</span><div className="tag-list">{item.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></div></section>
@@ -231,7 +232,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
           </div>
           <footer className="detail-footer">{mode === "details" && !isEditing ? <><Button size="icon" variant="ghost" aria-label={t("上一个收藏项")} onPress={() => onNavigate(-1)}><RiArrowLeftLine size={18} /></Button><span>{t("使用方向键切换")}</span><Button size="icon" variant="ghost" aria-label={t("下一个收藏项")} onPress={() => onNavigate(1)}><RiArrowRightLine size={18} /></Button></> : <span>{isEditing ? t("在当前详情中编辑，保存后立即更新") : mode === "snapshot" ? t("快照保存在本地，原网页变化不会影响此内容") : t("封面预览")}</span>}</footer>
         </Dialog>
-        </SmoothCorners>
+        </div>
       </Modal>
     </ModalOverlay>
   );

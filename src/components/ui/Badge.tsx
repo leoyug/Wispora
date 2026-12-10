@@ -12,7 +12,7 @@ interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children" | 
 
 export function Badge({ className, children, variant = "accent", size = "md", onPress, removable = false, ...props }: BadgeProps) {
   const closeIcon = <RiCloseLine size={13} aria-hidden="true" />;
-  const content = <>{children}{removable && (variant === "choice" ? <span className="badge-remove-icon" aria-hidden="true">{closeIcon}</span> : closeIcon)}</>;
+  const content = <>{children}{removable && (variant === "choice" || variant === "selected" ? <span className="badge-remove-icon" aria-hidden="true">{closeIcon}</span> : closeIcon)}</>;
   const classes = cn("badge", `badge-${variant}`, `badge-${size}`, variant === "choice" && "choice-chip", className);
   if (onPress) return <button type="button" className={classes} onClick={onPress} {...props}>{content}</button>;
   return <span className={classes} {...props}>{content}</span>;

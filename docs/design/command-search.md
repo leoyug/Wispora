@@ -33,7 +33,7 @@
 - 输入栏固定高 `56px`、左右留白 `20px`，同一行放搜索图标、输入框、只清词的 X 与筛选按钮。输入为 `16px / 20px / 500`，沿用界面混排字体。
 - 中间是唯一纵向滚动区域。筛选页或默认／结果内容互斥，不创建第二层 Modal。
 - 默认与结果页固定底栏最小高 `64px`，左侧为选择、预览和可点击的 Esc 关闭，右侧为“查看全部 N 条”及平台提交快捷键。“查看全部”恢复共享 sm 的 `32px` 高、`0 11px` 内边距和 `12px` 内容间距，文字 `14px / 400`；关闭操作保持 `36px`。提交内快捷键使用共享 `24px` 高、`12px` 字号、`6px` 按键间距和 `0 8px` 内边距。更新或失败时不显示旧数字。
-- 筛选页不渲染结果及计数，固定底栏提供取消与确定，沿用结果底栏高度。取消使用共享 secondary，确定使用 contrast；按用户截图中的“取消”统一为 sm：最小宽 `64px`、高 `32px`、文字 `14px / 500`、左右内边距 `11px`，按钮间距 `12px`（窄屏至少 `44px`）。顶部筛选入口再次点击等同取消。
+- 筛选页不渲染结果及计数，固定底栏提供取消与确定，沿用结果底栏高度。取消使用共享 `ghost`，确定使用 `contrast`；按用户截图中的“取消”统一为 sm：最小宽 `64px`、高 `32px`、文字 `14px / 500`、左右内边距 `11px`，按钮间距 `12px`（窄屏至少 `44px`）。顶部筛选入口再次点击等同取消。
 
   最新批注要求文字稍加重，两枚按钮从 400 调至 medium 500，其余几何与流程不变。13 项浏览器检查、`pnpm check`（类型检查、111 项测试、生产构建）及独立界面复核通过（ship）。三张最新截图在忽略的 `.impeccable/review/search-filter-button-medium-2026-10-29/`；测试会话与开发服务已关闭并复查退出。
 
@@ -64,7 +64,7 @@
 
 本轮主流程 31 项浏览器检查通过，补充 6 项检查覆盖最近搜索记录、清空后的标题位置及矮窗口的键盘焦点。窄／矮视口的标题行按钮使用 `0px` 焦点外偏移，保留原宽度和颜色，完整焦点框落在滚动视口内。默认与筛选页在桌面、窄屏均为 `480px`，`1440×360` 视口下均收至 `336px`；大量结果保留原 `720px` 桌面上限。最终 `pnpm check` 通过类型检查、111 项测试及生产构建，独立界面复核为 ship。13 张本轮截图位于忽略的 `.impeccable/review/search-heading-height-2026-10-29/`；测试浏览器、控制进程及开发服务已关闭并复查退出。
 
-选项与可移除条件共用同一 choice-chip 规则：`13px / 20px / 400`、`4px 12px` 内边距、选项及条件横纵间距 `12px`、桌面最小高 `28px`、窄屏至少 `44px`。类型、时间、字段复用 `ToggleGroup`，标签复用 `FacetFilter inline`，条件复用共享 `Badge choice`。默认使用 `surface-secondary / muted` 与 `0.5px border-default` 内描边，未选悬停为 `surface-subtle / text`；筛选面板编辑控件在深浅主题选中时使用 `accent-soft / accent-ink`，匹配页头当前“筛选”按钮，去除默认描边、边框和阴影，选中悬停为 `tag-surface-hover / accent-ink`。这组控件选中 token 与卡片标签的 `accent-primary-bg` 悬停 token 分开。键盘焦点保留 `2px accent-ink` 外框及 `2px` 偏移；胶囊显式使用 `corner-shape: round` 保留半圆端部。组件保留键盘、禁用及高对比状态。
+选项与可移除条件共用同一 choice-chip 规则：`13px / 20px / 400`、`4px 12px` 内边距、选项及条件横纵间距 `12px`、桌面最小高 `28px`、窄屏至少 `44px`。类型、时间、字段复用 `ToggleGroup`，标签复用 `FacetFilter inline`，条件复用共享 `Badge choice`。默认使用 `surface-secondary / muted` 与 `0.5px border-default` 内描边，未选悬停为 `surface-subtle / text`；筛选面板编辑控件在深浅主题选中时使用 `accent-soft / accent-ink`，与页头当前“筛选”按钮共用底色。页头展开态文字与图标使用 `search-filter-text`，浅色复用与标签文字相同的 `brand`，深色复用 `accent-ink`。胶囊去除默认描边、边框和阴影，选中悬停为 `tag-surface-hover / accent-ink`。这组控件选中 token 与卡片标签的 `accent-primary-bg` 悬停 token 分开。键盘焦点保留 `2px accent-ink` 外框及 `2px` 偏移；胶囊显式使用 `corner-shape: round` 保留半圆端部。组件保留键盘、禁用及高对比状态。
 
 | 组 | 选择规则 | 查询含义 |
 | --- | --- | --- |

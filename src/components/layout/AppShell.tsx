@@ -1,40 +1,35 @@
 import { sidebarCssVariables } from "@/src/design-system/sidebar";
-import { RiArchiveLine, RiArchiveStackLine, RiArticleLine, RiArrowDownSLine, RiArrowLeftLine, RiBookmark3Line, RiBookmarkLine, RiDatabase2Line, RiInformationLine, RiInbox2Line, RiNewspaperLine, RiPaletteLine, RiPriceTag3Line, RiSettingsLine, RiSparkling2Line, RiUserFollowLine, RiWindowLine } from "@remixicon/react";
+import { RiArrowLeftLine, RiArchiveStackLine, RiArticleLine, RiBookLine, RiBookmark3Line, RiFolder3Line, RiInbox2Line, RiNewspaperLine, RiSettingsLine, RiUserFollowLine, RiWindowLine } from "@remixicon/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { isSavedItemProcessed, type LibraryItem, type LibrarySavedView, type LibraryScope, type SavedItemKind } from "@/src/domain/inspiration";
+import { isSavedItemProcessed, isUnreadArticle, type LibraryItem, type LibraryScope, type SavedItemKind } from "@/src/domain/inspiration";
 import {
-  getSidebarPreferences,
+  getSidebarPreferencesSnapshot,
   saveSidebarPreferences,
   SIDEBAR_WIDTH_COLLAPSED,
-  SIDEBAR_WIDTH_DEFAULT,
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
   normalizeSidebarWidth,
 } from "@/src/lib/sidebarPreferences";
-import { SavedViewReorderList } from "./SavedViewReorderList";
 import { SidebarNavItem } from "./SidebarNavItem";
 import { Button } from "@/src/components/ui/Button";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { t, tf } from "@/src/i18n/ui";
 
-export type SettingsSection = "appearance" | "tags" | "ai" | "bookmarks" | "backup" | "archive" | "digest" | "about";
+export type LibraryDestination = "library" | "read-later" | "collections" | "digests";
 
 interface AppShellProps {
   items: LibraryItem[];
   activeScope: LibraryScope;
-  activeSavedView: string | null;
-  savedViews: LibrarySavedView[];
-  onScopeChange: (scope: LibraryScope) => void;
-  onSavedViewChange: (viewId: string) => void;
-  onSavedViewRename: (viewId: string, name: string) => void;
-  onSavedViewDelete: (viewId: string) => void;
-  onSavedViewMove: (sourceId: string, targetId: string) => void;
+  destination?: LibraryDestination;
+  collectionCount?: number;
+  hasNewDigest?: boolean;
+  onScopeChange?: (scope: LibraryScope) => void;
+  onOpenReadLater?: () => void;
+  onOpenCollections?: () => void;
+  onOpenDigests?: () => void;
   onOpenSettings?: () => void;
-  mode?: "library" | "settings";
-  activeSettingsSection?: SettingsSection;
-  onSettingsSectionChange?: (section: SettingsSection) => void;
-  onBackToLibrary?: () => void;
+  settingsNavigation?: (compact: boolean) => ReactNode;
   children: ReactNode;
 }
 
@@ -43,26 +38,9 @@ const kindItems: Array<{ id: SavedItemKind; label: string; icon: ReactNode }> = 
   { id: "article", label: "文章", icon: <RiArticleLine size={17} aria-hidden="true" /> },
   { id: "follow", label: "关注源", icon: <RiUserFollowLine size={17} aria-hidden="true" /> },
 ];
-const settingsGroups: Array<{ label: string; items: Array<{ id: SettingsSection; label: string; icon: ReactNode }> }> = [
-  { label: "个人", items: [
-    { id: "tags", label: "标签", icon: <RiPriceTag3Line size={17} aria-hidden="true" /> },
-    { id: "archive", label: "归档", icon: <RiArchiveLine size={17} aria-hidden="true" /> },
-    { id: "digest", label: "内容简报", icon: <RiNewspaperLine size={17} aria-hidden="true" /> },
-    { id: "ai", label: "AI", icon: <RiSparkling2Line size={17} aria-hidden="true" /> },
-  ] },
-  { label: "通用", items: [
-    { id: "appearance", label: "外观", icon: <RiPaletteLine size={17} aria-hidden="true" /> },
-    { id: "bookmarks", label: "导入书签", icon: <RiBookmarkLine size={17} aria-hidden="true" /> },
-    { id: "backup", label: "备份与恢复", icon: <RiDatabase2Line size={17} aria-hidden="true" /> },
-    { id: "about", label: "关于", icon: <RiInformationLine size={17} aria-hidden="true" /> },
-  ] },
-];
-
-export function AppShell({ items, activeScope, activeSavedView, savedViews, onScopeChange, onSavedViewChange, onSavedViewRename, onSavedViewDelete, onSavedViewMove, onOpenSettings, mode = "library", activeSettingsSection = "appearance", onSettingsSectionChange, onBackToLibrary, children }: AppShellProps) {
-  const [areSavedViewsExpanded, setAreSavedViewsExpanded] = useState(true);
+export function AppShell({ items, activeScope, destination = "library", collectionCount = 0, hasNewDigest, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
   const [isViewportNarrow, setIsViewportNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
-  const [sidebarWidth, setSidebarWidth] = useState<number>(SIDEBAR_WIDTH_DEFAULT);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [{ width: sidebarWidth, collapsed: isSidebarCollapsed }, setSidebarPreferences] = useState(getSidebarPreferencesSnapshot);
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const navigationRef = useRef<HTMLElement>(null);
   const scrollbarDragRef = useRef<{ pointerId: number; offset: number } | null>(null);
@@ -75,16 +53,6 @@ export function AppShell({ items, activeScope, activeSavedView, savedViews, onSc
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    void getSidebarPreferences().then((preferences) => {
-      if (!isMounted) return;
-      setSidebarWidth(preferences.width);
-      setIsSidebarCollapsed(preferences.collapsed);
-    });
-    return () => { isMounted = false; };
   }, []);
 
   const syncSidebarScrollbar = () => {
@@ -112,7 +80,7 @@ export function AppShell({ items, activeScope, activeSavedView, savedViews, onSc
       observer.disconnect();
       navigation.removeEventListener("scroll", syncSidebarScrollbar);
     };
-  }, [areSavedViewsExpanded, savedViews.length]);
+  }, [destination, collectionCount, items.length]);
 
   const moveSidebarScrollbar = (clientY: number, offset: number, track: HTMLDivElement) => {
     const navigation = navigationRef.current;
@@ -144,8 +112,7 @@ export function AppShell({ items, activeScope, activeSavedView, savedViews, onSc
 
   const applySidebarWidth = (width: number, snapToDefault = false) => {
     const nextWidth = normalizeSidebarWidth(width, snapToDefault);
-    setSidebarWidth(nextWidth);
-    setIsSidebarCollapsed(nextWidth === SIDEBAR_WIDTH_COLLAPSED);
+    setSidebarPreferences({ width: nextWidth, collapsed: nextWidth === SIDEBAR_WIDTH_COLLAPSED });
     return nextWidth;
   };
 
@@ -192,10 +159,6 @@ export function AppShell({ items, activeScope, activeSavedView, savedViews, onSc
   };
 
   const isCompactSidebar = isSidebarCollapsed || isViewportNarrow;
-  const handleBrandPress = () => {
-    if (mode === "settings") onBackToLibrary?.();
-    else window.location.hash = "";
-  };
   const activeItems = items.filter((item) => !item.archivedAt);
   const countForScope = (scope: LibraryScope) => scope === "all"
     ? activeItems.length
@@ -204,30 +167,34 @@ export function AppShell({ items, activeScope, activeSavedView, savedViews, onSc
       : scope === "unprocessed"
         ? activeItems.filter((item) => !isSavedItemProcessed(item)).length
         : activeItems.filter((item) => item.kind === scope).length;
-  const renderScope = (scope: LibraryScope, label: string, icon: ReactNode) => <SidebarNavItem icon={icon} label={label} count={countForScope(scope)} isActive={activeScope === scope && !activeSavedView} onPress={() => onScopeChange(scope)} tooltip={mode === "library" && isCompactSidebar ? label : undefined} />;
-  const brandButton = <Button type="button" variant="ghost" className="brand" aria-label={`Wispora · ${t("返回首页")}`} onPress={handleBrandPress}><BrandLogo className="brand-wordmark" decorative /><BrandLogo variant="mark" className="brand-mark" decorative /></Button>;
-  const settingsButton = <Button variant="ghost" className="nav-item sidebar-tool" aria-label={t("打开设置")} onPress={onOpenSettings}><RiSettingsLine size={17} aria-hidden="true" /><span>{t("设置")}</span></Button>;
-  const savedViewToggle = <Button type="button" variant="ghost" className="saved-view-toggle t-acc-head" aria-label={areSavedViewsExpanded ? t("收起快捷视图") : t("展开快捷视图")} aria-expanded={areSavedViewsExpanded} onPress={() => setAreSavedViewsExpanded((isExpanded) => !isExpanded)}><span className="t-acc-chevron"><RiArrowDownSLine size={18} /></span></Button>;
+  const renderScope = (scope: LibraryScope, label: string, icon: ReactNode) => <SidebarNavItem icon={icon} label={label} count={countForScope(scope)} isActive={destination === "library" && activeScope === scope} onPress={() => onScopeChange?.(scope)} tooltip={isCompactSidebar ? label : undefined} />;
+  const readLaterCountValue = items.filter((item) => !item.archivedAt && isUnreadArticle(item)).length;
+  const brandButton = <Button type="button" variant="ghost" className="brand" aria-label={`Wispora · ${t("返回首页")}`} onPress={() => { window.location.hash = ""; }}><BrandLogo className="brand-wordmark" decorative /><BrandLogo variant="mark" className="brand-mark" decorative /></Button>;
+  const settingsButton = <SidebarNavItem icon={<RiSettingsLine size={17} aria-hidden="true" />} label={t("设置")} onPress={() => onOpenSettings?.()} tooltip={isCompactSidebar ? t("设置") : undefined} />;
 
   return (
-    <div className={`app-shell ${mode === "settings" ? "is-settings" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""} ${isSidebarResizing ? "is-sidebar-resizing" : ""}`} style={{ ...sidebarCssVariables, "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
+    <div className={`app-shell ${settingsNavigation ? "is-settings" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""} ${isSidebarResizing ? "is-sidebar-resizing" : ""}`} style={{ ...sidebarCssVariables, "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
       <aside className="sidebar">
         <div className="sidebar-resize-handle" role="separator" tabIndex={isViewportNarrow ? -1 : 0} aria-orientation="vertical" aria-label={t("调整侧边栏宽度")} aria-valuemin={SIDEBAR_WIDTH_COLLAPSED} aria-valuemax={SIDEBAR_WIDTH_MAX} aria-valuenow={sidebarWidth} aria-valuetext={isSidebarCollapsed ? t("已最小化") : tf("{count} 像素", { count: sidebarWidth })} onPointerDown={handleSidebarResizePointerDown} onPointerMove={handleSidebarResizePointerMove} onPointerUp={stopSidebarResize} onPointerCancel={stopSidebarResize} onKeyDown={handleSidebarResizeKeyDown} />
-        {mode === "library" && isCompactSidebar ? <Tooltip content={t("返回首页")} placement="right" offset={10} className="sidebar-tooltip-bubble">{brandButton}</Tooltip> : brandButton}
+        {isCompactSidebar ? <Tooltip content={t("返回首页")} placement="right" offset={10} className="sidebar-tooltip-bubble">{brandButton}</Tooltip> : brandButton}
         <div className="sidebar-navigation-wrap">
-        <nav ref={navigationRef} aria-label={mode === "settings" ? t("设置导航") : t("收藏库导航")} className={`sidebar-navigation ${mode === "settings" ? "settings-navigation" : ""}`}>
-          {mode === "settings" ? settingsGroups.map(({ label, items: groupItems }) => <section className="settings-nav-group" key={label}><p className="nav-label">{t(label)}</p><div className="nav-list settings-nav-list">{groupItems.map(({ id, label: itemLabel, icon }) => <SidebarNavItem key={id} icon={icon} label={t(itemLabel)} isActive={activeSettingsSection === id} onPress={() => onSettingsSectionChange?.(id)} tooltip={isCompactSidebar ? t(itemLabel) : undefined} />)}</div></section>) : <>
-            <section><p className="nav-label">{t("收藏库")}</p><div className="nav-list">{renderScope("all", t("全部"), <RiInbox2Line size={17} aria-hidden="true" />)}{renderScope("unprocessed", t("未处理"), <RiArchiveStackLine size={17} aria-hidden="true" />)}{renderScope("favorites", t("星标"), <RiBookmark3Line size={17} aria-hidden="true" />)}</div></section>
-            <section><p className="nav-label">{t("内容列表")}</p><div className="nav-list">{kindItems.map(({ id, label, icon }) => <span className="nav-entry" key={id}>{renderScope(id, t(label), icon)}</span>)}</div></section>
-            <section className="saved-views-section t-acc" data-open={areSavedViewsExpanded}><div className="nav-section-heading"><p className="nav-label">{t("快捷视图")}</p>{isCompactSidebar ? <Tooltip content={areSavedViewsExpanded ? t("收起快捷视图") : t("展开快捷视图")} placement="right" offset={10} className="sidebar-tooltip-bubble">{savedViewToggle}</Tooltip> : savedViewToggle}</div><div className="saved-views-panel t-acc-panel"><div className="saved-views-panel-inner t-acc-panel-inner">
-              <SavedViewReorderList views={savedViews} activeViewId={activeSavedView} onSelect={onSavedViewChange} onRename={onSavedViewRename} onDelete={onSavedViewDelete} onMove={onSavedViewMove} showTooltip={mode === "library" && isCompactSidebar} />
-            </div></div></section>
+        <nav ref={navigationRef} aria-label={t(settingsNavigation ? "设置导航" : "收藏库导航")} className="sidebar-navigation">
+          {settingsNavigation ? settingsNavigation(isCompactSidebar) : <>
+            <section className="library-nav-section"><p className="nav-label">{t("收藏库")}</p><div className="nav-list">
+              {renderScope("all", t("全部"), <RiInbox2Line size={17} aria-hidden="true" />)}
+              {renderScope("unprocessed", t("未处理"), <RiArchiveStackLine size={17} aria-hidden="true" />)}
+              {renderScope("favorites", t("星标"), <RiBookmark3Line size={17} aria-hidden="true" />)}
+              <SidebarNavItem icon={<RiBookLine size={17} aria-hidden="true" />} label={t("稍后阅读")} count={readLaterCountValue} isActive={destination === "read-later"} onPress={() => onOpenReadLater?.()} tooltip={isCompactSidebar ? t("稍后阅读") : undefined} />
+              <SidebarNavItem className="collections-nav-item" icon={<RiFolder3Line size={17} aria-hidden="true" />} label={t("灵感集")} count={collectionCount} isActive={destination === "collections"} onPress={() => onOpenCollections?.()} tooltip={isCompactSidebar ? t("灵感集") : undefined} />
+              <SidebarNavItem className="digest-nav-item" icon={<RiNewspaperLine size={17} aria-hidden="true" />} label={t("内容简报")} status={hasNewDigest ? t("有新简报") : undefined} isActive={destination === "digests"} onPress={() => onOpenDigests?.()} tooltip={isCompactSidebar ? t("内容简报") : undefined} />
+            </div></section>
+            <section><p className="nav-label">{t("内容类型")}</p><div className="nav-list">{kindItems.map(({ id, label, icon }) => <span className="nav-entry" key={id}>{renderScope(id, t(label), icon)}</span>)}</div></section>
           </>}
         </nav>
         {sidebarScrollbar.isVisible ? <div className="sidebar-scrollbar" aria-hidden="true" onPointerDown={handleScrollbarPointerDown} onPointerMove={handleScrollbarPointerMove} onPointerUp={stopScrollbarDrag} onPointerCancel={stopScrollbarDrag}><div className="sidebar-scrollbar-thumb" style={{ height: sidebarScrollbar.height, transform: `translateY(${sidebarScrollbar.top}px)` }} /></div> : null}
         </div>
         <div className="sidebar-bottom">
-          {mode === "settings" ? <button type="button" className="nav-item sidebar-tool settings-return" aria-label={t("返回")} onClick={onBackToLibrary}><RiArrowLeftLine size={17} aria-hidden="true" /><span>{t("返回")}</span></button> : isCompactSidebar ? <Tooltip content={t("设置")} placement="right" offset={10} className="sidebar-tooltip-bubble">{settingsButton}</Tooltip> : settingsButton}
+          {settingsNavigation ? <SidebarNavItem icon={<RiArrowLeftLine size={17} aria-hidden="true" />} label={t("返回")} onPress={() => { window.location.hash = ""; }} tooltip={isCompactSidebar ? t("返回") : undefined} /> : settingsButton}
         </div>
       </aside>
       <main className="main-content">{children}</main>

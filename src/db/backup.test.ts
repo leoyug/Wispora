@@ -96,6 +96,33 @@ describe("local backup", () => {
     expect(await target.savedItems.toArray()).toMatchObject([{ id: existing.item.id, title: "Keep existing" }]);
     source.close(); target.close();
   });
+
+  it("links a collection to an existing item when that item is skipped", async () => {
+    const source = makeDatabase();
+    const target = makeDatabase();
+    const sourceRepository = new InspirationRepository(source);
+    const targetRepository = new InspirationRepository(target);
+    const sourceItem = await sourceRepository.createSavedItem({ kind: "website", url: "https://example.com/shared", title: "From backup" });
+    const localItem = await targetRepository.createSavedItem({ kind: "website", url: "https://example.com/shared", title: "Already here" });
+    const collection = await sourceRepository.createCollection("共用");
+    await sourceRepository.addToCollection(collection.id, sourceItem.item.id);
+    const outcome = await restoreBackup(parseBackup(JSON.parse(JSON.stringify(await createBackup(source)))), target);
+    expect(outcome).toMatchObject({ added: 0, skipped: 1, collections: 1 });
+    expect((await target.savedItems.get(localItem.item.id))?.title).toBe("Already here");
+    expect(await target.collectionMemberships.toArray()).toMatchObject([{ itemId: localItem.item.id }]);
+    source.close(); target.close();
+  });
+
+  it("reads an older backup that has no collections", async () => {
+    const source = makeDatabase();
+    await new InspirationRepository(source).createSavedItem({ kind: "article", url: "https://example.com/old-backup" });
+    const exported = await createBackup(source);
+    const { collections: _collections, collectionMemberships: _memberships, ...legacy } = exported;
+    expect(() => parseBackup(legacy)).not.toThrow();
+    const target = makeDatabase();
+    expect(await restoreBackup(parseBackup(legacy), target)).toMatchObject({ added: 1, collections: 0 });
+    source.close(); target.close();
+  });
 });
 
 describe("digest backup", () => {
@@ -104,7 +131,12 @@ describe("digest backup", () => {
     const source = makeDatabase();
     const repository = new InspirationRepository(source);
     const created = await repository.createSavedItem({ kind: "website", url: "https://example.com/digest", title: "Saved title" });
-    await source.savedItems.update(created.item.id, { cover: { ...created.item.cover, blob: new Blob(["edition-cover"], { type: "image/png" }) } });
+    await source.savedItems.update(created.item.id, { cover: {
+      ...created.item.cover,
+      background: "var(--color-tag-surface)",
+      foreground: "var(--color-brand)",
+      blob: new Blob(["edition-cover"], { type: "image/png" }),
+    } });
     const digests = new DigestRepository(source);
     const digest = await digests.generate("daily");
     await digests.markRead(digest.id);
@@ -114,12 +146,28 @@ describe("digest backup", () => {
     await restoreBackup(exported, target);
     const restored = await target.digests.get(digest.id);
     expect(restored?.readAt).toBeTypeOf("number");
+    const currentColors = { background: "var(--color-background-label-emphasis)", foreground: "var(--color-action-primary)" };
+    expect((await target.savedItems.get(created.item.id))?.cover).toMatchObject(currentColors);
+    expect(restored?.entries[0]?.cover).toMatchObject(currentColors);
     expect(await restored?.entries[0]?.cover.blob?.text()).toBe("edition-cover");
     await target.digests.update(digest.id, { title: "Keep this edition" });
     await restoreBackup(exported, target);
     expect((await target.digests.get(digest.id))?.title).toBe("Keep this edition");
     const { digests: _digests, ...legacy } = exported;
     expect(() => parseBackup(legacy)).not.toThrow();
+
+    const upgraded = makeDatabase();
+    const versionEight = new Dexie(upgraded.name);
+    versionEight.version(8).stores({ savedItems: "id", digests: "id" });
+    await versionEight.table("savedItems").add(await source.savedItems.get(created.item.id));
+    await versionEight.table("digests").add(digest);
+    versionEight.close();
+    try {
+      expect((await upgraded.savedItems.get(created.item.id))?.cover).toMatchObject(currentColors);
+      expect((await upgraded.digests.get(digest.id))?.entries[0]?.cover).toMatchObject(currentColors);
+    } finally {
+      upgraded.close();
+    }
     source.close(); target.close();
   });
 });

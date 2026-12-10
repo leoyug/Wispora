@@ -2,7 +2,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { description } from "./package.json";
 
+const runtime = globalThis as typeof globalThis & { process?: { env: Record<string, string | undefined> } };
+
 export default defineConfig({
+  outDir: runtime.process?.env.WISPORA_CHECK_BUILD === "1" ? ".output/check" : ".output",
+  outDirTemplate: "{{browser}}-mv{{manifestVersion}}",
   modules: ["@wxt-dev/module-react"],
   manifest: {
     name: "Wispora",
