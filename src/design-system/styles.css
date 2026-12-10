@@ -481,7 +481,7 @@ button.badge-selected:hover, .selected-tag-toggle:hover { color: var(--color-con
 .filter-result-actions .button-secondary:hover:not([data-disabled]) { color: var(--color-content-primary); }
 .filter-result-actions .button-ghost { color: var(--color-content-tertiary); background: var(--color-background-field); box-shadow: var(--shadow-control-raised); }
 .filter-result-actions .button-ghost:hover:not([data-disabled]) { color: var(--color-content-primary); background: var(--color-background-field-hover); }
-.search-filter-toggle:hover, .collection-toolbar .filter-result-actions .button:hover:not([data-disabled]) { box-shadow: var(--shadow-floating); }
+.collection-toolbar .filter-result-actions .button:hover:not([data-disabled]) { box-shadow: var(--shadow-floating); }
 .collection-toolbar .facet-filter-trigger, .collection-toolbar .select-menu-trigger, .collection-toolbar .filter-result-actions .button { transition: color var(--duration-control-hover) var(--ease-control-hover), background-color var(--duration-control-hover) var(--ease-control-hover), box-shadow var(--duration-control-hover) var(--ease-control-hover); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .tooltip-bubble { z-index: 80; max-width: 220px; padding: 6px 9px; color: var(--color-background-surface); background: var(--color-content-primary); border-radius: var(--radius-small); outline: 1px solid transparent; box-shadow: var(--shadow-floating); font-size: var(--text-control); font-weight: 400; line-height: 18px; }

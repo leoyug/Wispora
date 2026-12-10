@@ -3,11 +3,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { RiFileList3Line, RiSearchLine } from "@remixicon/react";
 import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/ui/EmptyState";
-import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
-import { primaryModifier } from "@/src/lib/platform";
+import { DigestSearch, filterDigests } from "./DigestSearch";
 import { DigestEditionCard } from "@/src/components/inspiration/DigestEditionCard";
 import { digestRepository } from "@/src/db/digestRepository";
-import { digestRangeLabel } from "@/src/domain/digest";
 import { t, tf } from "@/src/i18n/ui";
 
 let savedHistory: { search: string; scroll: number; selected: string } | undefined;
@@ -23,11 +21,12 @@ export function DigestHistoryPage({ hasError, onRetry }: { hasError: boolean; on
   }, [isLoaded]);
 
   const query = search.trim().toLocaleLowerCase();
-  const filtered = digests?.filter((digest) => `${digest.title} ${digest.introduction} ${digestRangeLabel(digest)}`.toLocaleLowerCase().includes(query));
+  const filtered = digests && filterDigests(digests, search);
+  const rememberEdition = (id: string) => { savedHistory = { search, scroll: window.scrollY, selected: id }; };
 
   return <div className="library-page digest-library-page">
     <header className="library-intro">
-      <SearchTrigger aria-label={t("搜索往期简报")} query={search} onChange={setSearch} placeholder={t("搜索标题或日期…")} shortcut={[primaryModifier(), "K"]} />
+      <DigestSearch digests={digests} search={search} onSearch={setSearch} onOpen={(id) => { rememberEdition(id); window.location.hash = `#digest/${id}`; }} />
     </header>
     <div className="collection-toolbar">
       <div className="digest-list-heading">
@@ -38,7 +37,7 @@ export function DigestHistoryPage({ hasError, onRetry }: { hasError: boolean; on
     {hasError ? <div role="alert" className="digest-error-row"><p>{t("简报生成失败，请重试。")}</p><Button onPress={onRetry}>{t("重试")}</Button></div> : null}
     {digests === undefined ? <div className="digest-loading" role="status">{t("正在读取简报…")}</div> : null}
     <div className="digest-edition-grid">{filtered?.map((digest) => <div key={digest.id} id={`edition-${digest.id}`}>
-      <DigestEditionCard digest={digest} href={`#digest/${digest.id}`} onOpen={() => { savedHistory = { search, scroll: window.scrollY, selected: digest.id }; }} />
+      <DigestEditionCard digest={digest} href={`#digest/${digest.id}`} onOpen={() => rememberEdition(digest.id)} />
     </div>)}</div>
     {filtered?.length === 0 ? <EmptyState
       title={t(query ? "没有找到匹配的简报" : "还没有往期简报")}

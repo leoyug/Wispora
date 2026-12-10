@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/src/components/ui/Button";
+import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuLabel, CommandMenuList, CommandMenuSearch } from "@/src/components/ui/CommandMenu";
+import { KeyboardShortcut } from "@/src/components/ui/KeyboardShortcut";
+import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
+import { digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
+import { t, tf } from "@/src/i18n/ui";
+import { primaryModifier } from "@/src/lib/platform";
+
+export function filterDigests(digests: readonly ContentDigest[], search: string) {
+  const query = search.trim().toLocaleLowerCase();
+  return digests.filter((digest) => `${digest.title} ${digest.introduction} ${digestRangeLabel(digest)}`.toLocaleLowerCase().includes(query));
+}
+
+export function DigestSearch({ digests, search, onSearch, onOpen }: {
+  digests: readonly ContentDigest[] | undefined;
+  search: string;
+  onSearch: (search: string) => void;
+  onOpen: (id: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const modifier = primaryModifier();
+  const label = t("搜索往期简报");
+  const placeholder = t("搜索标题或日期…");
+  const matches = filterDigests(digests ?? [], draft ?? "");
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input, textarea, select"))) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      setDraft(search);
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [search]);
+
+  const close = () => {
+    setDraft(null);
+    setComposing(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  };
+  const submit = () => {
+    if (draft === null || composing || digests === undefined) return;
+    onSearch(draft.trim());
+    close();
+  };
+
+  return <>
+    <SearchTrigger ref={trigger} aria-label={label} query={search} onPress={() => setDraft(search)} onClear={() => { onSearch(""); trigger.current?.focus(); }} placeholder={placeholder} shortcut={[modifier, "K"]} />
+    {draft !== null ? <CommandMenu isOpen isPending={digests === undefined || composing} heightMode="stable" aria-label={label} inputValue={draft} onInputChange={setDraft} onOpenChange={(open) => { if (!open && !composing) close(); }} onKeyDownCapture={(event) => {
+      if (event.nativeEvent.isComposing || composing) {
+        if (["Escape", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) event.stopPropagation();
+        return;
+      }
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+        submit();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }
+    }}>
+      <CommandMenuSearch label={label} placeholder={placeholder} clearLabel={t("清除搜索词")} inputRef={input} onClear={() => { setDraft(""); input.current?.focus(); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} />
+      <div className="command-menu-body">
+        {digests === undefined || !matches.length ? <p className="command-menu-status" role="status">{t(digests === undefined ? "正在读取简报…" : draft.trim() ? "没有找到匹配的简报" : "还没有往期简报")}</p> : null}
+        <CommandMenuList aria-label={label} items={matches.slice(0, 8)} focusRequest={draft} onAction={(id) => { setDraft(null); onOpen(String(id)); }}>
+          {(digest) => <CommandMenuItem id={digest.id} textValue={digest.title}><CommandMenuLabel>{digest.title}</CommandMenuLabel><CommandMenuDescription>{digestRangeLabel(digest)}</CommandMenuDescription></CommandMenuItem>}
+        </CommandMenuList>
+      </div>
+      <CommandMenuFooter>
+        <div className="command-menu-hints"><span><KeyboardShortcut keys={["Esc"]} />{t("关闭")}</span></div>
+        <Button variant="contrast" size="sm" isDisabled={composing || digests === undefined} onPress={submit} aria-keyshortcuts="Meta+Enter Control+Enter">
+          {tf("查看全部 {count} 条", { count: matches.length })}<KeyboardShortcut keys={[modifier, modifier === "⌘" ? "↵" : "Enter"]} aria-hidden="true" />
+        </Button>
+      </CommandMenuFooter>
+    </CommandMenu> : null}
+  </>;
+}

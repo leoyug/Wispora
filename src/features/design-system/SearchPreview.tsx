@@ -1,6 +1,7 @@
 import { t, tf } from "@/src/i18n/ui";
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
+import { DigestSearch } from "@/src/features/digest/DigestSearch";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
 import { inspirationItems } from "@/src/data/demo";
 import { LibrarySearchDialog, type SearchPosition, type SearchDraft } from "@/src/features/library/LibrarySearchDialog";
@@ -53,7 +54,7 @@ export function SearchPreview() {
   return (
     <div className="component-stack">
       <SearchTrigger ref={searchRef} query={applied.query} placeholder={t("搜索收藏…")} conditionLabel={searchConditionCount(applied) ? tf("筛选 {count}", { count: searchConditionCount(applied) }) : undefined} shortcut={[modifier, "K"]} aria-label={t("打开搜索预览")} onPress={() => open(applied.query ? "results" : "default")} onClear={() => { setApplied(defaultPreviewQuery); searchRef.current?.focus(); }} />
-      <SearchTrigger query={digestQuery} onChange={setDigestQuery} placeholder={t("搜索标题或日期…")} shortcut={[modifier, "K"]} aria-label={t("搜索往期简报")} />
+      <DigestSearch digests={[]} search={digestQuery} onSearch={setDigestQuery} onOpen={() => undefined} />
       <div className="component-row">{scenarios.map(([value, label]) => <Button key={value} size="sm" onPress={() => open(value)}>{t(label)}</Button>)}</div>
       {scenario ? <LibrarySearchDialog onOpenCollection={() => setScenario(null)} historyRepository={historyRepository} draft={draft} onDraftChange={setDraft} onClose={() => setScenario(null)} onSubmit={(value) => { setApplied(value); setScenario(null); }} onPreview={() => showToast(t("这是设计系统中的结果行；完整预览往返请在工作台验证。"), { tone: "info" })} search={search} ready={scenario !== "loading"} tags={previewTags} position={position} /> : null}
     </div>

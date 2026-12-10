@@ -204,8 +204,10 @@
   --border-width-floating: var(--border-width-half);
   --shadow-surface-border: 0 0 0 var(--border-width-one) var(--color-border-elevated);
   --shadow-control-raised: 0 0 0 var(--border-width-half) var(--color-border-elevated), var(--shadow-base-control-drop);
+  --shadow-control-selected: 0 0 0 var(--border-width-half) var(--color-border-primary-hover), 0 1px 1px -1px var(--color-action-primary-tint-hover), 0 1px 2px var(--color-action-primary-tint-hover);
   --shadow-floating-drop: var(--shadow-base-floating-drop-light);
   --shadow-floating: 0 0 0 var(--border-width-floating) var(--color-border-elevated), var(--shadow-floating-drop);
+  --shadow-floating-selected: 0 0 0 var(--border-width-floating) var(--color-border-primary-hover), 0 2px 3px -2px var(--color-action-primary-tint-hover), 0 3px 12px -4px var(--color-action-primary-tint-hover), 0 4px 16px -8px var(--color-action-primary-tint-hover);
   --shadow-window: var(--shadow-base-window-outline), var(--shadow-base-window-drop);
 }
 

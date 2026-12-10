@@ -70,6 +70,8 @@ const shadowExamples = [
 
 const semanticShadowUsage = [
   ...shadowExamples.map(({ shadow, usage }) => [shadow, usage] as const),
+  ["--shadow-control-selected", "搜索面板筛选按钮展开时的控件阴影。"],
+  ["--shadow-floating-selected", "搜索面板筛选按钮展开并悬停时的浮层阴影。"],
   ["--shadow-floating-drop", "浮层阴影和通知的投影。"],
   ["--border-width-floating", "浮层和通知的描边宽度。"],
 ] as const;
