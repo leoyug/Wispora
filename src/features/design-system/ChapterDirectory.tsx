@@ -1,9 +1,9 @@
-import { RiArrowDownSLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { Button } from "@/src/components/ui/Button";
-import { KeyboardShortcut } from "@/src/components/ui/KeyboardShortcut";
-import { CompactSearchField } from "@/src/components/ui/SearchField";
+import { CommandMenu, CommandMenuFooter, CommandMenuItem, CommandMenuKeyboardHints, CommandMenuLabel, CommandMenuList, CommandMenuSearch, CommandMenuSection } from "@/src/components/ui/CommandMenu";
+import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
 import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/ToggleGroup";
 import { t } from "@/src/i18n/ui";
 import { primaryModifier } from "@/src/lib/platform";
@@ -20,12 +20,14 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
   onBack: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const directoryRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const focusSearchOnOpen = useRef(false);
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
+  const activeResultId = useRef<string>(null);
   const theme = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot);
   const modifier = primaryModifier();
   const searchTerm = query.trim().toLocaleLowerCase();
@@ -36,18 +38,14 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
   }) : groups;
 
   useLayoutEffect(() => {
-    if (open && focusSearchOnOpen.current) {
-      focusSearchOnOpen.current = false;
-      searchRef.current?.focus({ preventScroll: true });
-    }
     const nav = navRef.current;
     const current = nav?.querySelector('[aria-current="page"]');
-    if (searchTerm || !nav || !current || !nav.clientHeight) return;
+    if (!nav || !current || !nav.clientHeight) return;
     const bounds = nav.getBoundingClientRect();
     const item = current.getBoundingClientRect();
     if (item.top < bounds.top) nav.scrollTop += item.top - bounds.top;
     else if (item.bottom > bounds.bottom) nav.scrollTop += item.bottom - bounds.bottom;
-  }, [activeChapter, open, searchTerm]);
+  }, [activeChapter, open]);
 
   useEffect(() => {
     function onSearchShortcut(event: KeyboardEvent) {
@@ -55,19 +53,14 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
           !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       if (document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) return;
       event.preventDefault();
-      const search = searchRef.current;
-      if (search?.offsetWidth) search.focus({ preventScroll: true });
-      else {
-        focusSearchOnOpen.current = true;
-        setOpen(true);
-      }
+      setSearchOpen(true);
     }
     window.addEventListener("keydown", onSearchShortcut);
     return () => window.removeEventListener("keydown", onSearchShortcut);
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || searchOpen) return;
     function onOutsidePress(event: PointerEvent) {
       if (event.target instanceof Node && !directoryRef.current?.contains(event.target)) setOpen(false);
     }
@@ -82,10 +75,18 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
       document.removeEventListener("pointerdown", onOutsidePress);
       document.removeEventListener("keydown", onEscape);
     };
-  }, [open]);
+  }, [open, searchOpen]);
+
+  function closeSearch() {
+    setSearchOpen(false);
+    activeResultId.current = null;
+    setQuery("");
+    requestAnimationFrame(() => searchTriggerRef.current?.focus({ preventScroll: true }));
+  }
 
   function selectChapter(id: string) {
     setOpen(false);
+    setSearchOpen(false);
     setQuery("");
     const hash = `#design-system/${id}`;
     if (window.location.hash !== hash) {
@@ -93,7 +94,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
       return;
     }
     window.scrollTo({ top: 0, behavior: "instant" });
-    document.getElementById(`design-system/${id}`)?.focus({ preventScroll: true });
+    requestAnimationFrame(() => document.getElementById(`design-system/${id}`)?.focus({ preventScroll: true }));
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, id: string) {
@@ -119,25 +120,12 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
           </Button>
         </div>
         <div className="design-system-directory-search">
-          <CompactSearchField
-            aria-label={t("搜索章节")}
-            placeholder={t("搜索章节")}
-            inputRef={searchRef}
-            value={query}
-            onChange={(value) => {
-              setQuery(value);
-              if (navRef.current) navRef.current.scrollTop = 0;
-            }}
-            onSubmit={() => {
-              const first = visibleGroups[0]?.chapters[0];
-              if (searchTerm && first) selectChapter(first.id);
-            }}
-          />
-          {!query && <KeyboardShortcut className="design-system-search-shortcut" keys={[modifier, "K"]} aria-hidden="true" />}
+          <SearchTrigger ref={searchTriggerRef} query="" placeholder={t("搜索章节")} aria-label={t("搜索章节")}
+            shortcut={[modifier, "K"]} onPress={() => setSearchOpen(true)} />
         </div>
       </div>
       <nav ref={navRef} className="design-system-chapter-panel" id="design-system-chapters" aria-label={t("目录")}>
-        {visibleGroups.map((group) => (
+        {groups.map((group) => (
           <div className="design-system-chapter-group" key={group.title}>
             <p className="nav-label">{t(group.title)}</p>
             <ul>
@@ -152,7 +140,6 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
             </ul>
           </div>
         ))}
-        {visibleGroups.length === 0 && <p className="design-system-search-empty" role="status">{t("没有匹配的章节")}</p>}
       </nav>
       <div className="design-system-directory-footer">
         <div className="design-system-theme">
@@ -168,6 +155,46 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
         </div>
         <Button variant="secondary" className="design-system-open" onPress={onBack}>{t("打开 Wispora")}</Button>
       </div>
+      {searchOpen ? <CommandMenu isOpen inputValue={query} onInputChange={(value) => {
+        activeResultId.current = null;
+        setQuery(value);
+      }} onKeyDownCapture={(event) => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          closeSearch();
+          return;
+        }
+        if (event.key !== "Enter" || event.target !== searchRef.current) return;
+        const chapters = visibleGroups.flatMap((group) => group.chapters);
+        const chapter = chapters.find(({ id }) => id === activeResultId.current) ?? chapters[0];
+        event.preventDefault();
+        event.stopPropagation();
+        if (chapter) selectChapter(chapter.id);
+      }}
+        aria-label={t("搜索章节")} onOpenChange={(isOpen) => { if (!isOpen) closeSearch(); }}>
+        <CommandMenuSearch inputRef={searchRef} label={t("搜索章节")} placeholder={t("搜索章节…")}
+          clearLabel={t("清除搜索词")} onClear={() => { activeResultId.current = null; setQuery(""); searchRef.current?.focus(); }} />
+        <div className="command-menu-body design-system-command-body">
+          {visibleGroups.length ? (
+            <CommandMenuList className="design-system-command-list" aria-label={t("目录")} focusRequest={searchTerm} onActiveChange={(id) => { activeResultId.current = id; }} onAction={(key) => selectChapter(String(key))}>
+              {visibleGroups.map((group) => (
+                <CommandMenuSection key={group.title} label={t(group.title)} items={group.chapters}>
+                  {({ id, title }) => <CommandMenuItem id={id} textValue={t(title)}>
+                    <RiArrowRightLine size={16} aria-hidden="true" />
+                    <CommandMenuLabel>{t(title)}</CommandMenuLabel>
+                  </CommandMenuItem>}
+                </CommandMenuSection>
+              ))}
+            </CommandMenuList>
+          ) : <div className="command-menu-empty" role="status"><p>{t("没有匹配的章节")}</p></div>}
+        </div>
+        <CommandMenuFooter className="design-system-command-footer">
+          <CommandMenuKeyboardHints action={t("打开")} />
+          <BrandLogo className="design-system-command-brand" />
+        </CommandMenuFooter>
+      </CommandMenu> : null}
     </aside>
   );
 }

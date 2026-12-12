@@ -5,7 +5,7 @@ import { t } from "@/src/i18n/ui";
 import { digestScheduleKey, writeDigestPreference, type DigestFrequency } from "./digestPreferences";
 
 export function DigestSettings({ frequency }: { frequency?: DigestFrequency }) {
-  const title = t("自动整理简报");
+  const title = t("简报生成频率");
   const [error, setError] = useState(false);
   const [pending, setPending] = useState<DigestFrequency>();
   const saveRevision = useRef(0);
@@ -26,7 +26,7 @@ export function DigestSettings({ frequency }: { frequency?: DigestFrequency }) {
   return <>
     <SettingsHeader title={t("内容简报")} />
     <SettingsCard className="digest-settings">
-      <SettingsRow title={title} description={t("自动汇总新收藏，并穿插值得重温的旧内容。")} control={frequency ? (
+      <SettingsRow title={title} description={t("每天生成今日总结，或每周生成一周简报。周报还可能回顾过往收藏。")} control={frequency ? (
         <SegmentedControl label={title} value={pending ?? frequency} onChange={setFrequency} options={[
           { id: "off", label: t("关闭", "digest-frequency") },
           { id: "daily", label: t("每天") },

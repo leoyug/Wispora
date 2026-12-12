@@ -1,3 +1,4 @@
+import { DisclosureGroup, Disclosure, DisclosurePanel, DisclosureTrigger } from "@/src/components/ui/DisclosureGroup";
 import { RiDeleteBinLine, RiEditLine } from "@remixicon/react";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
@@ -89,6 +90,14 @@ export function ComponentPreview() {
     <SettingsHeader title={t("设置布局示例")} description={t("设置页与简报共用的布局组件。")} />
     <SettingsSectionHeading title={t("模型与连接")} description={t("选择服务并配置请求地址、模型和 API Key。")} />
     <SettingsCard><SettingsRow title={t("名称")} description={t("支持悬停与键盘聚焦")} control={<Field label={t("名称")} defaultValue="Wispora" />} /><SettingsRow title={t("加载状态")} control={<Button isDisabled={pending} onPress={() => setPending(true)}>{pending ? t("正在保存") : t("保存")}</Button>}><Button variant="ghost" onPress={() => setPending(false)}>{t("重置示例")}</Button></SettingsRow></SettingsCard>
+    <SettingsSectionHeading title={t("折叠列表")} />
+    <SettingsCard>
+      <DisclosureGroup allowsMultipleExpanded defaultExpandedKeys={["first"]}>
+        <Disclosure id="first"><DisclosureTrigger>{t("当前版本")}</DisclosureTrigger><DisclosurePanel><div>{t("支持悬停与键盘聚焦")}</div></DisclosurePanel></Disclosure>
+        <Disclosure id="second"><DisclosureTrigger>{t("更新日志")}</DisclosureTrigger><DisclosurePanel><div>{t("所有版本")}</div></DisclosurePanel></Disclosure>
+        <Disclosure id="disabled" isDisabled><DisclosureTrigger>{t("加载状态")}</DisclosureTrigger><DisclosurePanel><div>{t("加载")}</div></DisclosurePanel></Disclosure>
+      </DisclosureGroup>
+    </SettingsCard>
     <h3>{t("书签导入表单")}</h3><BookmarkImportFields value={html} onChange={setHtml} enrichMetadata={enrich} onEnrichChange={setEnrich} />
   </div>;
 }

@@ -1,10 +1,9 @@
 import { useEffect, useRef, type Ref } from "react";
-import { RiCloseLine, RiSearchLine } from "@remixicon/react";
+import { RiSearchLine } from "@remixicon/react";
 import { t } from "@/src/i18n/ui";
-import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { KeyboardShortcut } from "./KeyboardShortcut";
-import { SearchField, SearchInput } from "./SearchField";
+import { SearchClearButton, SearchField, SearchInput } from "./SearchField";
 
 interface SearchBarProps {
   query: string;
@@ -14,7 +13,7 @@ interface SearchBarProps {
 }
 
 interface SearchTriggerProps extends SearchBarProps {
-  conditionLabel?: string;
+  hasFilters?: boolean;
   onPress: () => void;
   onClear?: () => void;
   ref?: Ref<HTMLButtonElement>;
@@ -42,7 +41,7 @@ function InlineSearch({ query, placeholder, shortcut, onChange, "aria-label": la
       <RiSearchLine size={20} aria-hidden="true" />
       <SearchInput ref={input} className="search-trigger-copy" placeholder={placeholder} />
     </label>
-    {query ? <Button variant="ghost" size="icon" className="search-trigger-clear" aria-label={t("清空搜索")} onPress={() => { onChange(""); input.current?.focus(); }}><RiCloseLine size={18} aria-hidden="true" /></Button> : null}
+    {query ? <SearchClearButton className="search-trigger-clear" aria-label={t("清空搜索")} onPress={() => { onChange(""); input.current?.focus(); }} /> : null}
     <KeyboardShortcut keys={shortcut} className="search-trigger-shortcut" aria-hidden="true" />
   </SearchField>;
 }
@@ -51,7 +50,7 @@ export function SearchTrigger(props: SearchTriggerProps | InlineSearchProps) {
   return <div className="library-search">{"onChange" in props ? <InlineSearch {...props} /> : <SearchPanelTrigger {...props} />}</div>;
 }
 
-function SearchPanelTrigger({ query, placeholder, conditionLabel, shortcut, onPress, onClear, ref, "aria-label": label }: SearchTriggerProps) {
+function SearchPanelTrigger({ query, placeholder, hasFilters, shortcut, onPress, onClear, ref, "aria-label": label }: SearchTriggerProps) {
   return (
     <>
       <Button ref={ref} variant="ghost" className="search-trigger" onPress={onPress} aria-label={label} aria-haspopup="dialog">
@@ -59,13 +58,10 @@ function SearchPanelTrigger({ query, placeholder, conditionLabel, shortcut, onPr
           <RiSearchLine size={20} aria-hidden="true" />
           <span className="search-trigger-copy" data-placeholder={!query || undefined}>{query || placeholder}</span>
         </span>
-        {conditionLabel ? <Badge className="search-trigger-conditions" variant="neutral" size="sm">{conditionLabel}</Badge> : null}
         <KeyboardShortcut keys={shortcut} className="search-trigger-shortcut" aria-hidden="true" />
       </Button>
-      {(query || conditionLabel) && onClear ? (
-        <Button variant="ghost" size="icon" className="search-trigger-clear" onPress={onClear} aria-label={t("清除搜索与筛选")}>
-          <RiCloseLine size={18} aria-hidden="true" />
-        </Button>
+      {(query || hasFilters) && onClear ? (
+        <SearchClearButton className="search-trigger-clear" onPress={onClear} aria-label={t("清除搜索与筛选")} />
       ) : null}
     </>
   );

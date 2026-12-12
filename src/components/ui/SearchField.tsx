@@ -1,4 +1,4 @@
-import { RiCloseLine, RiSearchLine } from "@remixicon/react";
+import { RiCloseCircleFill, RiCloseLine, RiSearchLine } from "@remixicon/react";
 import { Button } from "./Button";
 import { t } from "@/src/i18n/ui";
 import { forwardRef, useId, useRef, type RefObject, type ComponentProps } from "react";
@@ -12,6 +12,12 @@ export function SearchField(props: ComponentProps<typeof AriaSearchField>) {
 
 export const SearchInput = forwardRef<HTMLInputElement, ComponentProps<typeof AriaInput>>((props, ref) => <AriaInput ref={ref} data-slot="input" {...props} />);
 SearchInput.displayName = "SearchInput";
+
+export function SearchClearButton({ className, ...props }: Omit<ComponentProps<typeof Button>, "children" | "size" | "variant">) {
+  return <Button {...props} variant="ghost" size="icon" className={className ? `search-clear-button ${className}` : "search-clear-button"}>
+    <RiCloseCircleFill size={18} aria-hidden="true" />
+  </Button>;
+}
 
 /** Compact search used by settings, history and filter popovers. */
 export function CompactSearchField({ value, onChange, placeholder, clearLabel, inputRef, autoFocus, className = "tag-search-field", iconSize = 16, ...props }: Omit<ComponentProps<typeof AriaSearchField>, "children" | "value" | "onChange"> & {

@@ -4,8 +4,8 @@ export function SettingsHeader({ title, description, action }: { title: string; 
   return <header className="settings-page-header"><div><h1>{title}</h1>{description ? <p>{description}</p> : null}</div>{action}</header>;
 }
 
-export function SettingsSectionHeading({ title, description }: { title: string; description: string }) {
-  return <div className="settings-section-heading"><h2>{title}</h2><p>{description}</p></div>;
+export function SettingsSectionHeading({ title, description }: { title: string; description?: string }) {
+  return <div className="settings-section-heading"><h2>{title}</h2>{description ? <p>{description}</p> : null}</div>;
 }
 
 export function SettingsCard({ children, className = "" }: { children: ReactNode; className?: string }) {

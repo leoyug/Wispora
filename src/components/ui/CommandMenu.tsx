@@ -1,10 +1,11 @@
-import { RiCloseLine, RiSearchLine } from "@remixicon/react";
+import { RiSearchLine } from "@remixicon/react";
 import { createContext, useContext, useEffect, useRef, type ComponentProps, type KeyboardEventHandler, type ReactNode, type Ref } from "react";
 import { Autocomplete, AutocompleteStateContext, Collection, MenuSection, Header, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuStateContext, Text, type AutocompleteProps, type MenuProps } from "react-aria-components";
 import { CollectionRendererContext, DefaultCollectionRenderer, type CollectionRenderer } from "react-aria-components/CollectionBuilder";
-import { Button } from "./Button";
 import { Dialog, Modal, ModalOverlay } from "./Modal";
-import { SearchField, SearchInput } from "./SearchField";
+import { SearchClearButton, SearchField, SearchInput } from "./SearchField";
+import { KeyboardShortcut } from "./KeyboardShortcut";
+import { t } from "@/src/i18n/ui";
 import { cn } from "@/src/lib/cn";
 
 // Intent UI registry source (2026-10-27): https://intentui.com/r/command-menu.json
@@ -22,7 +23,7 @@ interface CommandMenuProps extends Pick<AutocompleteProps, "inputValue" | "onInp
 
 const CommandContext = createContext({ isPending: false });
 
-export function CommandMenu({ children, isOpen, isPending = false, heightMode = "content", onOpenChange, "aria-label": label, onKeyDownCapture, ...props }: CommandMenuProps) {
+export function CommandMenu({ children, isOpen, isPending = false, heightMode = "stable", onOpenChange, "aria-label": label, onKeyDownCapture, ...props }: CommandMenuProps) {
   return (
     <CommandContext.Provider value={{ isPending }}>
       <ModalOverlay className="detail-overlay command-menu-overlay" isOpen={isOpen} onOpenChange={onOpenChange} isDismissable>
@@ -53,7 +54,7 @@ export function CommandMenuSearch({ label, placeholder, clearLabel, onClear, inp
     <SearchField className="command-menu-search" aria-label={label} autoFocus>
       <RiSearchLine size={20} aria-hidden="true" />
       <SearchInput ref={inputRef} placeholder={placeholder} autoComplete="off" spellCheck={false} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} />
-      {state?.inputValue ? <Button slot={null} variant="ghost" size="icon" aria-label={clearLabel} onPress={onClear}><RiCloseLine size={17} /></Button> : null}
+      {state?.inputValue ? <SearchClearButton slot={null} aria-label={clearLabel} onPress={onClear} /> : null}
       {actions}
     </SearchField>
   );
@@ -151,6 +152,20 @@ export function CommandMenuDescription(props: ComponentProps<typeof Text>) {
 
 export function CommandMenuFooter(props: ComponentProps<"footer">) {
   return <footer {...props} className={cn("command-menu-footer", props.className)} />;
+}
+
+export function CommandMenuKeyboardHints({ action }: { action: string }) {
+  return <div className="command-menu-hints">
+    <span className="command-menu-navigation-hint" aria-hidden="true">
+      <KeyboardShortcut keys={["↑"]} /><KeyboardShortcut keys={["↓"]} /><span>{t("选择")}</span>
+    </span>
+    <span className="command-menu-navigation-hint" aria-hidden="true">
+      <KeyboardShortcut keys={["↵"]} /><span>{action}</span>
+    </span>
+    <span className="command-menu-close-hint">
+      <KeyboardShortcut keys={["Esc"]} /><span className="command-menu-close-label">{t("关闭")}</span>
+    </span>
+  </div>;
 }
 
 export function CommandMenuSection<T extends object>({ label, items, children }: {

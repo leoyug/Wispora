@@ -34,14 +34,31 @@
 .design-system-brand-link:hover { background: var(--color-background-subtle); }
 .design-system-brand-link:focus-visible { outline: 2px solid var(--color-action-secondary-content); }
 .design-system-directory-search { position: relative; min-width: 0; }
-.design-system-directory-search .tag-search-field,
 .design-system-chapter-panel a,
 .design-system-theme .toggle-group,
 .design-system-open.button { min-height: var(--size-sidebar-option); }
-.design-system-directory-search .tag-search-field { width: 100%; }
-.design-system-directory-search .tag-search-field:not(:focus-within) { border: 0; box-shadow: var(--shadow-control-raised); }
-.design-system-directory-search:has(.design-system-search-shortcut) input { grid-column: 2 / -1; padding-inline-end: 60px; }
-.design-system-search-shortcut { position: absolute; inset-inline-end: 8px; inset-block-start: 50%; translate: 0 -50%; pointer-events: none; }
+.design-system-directory-search .library-search { width: 100%; height: var(--size-sidebar-option); border-radius: var(--radius-panel); }
+.design-system-directory-search .search-trigger-content { gap: 8px; padding-inline: 12px 8px; }
+.design-system-directory-search .search-trigger-copy { font-size: var(--text-control); }
+.design-system-directory-search .search-trigger-shortcut { margin-inline-end: 8px; }
+.command-menu-body.design-system-command-body { padding-block-start: var(--spacing-8); scrollbar-gutter: stable; }
+.design-system-command-list [role="group"] + [role="group"] { margin-block-start: var(--spacing-8); }
+.design-system-command-list .search-recent-heading {
+  margin: 0;
+  padding: var(--spacing-8) var(--spacing-10);
+  font-size: var(--text-label);
+  color: var(--color-content-tertiary);
+}
+.design-system-command-list .command-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: var(--sizing-36);
+  padding: var(--spacing-4) var(--spacing-10);
+}
+.design-system-command-list .command-menu-label { font-size: var(--text-body); line-height: 1.4; }
+.design-system-command-list .command-menu-item > svg { flex: none; color: var(--color-content-tertiary); }
+.design-system-command-brand { width: auto; height: var(--typography-size-18); margin-inline-start: auto; }
 .design-system-directory-trigger.button { display: none; }
 .design-system-chapter-panel {
   display: grid;
@@ -69,7 +86,6 @@
 }
 .design-system-chapter-panel a:hover { color: var(--color-content-primary); background: var(--color-background-subtle); }
 .design-system-chapter-panel a[aria-current="page"] { color: var(--color-content-primary); background: var(--color-background-navigation-selected); }
-.design-system-search-empty { margin: 8px; color: var(--color-content-tertiary); font-size: var(--text-control); }
 .design-system-directory-footer { position: relative; display: grid; gap: 8px; flex-shrink: 0; padding: 16.5px var(--space-sidebar-edge) 24px; }
 .design-system-directory-footer::after { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--space-sidebar-edge); height: 1px; background: var(--color-border-elevated); pointer-events: none; }
 .design-system-directory-footer::before {
@@ -256,11 +272,12 @@
   .design-system-directory-top { padding-block: 7px; }
   .design-system-brand-link { min-height: 44px; }
   .design-system-directory-trigger.button { flex-shrink: 0; }
-  .design-system-directory:not([data-open]) :is(.design-system-directory-search, .design-system-chapter-panel, .design-system-directory-footer) { display: none; }
+  .design-system-directory:not([data-open]) :is(.design-system-chapter-panel, .design-system-directory-footer) { display: none; }
   .design-system-directory-trigger.button { display: inline-flex; }
   .design-system-directory-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
   .design-system-chapter-panel { max-height: min(52dvh, 26rem); }
-  .design-system-directory-search .tag-search-field,
+  .design-system-directory-search .library-search { height: 44px; }
+  .design-system-command-list .command-menu-item { min-height: 44px; }
   .design-system-chapter-panel a,
   .design-system-theme .toggle-group,
   .design-system-open.button { min-height: 48px; }

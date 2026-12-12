@@ -1,6 +1,7 @@
+import { RiNewspaperLine } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
-import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuLabel, CommandMenuList, CommandMenuSearch } from "@/src/components/ui/CommandMenu";
+import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuKeyboardHints, CommandMenuLabel, CommandMenuList, CommandMenuSearch } from "@/src/components/ui/CommandMenu";
 import { KeyboardShortcut } from "@/src/components/ui/KeyboardShortcut";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
 import { digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
@@ -52,7 +53,7 @@ export function DigestSearch({ digests, search, onSearch, onOpen }: {
 
   return <>
     <SearchTrigger ref={trigger} aria-label={label} query={search} onPress={() => setDraft(search)} onClear={() => { onSearch(""); trigger.current?.focus(); }} placeholder={placeholder} shortcut={[modifier, "K"]} />
-    {draft !== null ? <CommandMenu isOpen isPending={digests === undefined || composing} heightMode="stable" aria-label={label} inputValue={draft} onInputChange={setDraft} onOpenChange={(open) => { if (!open && !composing) close(); }} onKeyDownCapture={(event) => {
+    {draft !== null ? <CommandMenu isOpen isPending={digests === undefined || composing} aria-label={label} inputValue={draft} onInputChange={setDraft} onOpenChange={(open) => { if (!open && !composing) close(); }} onKeyDownCapture={(event) => {
       if (event.nativeEvent.isComposing || composing) {
         if (["Escape", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) event.stopPropagation();
         return;
@@ -72,11 +73,18 @@ export function DigestSearch({ digests, search, onSearch, onOpen }: {
       <div className="command-menu-body">
         {digests === undefined || !matches.length ? <p className="command-menu-status" role="status">{t(digests === undefined ? "正在读取简报…" : draft.trim() ? "没有找到匹配的简报" : "还没有往期简报")}</p> : null}
         <CommandMenuList aria-label={label} items={matches.slice(0, 8)} focusRequest={draft} onAction={(id) => { setDraft(null); onOpen(String(id)); }}>
-          {(digest) => <CommandMenuItem id={digest.id} textValue={digest.title}><CommandMenuLabel>{digest.title}</CommandMenuLabel><CommandMenuDescription>{digestRangeLabel(digest)}</CommandMenuDescription></CommandMenuItem>}
+          {(digest) => <CommandMenuItem id={digest.id} textValue={digest.title}>
+            <RiNewspaperLine size={20} aria-hidden="true" />
+            <div className="command-menu-item-copy">
+              <CommandMenuLabel>{digest.title}</CommandMenuLabel>
+              <CommandMenuDescription><span className="command-menu-host">{digestRangeLabel(digest)}</span></CommandMenuDescription>
+            </div>
+            <span className="command-menu-kind">{t("内容简报")}</span>
+          </CommandMenuItem>}
         </CommandMenuList>
       </div>
       <CommandMenuFooter>
-        <div className="command-menu-hints"><span><KeyboardShortcut keys={["Esc"]} />{t("关闭")}</span></div>
+        <CommandMenuKeyboardHints action={t("打开")} />
         <Button variant="contrast" size="sm" isDisabled={composing || digests === undefined} onPress={submit} aria-keyshortcuts="Meta+Enter Control+Enter">
           {tf("查看全部 {count} 条", { count: matches.length })}<KeyboardShortcut keys={[modifier, modifier === "⌘" ? "↵" : "Enter"]} aria-hidden="true" />
         </Button>

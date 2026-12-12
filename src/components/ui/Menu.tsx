@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Menu as AriaMenu, MenuItem as AriaMenuItem, MenuTrigger as AriaMenuTrigger, Popover } from "react-aria-components";
+import { Dialog, DialogTrigger, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuTrigger as AriaMenuTrigger, Popover } from "react-aria-components";
 import { cn } from "@/src/lib/cn";
 
 // Intent UI menu anatomy. Both anchored and pointer menus share items and states.
@@ -16,4 +16,19 @@ export function MenuContent({ children, placement = "top start", className, ...p
 export function MenuItem({ className, danger, separatorBefore, ...props }: ComponentProps<typeof AriaMenuItem> & { danger?: boolean; separatorBefore?: boolean }) {
   const classes = (value?: string) => cn("menu-item", danger && "is-danger", separatorBefore && "menu-item-separated", value);
   return <AriaMenuItem className={typeof className === "function" ? (state) => classes(className(state)) : classes(className)} {...props} />;
+}
+
+export function PopoverDialog({ trigger, label, className, children, placement = "bottom end" }: {
+  trigger: ReactNode;
+  label: string;
+  className?: string;
+  children: (close: () => void) => ReactNode;
+  placement?: ComponentProps<typeof Popover>["placement"];
+}) {
+  return <DialogTrigger>
+    {trigger}
+    <Popover className={cn("popover-surface", className)} placement={placement} offset={8}>
+      <Dialog aria-label={label}>{({ close }) => children(close)}</Dialog>
+    </Popover>
+  </DialogTrigger>;
 }

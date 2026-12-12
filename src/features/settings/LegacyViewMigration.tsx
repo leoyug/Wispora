@@ -38,7 +38,7 @@ export function LegacyViewMigration({ views, items }: { views: LibrarySavedView[
 
   return (
     <div className="settings-form">
-      <SettingsHeader title={t("迁移快捷视图")} description={t("存成灵感集后，内容不再跟随标签或范围自动变化。跳过会去掉这条旧记录，收藏项仍留在收藏库。")} />
+      <SettingsHeader title={t("迁移快捷视图")} description={t("将当前匹配的收藏项存为灵感集，之后需手动增减。跳过会移除旧视图，保留收藏项。")} />
       <section className="settings-form-section">
         {views.map((view) => {
           const matched = matches.get(view.id) ?? [];

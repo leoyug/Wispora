@@ -1,15 +1,19 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
-import { description } from "./package.json";
+import { readFileSync } from "node:fs";
+import { toManifestVersion } from "./src/lib/extensionVersion";
 
-const runtime = globalThis as typeof globalThis & { process?: { env: Record<string, string | undefined> } };
+// WXT can restart in-process with a cached package.json after a version change.
+const { description, version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 export default defineConfig({
-  outDir: runtime.process?.env.WISPORA_CHECK_BUILD === "1" ? ".output/check" : ".output",
+  outDir: process.env.WISPORA_CHECK_BUILD === "1" ? ".output/check" : ".output",
   outDirTemplate: "{{browser}}-mv{{manifestVersion}}",
   modules: ["@wxt-dev/module-react"],
   manifest: {
     name: "Wispora",
+    version: toManifestVersion(version),
+    version_name: version,
     description,
     permissions: ["activeTab", "scripting", "storage"],
     optional_host_permissions: ["http://*/*", "https://*/*"],

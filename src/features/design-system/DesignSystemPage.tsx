@@ -1,4 +1,4 @@
-import { RiAddLine, RiArrowUpDownLine, RiBookLine, RiCheckLine, RiErrorWarningLine, RiFileList3Line, RiFolder3Line, RiNewspaperLine, RiPriceTag3Line, RiRefreshLine, RiSettings3Line } from "@remixicon/react";
+import { RiAddLine, RiArrowUpDownLine, RiBookLine, RiCheckLine, RiErrorWarningLine, RiFileList3Line, RiFileSearchLine, RiFolder3Line, RiNewspaperLine, RiPriceTag3Line, RiRefreshLine, RiSettings3Line } from "@remixicon/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
 import { DigestEditionCard } from "@/src/components/inspiration/DigestEditionCard";
@@ -15,6 +15,7 @@ import { LibraryLayoutSelect, type LibraryLayoutMode } from "@/src/components/in
 import { SnapshotReader } from "@/src/features/library/SnapshotReader";
 import { LibraryEmptyState } from "@/src/features/library/LibraryEmptyState";
 import { SidebarIcon } from "@/src/components/layout/SidebarIcon";
+import { PopoverDialog } from "@/src/components/ui/Menu";
 import { SidebarNavItem } from "@/src/components/layout/SidebarNavItem";
 import { Badge } from "@/src/components/ui/Badge";
 import { Breadcrumbs, BreadcrumbsItem } from "@/src/components/ui/Breadcrumbs";
@@ -280,6 +281,15 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <SidebarNavItem icon={<RiNewspaperLine size={17} aria-hidden="true" />} label={t("内容简报")} status={activePreviewDestination === "digests" ? undefined : t("有新简报")} isActive={activePreviewDestination === "digests"} onPress={() => setActivePreviewDestination("digests")} />
               </div>
             </div>
+            <PopoverDialog label={t("收藏库导航")} className="mobile-navigation-popover" trigger={<Button variant="ghost">{t("导航")}</Button>}>
+              {(close) => <>
+                <div className="mobile-navigation-list">
+                  <SidebarNavItem icon={<SidebarIcon src="/assets/sidebar/inbox.svg" />} label={t("全部")} isActive={activePreviewDestination === "library"} onPress={() => { setActivePreviewDestination("library"); close(); }} />
+                  <SidebarNavItem icon={<RiFolder3Line size={17} aria-hidden="true" />} label={t("灵感集")} isActive={activePreviewDestination === "collections"} onPress={() => { setActivePreviewDestination("collections"); close(); }} />
+                </div>
+                <div className="mobile-navigation-bottom"><SidebarNavItem icon={<RiSettings3Line size={17} aria-hidden="true" />} label={t("设置")} onPress={close} /></div>
+              </>}
+            </PopoverDialog>
           </PreviewSection>
 
           <PreviewSection activeChapter={activeChapter} chapter="breadcrumbs" description={t("显示当前页面标题，并提供返回上一级的入口。")}>
@@ -296,7 +306,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
 
           <PreviewSection activeChapter={activeChapter} chapter="filters" description={t("Intent UI Toggle Group；单选可取消，多选可组合，保留键盘焦点与禁用状态。")}>
             <div className="component-stack">
-            <ToggleGroup label={t("搜索字段胶囊示例")} selectionMode="multiple" selectedKeys={previewChipKeys} onSelectionChange={(keys) => setPreviewChipKeys(new Set([...keys].map(String)))}><ToggleGroupItem id="title">{t("标题")}</ToggleGroupItem><ToggleGroupItem id="description">{t("描述")}</ToggleGroupItem><ToggleGroupItem id="disabled" isDisabled>{t("禁用选项")}</ToggleGroupItem></ToggleGroup>
+            <ToggleGroup label={t("搜索字段胶囊示例")} labelIcon={<RiFileSearchLine size={14} aria-hidden="true" />} selectionMode="multiple" selectedKeys={previewChipKeys} onSelectionChange={(keys) => setPreviewChipKeys(new Set([...keys].map(String)))}><ToggleGroupItem id="title">{t("标题")}</ToggleGroupItem><ToggleGroupItem id="description">{t("描述")}</ToggleGroupItem><ToggleGroupItem id="disabled" isDisabled>{t("禁用选项")}</ToggleGroupItem></ToggleGroup>
             <ToggleGroup label={t("横向标签胶囊示例")} selectionMode="multiple" scrollable>{["组件库", "设计系统", "设计工具", "图标库", "个人网站", "交互动效", "开发资源", "排版参考", "网页设计", "资源导航"].map((name) => <ToggleGroupItem key={name} id={name}>#{t(name)}</ToggleGroupItem>)}</ToggleGroup>
             <div className="component-row">{[...previewChipKeys].map((key) => <Badge key={key} variant="choice" removable onPress={() => setPreviewChipKeys((current) => new Set([...current].filter((value) => value !== key)))} aria-label={tf("移除示例 {name}", { name: key === "title" ? t("标题") : t("描述") })}>{key === "title" ? "标题" : "描述"}</Badge>)}</div>
             </div>

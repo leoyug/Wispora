@@ -11,8 +11,8 @@ import { InspirationCard } from "@/src/components/inspiration/InspirationCard";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
 import { getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
 import { AppShell, type LibraryDestination } from "@/src/components/layout/AppShell";
-import { Badge } from "@/src/components/ui/Badge";
 import { Breadcrumbs, BreadcrumbsItem } from "@/src/components/ui/Breadcrumbs";
+import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
@@ -27,7 +27,7 @@ import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repositor
 import { type CollectionMembership, type InspirationCollection, type LibraryItem, type LibraryScope, type SavedItemKind, type UpdateSavedItemInput } from "@/src/domain/inspiration";
 import { isSavedItemProcessed, isUnreadArticle, readLaterViewId } from "@/src/domain/inspiration";
 import { getAdjacentSearchPreviewId, createSearchPresentations, createLibrarySearchIndex, queryLibraryItems, type LibrarySortOrder } from "@/src/search/librarySearch";
-import { readSearchFields, readSearchScope, readSearchTimeRange, searchConditionCount, searchFieldLabels, searchTimeLabels, searchTimeStart, scopeLabels, type LibraryQuery } from "@/src/search/searchQuery";
+import { indexedSearchFields, readSearchFields, readSearchScope, readSearchTimeRange, searchConditionCount, searchFieldLabels, searchTimeLabels, searchTimeStart, scopeLabels, type LibraryQuery } from "@/src/search/searchQuery";
 import { searchHistoryRepository } from "@/src/search/searchHistory";
 import { primaryModifier } from "@/src/lib/platform";
 import { cn } from "@/src/lib/cn";
@@ -38,7 +38,8 @@ import { DetailDialog } from "./DetailDialog";
 import { ImportDialog } from "./ImportDialog";
 import { LibrarySkeleton } from "./LibrarySkeleton";
 import { LibraryEmptyState } from "./LibraryEmptyState";
-import { LibrarySearchDialog, type SearchPosition, type SearchDraft } from "./LibrarySearchDialog";
+import { LibrarySearchDialog, collectionSearchPlaceholder, type SearchPosition, type SearchDraft } from "./LibrarySearchDialog";
+import { searchFilterIcons } from "./searchFilterIcons";
 import { t, tf } from "@/src/i18n/ui";
 
 type SortOrder = LibrarySortOrder;
@@ -122,7 +123,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const inCollection = place.kind === "collection";
   const { query, fields: selectedSearchFields, timeRange: selectedSearchTime, type: selectedType, starred, readingStatus, collectionsOnly } = inCollection ? collectionSearch : librarySearch;
   const collectionsScope = place.kind === "collections";
-  const showCollections = collectionsScope || (place.kind === "library" && activeScope === "all" && collectionsOnly);
+  const showCollections = collectionsScope || (place.kind === "library" && activeScope === "all" && Boolean(collectionsOnly));
   const updateSearch = (patch: Partial<SearchFilters>) => {
     const setSearch = inCollection ? setCollectionSearch : setLibrarySearch;
     setSearch((current) => ({ ...current, ...patch }));
@@ -239,8 +240,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const previewing = searchSession?.mode === "preview";
   const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
   const selectedSiteItemCount = selectedItem ? items.filter((item) => item.siteHost === selectedItem.siteHost).length : 0;
-  const manualTypeLabel = selectedType !== "all" ? t(kindLabels[selectedType]) : null;
-  const conditionCount = searchConditionCount({ query, scope: browseScope, fields: selectedSearchFields, tagIds: selectedTags, timeRange: selectedSearchTime, starred, readingStatus, collectionsOnly }) + Number(Boolean(manualTypeLabel));
+  const conditionCount = searchConditionCount({ query, scope: browseScope, fields: selectedSearchFields, tagIds: selectedTags, timeRange: selectedSearchTime, starred, readingStatus, collectionsOnly }) + Number(selectedType !== "all");
   const modifier = primaryModifier();
   const openSearch = useCallback(() => {
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
@@ -511,6 +511,39 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     });
   };
   const removeTag = (tag: string) => { setSelectedTags((current) => current.filter((value) => value !== tag)); };
+  const appliedConditions = [
+    ...(selectedType !== "all" && !showCollections ? [{ id: "type", Icon: searchFilterIcons.type, label: t(kindLabels[selectedType]), remove: () => updateSearch({ type: "all", readingStatus: browseScope === "article" ? readingStatus : undefined }) }] : []),
+    ...(collectionsOnly && !collectionsScope ? [{ id: "collections", Icon: searchFilterIcons.type, label: t("灵感集"), remove: () => updateSearch({ collectionsOnly: false }) }] : []),
+    ...(starred && !showCollections ? [{ id: "starred", Icon: searchFilterIcons.status, label: t("星标"), remove: () => updateSearch({ starred: false }) }] : []),
+    ...(readingStatus && !showCollections ? [{ id: "reading", Icon: searchFilterIcons.status, label: t(readingStatus === "read" ? "已读" : "未读"), remove: () => updateSearch({ readingStatus: undefined }) }] : []),
+    ...(selectedSearchTime !== "all" ? [{ id: "time", Icon: searchFilterIcons.time, label: t(searchTimeLabels[selectedSearchTime]), remove: () => updateSearch({ timeRange: "all" }) }] : []),
+  ];
+  const appliedFields = showCollections ? [] : indexedSearchFields.filter((field) => selectedSearchFields.includes(field)).map((field) => ({
+    id: field,
+    Icon: searchFilterIcons.field,
+    label: t(searchFieldLabels[field]),
+    remove: () => updateSearch({ fields: readSearchFields(selectedSearchFields.filter((value) => value !== field)) }),
+  }));
+  const hasTagFilters = !showCollections && selectedTags.length > 0;
+  const nonTagConditions = [...appliedConditions, ...appliedFields];
+  const conditionRow = nonTagConditions.length ? (
+    <div className="selected-tag-list">
+      {nonTagConditions.map(({ id, Icon, label, remove }) => (
+        <Badge key={id} variant="selected" size="sm" removable aria-label={tf("移除条件 {name}", { name: label })} onPress={() => {
+          remove();
+          requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
+        }}><Icon size={14} aria-hidden="true" />{label}</Badge>
+      ))}
+    </div>
+  ) : null;
+  const appliedFilterSummary = nonTagConditions.length || hasTagFilters ? (
+    <section className="applied-search-filters" aria-label={t("当前搜索条件")}>
+      {conditionRow}
+      {hasTagFilters ? (
+        <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} />
+      ) : null}
+    </section>
+  ) : null;
   const contextItem = contextMenu ? items.find((item) => item.id === contextMenu.itemId) ?? null : null;
   const openItemContextMenu = useCallback((event: React.MouseEvent<HTMLElement>, itemId: string) => {
     event.preventDefault();
@@ -554,7 +587,15 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const destination: LibraryDestination = digests ? "digests" : place.kind === "read-later" ? "read-later" : place.kind === "library" ? "library" : "collections";
   const collectionTarget = collectionTargetId ? items.find((item) => item.id === collectionTargetId) ?? null : null;
   const targetMemberships = collectionTarget ? memberships.filter((membership) => membership.itemId === collectionTarget.id).map((membership) => membership.collectionId) : [];
-  const visibleCollectionCount = (collection: InspirationCollection) => memberships.filter((membership) => membership.collectionId === collection.id && items.some((item) => item.id === membership.itemId && !item.archivedAt)).length;
+  const collectionCounts = useMemo(() => {
+    const activeIds = new Set((liveItems ?? []).filter((item) => !item.archivedAt).map((item) => item.id));
+    const counts = new Map<string, number>();
+    for (const { collectionId, itemId } of liveMemberships ?? []) {
+      if (activeIds.has(itemId)) counts.set(collectionId, (counts.get(collectionId) ?? 0) + 1);
+    }
+    return counts;
+  }, [liveItems, liveMemberships]);
+  const visibleCollectionCount = (id: string) => collectionCounts.get(id) ?? 0;
   const collectionsReady = liveCollections !== undefined && liveMemberships !== undefined;
   const libraryReady = liveItems !== undefined && (!showCollections && (place.kind === "library" || place.kind === "read-later") || collectionsReady);
   const collectionCount = collections.length;
@@ -627,7 +668,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {digests ?? <>
       <div className="library-page">
         <header className="library-intro">
-          <SearchTrigger ref={searchRef} query={query} placeholder={t("搜索收藏…")} conditionLabel={conditionCount ? tf("筛选 {count}", { count: conditionCount }) : undefined} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} onClear={clearConditions} />
+          <SearchTrigger ref={searchRef} query={query} placeholder={showCollections || inCollection ? collectionSearchPlaceholder(showCollections) : t("搜索收藏…")} hasFilters={conditionCount > 0} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} onClear={clearConditions} />
         </header>
 
         {showCollections ? (
@@ -638,6 +679,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
               </Breadcrumbs>
               <Button variant="primary" onPress={() => setNameDialog({ mode: "create" })}><RiAddLine size={16} aria-hidden="true" />{t("新建灵感集")}</Button>
             </div>
+            {appliedFilterSummary}
           </div>
         ) : (
           <div className={cn("collection-toolbar", inCollection && "collection-detail-toolbar")}>
@@ -660,16 +702,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
                 <LibraryLayoutSelect value={layoutMode} onChange={setLayoutMode} />
               </div>
             </div>
-            {manualTypeLabel || starred || readingStatus || selectedSearchTime !== "all" || !selectedSearchFields.includes("all") ? (
-              <div className="library-search-field-condition" aria-label={t("筛选条件")}>
-                {manualTypeLabel ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ type: "all", readingStatus: browseScope === "article" ? readingStatus : undefined })} aria-label={tf("移除条件 {name}", { name: manualTypeLabel })}>{manualTypeLabel}</Badge> : null}
-                {starred ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ starred: false })} aria-label={tf("移除条件 {name}", { name: t("星标") })}>{t("星标")}</Badge> : null}
-                {readingStatus ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ readingStatus: undefined })} aria-label={tf("移除条件 {name}", { name: t(readingStatus === "read" ? "已读" : "未读") })}>{t(readingStatus === "read" ? "已读" : "未读")}</Badge> : null}
-                {selectedSearchTime !== "all" ? <Badge variant="neutral" size="sm" removable onPress={() => updateSearch({ timeRange: "all" })} aria-label={tf("移除条件 {name}", { name: t(searchTimeLabels[selectedSearchTime]) })}>{t(searchTimeLabels[selectedSearchTime])}</Badge> : null}
-                {!selectedSearchFields.includes("all") ? selectedSearchFields.map((field) => <Badge key={field} variant="neutral" size="sm" removable onPress={() => updateSearch({ fields: readSearchFields(selectedSearchFields.filter((value) => value !== field)) })} aria-label={tf("移除搜索字段 {name}", { name: t(searchFieldLabels[field]) })}>{t(searchFieldLabels[field])}</Badge>) : null}
-              </div>
-            ) : null}
-            {selectedTags.length ? <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} /> : null}
+            {appliedFilterSummary}
           </div>
         )}
 
@@ -678,7 +711,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>
           <div className="t-skel-content">
             <div className={inCollection && animateCollectionEntry ? "collection-detail-entry" : undefined}>
-            {libraryReady && showCollections ? (visibleCollections.length ? <div className="collection-grid">{visibleCollections.map((collection) => <CollectionCard key={collection.id} name={collection.name} count={visibleCollectionCount(collection)} covers={collectionCovers(collection.id, memberships, items)} onOpen={(animate) => openCollection(collection.id, animate)} onRename={() => setNameDialog({ mode: "rename", id: collection.id, name: collection.name })} onDelete={() => setDeleteCollectionId(collection.id)} />)}</div> : query || selectedSearchTime !== "all" ? <CollectionEmptyState onClear={clearConditions} onSearch={openSearch} /> : <CollectionEmptyState onCreate={() => setNameDialog({ mode: "create" })} />) : null}
+            {libraryReady && showCollections ? (visibleCollections.length ? <div className="collection-grid">{visibleCollections.map((collection) => <CollectionCard key={collection.id} name={collection.name} count={visibleCollectionCount(collection.id)} covers={collectionCovers(collection.id, memberships, items)} onOpen={(animate) => openCollection(collection.id, animate)} onRename={() => setNameDialog({ mode: "rename", id: collection.id, name: collection.name })} onDelete={() => setDeleteCollectionId(collection.id)} />)}</div> : query || selectedSearchTime !== "all" ? <CollectionEmptyState onClear={clearConditions} onSearch={openSearch} /> : <CollectionEmptyState onCreate={() => setNameDialog({ mode: "create" })} />) : null}
             {libraryReady && !showCollections ? visibleItems.length ? resultCards : <LibraryEmptyState
               kind={emptyStateKind}
               scope={browseScope}
@@ -702,7 +735,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {collectionTarget && collectionsReady ? <AddToCollectionDialog key={collectionTarget.id} title={collectionTarget.title} collections={collections} selectedIds={targetMemberships} onClose={() => setCollectionTargetId(null)} onSave={saveItemCollections} /> : null}
       {nameDialog ? <CollectionNameDialog title={nameDialog.mode === "create" ? t("新建灵感集") : t("重命名灵感集")} description={nameDialog.mode === "create" ? t("创建后可以从收藏菜单把内容加进来。") : t("只更改名称，里面的收藏项保持不变。")} initialName={nameDialog.mode === "rename" ? nameDialog.name : ""} submitLabel={nameDialog.mode === "create" ? t("创建") : t("保存")} onClose={() => setNameDialog(null)} onSubmit={saveCollectionName} /> : null}
       <ConfirmDialog isOpen={Boolean(deleteCollectionId)} title={t("删除这个灵感集？")} description={t("删除只解除归属。收藏项会保留在收藏库，也可以继续留在其他灵感集里。")} confirmLabel={t("删除灵感集")} onConfirm={removeCollection} onClose={() => setDeleteCollectionId(null)} />
-      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds } : null); }} search={searchItems} ready={searchCollections ? liveCollections !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
+      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} inCollection={inCollection} collectionItemCount={visibleCollectionCount} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds } : null); }} search={searchItems} ready={searchCollections ? collectionsReady && liveItems !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
       <DetailDialog item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} onDelete={async () => { if (!selectedItem) return; await deleteItem(selectedItem.id); closeDetail(); }} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
       </>}
     </AppShell>

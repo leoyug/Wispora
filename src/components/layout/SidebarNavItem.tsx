@@ -16,7 +16,7 @@ interface SidebarNavItemProps {
 
 export function SidebarNavItem({ className, icon, label, count, status, isActive = false, onPress, tooltip }: SidebarNavItemProps) {
   const button = (
-    <Button type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label} aria-description={status}>
+    <Button type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label} aria-current={isActive ? "page" : undefined} aria-description={status}>
       {icon}
       <span className="nav-item-label">{label}</span>
       {typeof count === "number" ? <span className="nav-count">{count}</span> : null}

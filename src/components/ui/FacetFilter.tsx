@@ -1,7 +1,6 @@
 import { RiArrowDownSLine } from "@remixicon/react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Checkbox, Dialog, DialogTrigger, FieldInputContext, Popover } from "react-aria-components";
-import { cn } from "@/src/lib/cn";
 import { Button } from "./Button";
 import { CheckboxIndicator } from "./CheckboxIndicator";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
@@ -45,14 +44,13 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
     }
   };
 
-  if (presentation === "inline") return <ToggleGroup label={label} selectionMode="multiple" selectedKeys={selectedValues} onSelectionChange={(keys) => onChange([...keys].map(String))} scrollable>{options.map((option) => <ToggleGroupItem key={option.id} id={option.id} isDisabled={option.disabled && !selectedValues.includes(option.id)}>{option.label}</ToggleGroupItem>)}</ToggleGroup>;
+  if (presentation === "inline") return <ToggleGroup label={label} labelIcon={icon} selectionMode="multiple" selectedKeys={selectedValues} onSelectionChange={(keys) => onChange([...keys].map(String))} scrollable>{options.map((option) => <ToggleGroupItem key={option.id} id={option.id} isDisabled={option.disabled && !selectedValues.includes(option.id)}>{option.label}</ToggleGroupItem>)}</ToggleGroup>;
 
   return (
     <FieldInputContext.Provider value={null}><DialogTrigger>
-      <Button variant="secondary" size="sm" className={cn("toolbar-trigger facet-filter-trigger", selectedValues.length > 0 && "is-active")}>
+      <Button variant="secondary" size="sm" className="toolbar-trigger facet-filter-trigger">
         {icon}
         <span>{label}</span>
-        {selectedValues.length ? <span className="facet-filter-count">{selectedValues.length}</span> : null}
         <RiArrowDownSLine className="facet-filter-chevron" size={15} aria-hidden="true" />
       </Button>
       <Popover className="popover-surface facet-filter-popover" placement="bottom start" offset={8} UNSTABLE_portalContainer={portalContainer ?? undefined}>
