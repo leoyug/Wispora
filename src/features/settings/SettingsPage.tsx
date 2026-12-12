@@ -1,11 +1,14 @@
-import { RiArchiveLine, RiArrowRightUpLine, RiBookmarkLine, RiDatabase2Line, RiLayoutGridLine, RiFolderTransferLine, RiInformationLine, RiListCheck2, RiNewspaperLine, RiPaletteLine, RiPriceTag3Line, RiSparkling2Line, RiRefreshLine, RiShieldCheckLine } from "@remixicon/react";
+import { AiPreferences, AiTasks } from "./AiPreferences";
+import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
+import { GeneralSettings } from "./GeneralSettings";
+import { RiSettings3Line, RiArchiveLine, RiArrowRightUpLine, RiBookmarkLine, RiDatabase2Line, RiLayoutGridLine, RiFolderTransferLine, RiInformationLine, RiListCheck2, RiNewspaperLine, RiPaletteLine, RiPriceTag3Line, RiSparkling2Line, RiRefreshLine, RiShieldCheckLine } from "@remixicon/react";
 import { rise } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { assertSecureAiEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
+import { isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { importSavedUrls } from "@/src/features/import/importSavedUrls";
-import type { AiSettings, AiSettingsView, AiTaskSummary, ApiKeyStorage } from "@/src/ai/types";
+import type { AiSettings, AiSettingsView, PageAnalysis, ApiKeyStorage } from "@/src/ai/types";
 import { BookmarkImportFields } from "@/src/components/import/BookmarkImportFields";
 import { useBookmarkImport } from "@/src/features/import/useBookmarkImport";
 import { AiModelSelect } from "@/src/components/ai/AiModelSelect";
@@ -40,7 +43,6 @@ import { ChangelogSettings } from "./ChangelogSettings";
 const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
 const UPDATE_CHECK_CACHE_MS = 15 * 60 * 1000;
 let recentUpdateCheck: { installedVersion: string; status: "no_update" | "update_available"; availableVersion?: string; checkedAt: number } | null = null;
-const emptySummary: AiTaskSummary = { pending: 0, running: 0, failed: 0, complete: 0 };
 const apiKeyStorageOptions = [
   { value: "session" as const, label: "仅本次会话", description: "退出浏览器后需重新填写。" },
   { value: "local" as const, label: "保存在本地", description: "密钥不会同步到其他设备，但仍可能被本机上的程序读取。" },
@@ -127,31 +129,31 @@ function AiSettings() {
   const [savedSettings, setSavedSettings] = useState<AiSettingsView>();
   const [draftKey, setDraftKey] = useState<(Pick<AiSettings, "provider" | "endpoint"> & { value: string })>();
   const apiKey = draftKey && canReuseAiKey(draftKey, settings) ? draftKey.value : "";
-  const [summary, setSummary] = useState(emptySummary);
   const [state, setState] = useState<"ready" | "saving" | "saved">("ready");
   const [connectionState, setConnectionState] = useState<"idle" | "testing" | "success" | "error">("idle");
   const [connectionMessage, setConnectionMessage] = useState("");
   const [error, setError] = useState("");
   const [keyError, setKeyError] = useState(false);
+  const local = isLocalProvider(settings.provider);
   const hasApiKey = savedSettings?.hasApiKey && canReuseAiKey(savedSettings, settings);
 
   useEffect(() => {
     void sendExtensionMessage<AiSettingsView>({ type: "ai:config:get" })
       .then((view) => { setSettings(view); setSavedSettings(view); })
       .catch((reason) => setError(reason instanceof Error ? t(reason.message) : t("无法读取 AI 设置")));
-    void sendExtensionMessage<AiTaskSummary>({ type: "ai:tasks:summary" })
-      .then(setSummary).catch(() => undefined);
   }, []);
 
+  useEffect(() => { if (settings !== savedSettings) setState("ready"); }, [settings, savedSettings]);
   const save = async () => {
     setState("saving");
     setError("");
     setKeyError(false);
     try {
-      assertSecureAiEndpoint(settings.endpoint);
+      validateEndpoint(settings);
       if (!settings.model.trim()) throw new Error("请填写模型 ID。");
       if (settings.enabled) {
-        if (!apiKey.trim() && !hasApiKey) throw new Error("请填写 API Key。");
+        validatePreferences(settings.preferences ?? defaultPreferences);
+        if (!local && !apiKey.trim() && !hasApiKey) throw new Error("请填写 API Key。");
       }
       const view = await withRequestedHostPermissions(settings.enabled ? [endpointPermissionPattern(settings.endpoint)] : [], (granted) => {
         if (settings.enabled && !granted) throw new Error("请允许访问服务商的域名，以便发送 AI 请求。");
@@ -159,37 +161,49 @@ function AiSettings() {
       });
       setSettings(view); setSavedSettings(view); setDraftKey(undefined); setState("saved");
       showToast(t("AI 设置已保存"), { tone: "success" });
-      setSummary(await sendExtensionMessage<AiTaskSummary>({ type: "ai:tasks:summary" } satisfies ExtensionRequest));
     } catch (reason) {
       if (reason instanceof Error && reason.message === "请填写 API Key。") setKeyError(true);
-      else setError(reason instanceof Error ? t(reason.message) : t("保存 AI 设置失败"));
+      else {
+        const message = reason instanceof Error ? t(reason.message) : t("保存 AI 设置失败");
+        setError(message);
+        showToast(message, { tone: "danger" });
+      }
       setState("ready");
     }
   };
-  const retryFailed = async () => {
+  const preview = () => {
+    validateEndpoint(settings);
+    return withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], (granted) => {
+      if (!granted) throw new Error("请允许访问服务商的域名，以便发送 AI 请求。");
+      return sendExtensionMessage<PageAnalysis>({ type: "ai:preview", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
+    });
+  };
+  const retryFailed = async (itemId?: string) => {
     setError("");
-    try { setSummary(await sendExtensionMessage<AiTaskSummary>({ type: "ai:retry-failed" } satisfies ExtensionRequest)); } catch (reason) { setError(reason instanceof Error ? t(reason.message) : t("重试 AI 任务失败")); }
+    try { await sendExtensionMessage(itemId ? { type: "ai:retry", itemId } : { type: "ai:retry-failed" }); }
+    catch (reason) { showToast(reason instanceof Error ? t(reason.message) : t("重试 AI 任务失败"), { tone: "danger" }); }
   };
   const testConnection = async () => {
     setConnectionState("testing"); setConnectionMessage("");
     try {
+      validateEndpoint(settings);
       await withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], (granted) => {
         if (!granted) throw new Error("请允许访问服务商的域名，以便测试连接。");
         return sendExtensionMessage({ type: "ai:config:test", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
       });
-      setConnectionState("success"); setConnectionMessage(t("连接成功，密钥、接口地址和模型均可用。"));
+      setConnectionState("success"); setConnectionMessage(t("连接成功，模型可用。"));
     } catch (reason) { setConnectionState("error"); setConnectionMessage(reason instanceof Error ? t(reason.message) : t("连接测试失败")); }
   };
   const setProvider = (provider: AiSettings["provider"]) => {
     setConnectionState("idle"); setConnectionMessage("");
     const preset = provider === "custom" ? undefined : aiProviderPresets[provider];
-    const next = { provider, endpoint: preset?.endpoint ?? settings.endpoint, model: preset?.model ?? settings.model };
+    const next = { provider, endpoint: preset?.endpoint ?? (local ? "" : settings.endpoint), model: preset?.model ?? settings.model };
     if (!canReuseAiKey(settings, next)) { setDraftKey(undefined); setKeyError(false); }
     setSettings((current) => ({ ...current, ...next }));
   };
   const selectedStorageDescription = t(apiKeyStorageOptions.find((option) => option.value === settings.apiKeyStorage)?.description ?? "退出浏览器后需重新填写。");
   const title = t("AI 助手");
-  const description = t("使用自己的 API 密钥，让 AI 为收藏项生成描述和标签。");
+  const description = t("使用云端或本地模型整理收藏。修改后请保存设置。");
 
   if (!savedSettings) return <div className="settings-form">
     <SettingsHeader title={title} description={description} />
@@ -200,33 +214,31 @@ function AiSettings() {
     <SettingsHeader title={title} description={description} action={<Button variant="primary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>{state === "saving" ? t("保存中…") : t("保存设置")}</Button>} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("整理收藏")} />
-      <SettingsCard><Switch className="settings-option-switch" label={t("自动生成描述和标签")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
+      <SettingsCard><Switch className="settings-option-switch" label={t("启用 AI 整理")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
     </section>
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("服务与模型")} />
       <SettingsCard className="ai-settings-card">
         <SettingsRow title={t("服务商")} description={t("选择服务商后会自动填入默认接口地址和模型。")} control={<SelectMenu<AiSettings["provider"]> label={t("服务商")} value={settings.provider} options={aiProviderOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={setProvider} className="ai-provider-select" />} />
-        <SettingsRow title={t("接口地址")} description={t("请确认接口地址与密钥所属的服务区域一致。")} control={<Field className="field-reset-background" label={t("接口地址")} value={settings.endpoint} onChange={(endpoint) => {
+        <SettingsRow title={t("接口地址")} description={local ? t("请先启动 Ollama 并下载模型。本地连接无需密钥。") : t("请确认接口地址与密钥所属的服务区域一致。")} control={<Field className="field-reset-background" label={t("接口地址")} value={settings.endpoint} onChange={(endpoint) => {
           if (!canReuseAiKey(settings, { ...settings, endpoint })) setDraftKey(undefined);
           setSettings((current) => ({ ...current, endpoint }));
           setKeyError(false);
           setConnectionState("idle");
           setConnectionMessage("");
         }} placeholder="https://api.openai.com/v1" />} />
-        <AiModelSelect key={settings.provider} settings={settings} apiKey={apiKey} provider={settings.provider} value={settings.model} onChange={(model) => setSettings((current) => ({ ...current, model }))} />
-        <SettingsRow title={t("API 密钥")} description={hasApiKey ? t("留空可继续使用已保存的密钥。") : t("使用所选服务商提供的密钥。")} control={<Field className="field-reset-background" label={t("API 密钥")} type="password" value={apiKey} onChange={(key) => { setDraftKey({ provider: settings.provider, endpoint: settings.endpoint, value: key }); setKeyError(false); }} placeholder={hasApiKey ? t("已保存") : t("输入 API 密钥")} isInvalid={keyError && settings.enabled} aria-describedby={keyError && settings.enabled ? "ai-key-save-error" : undefined} />}>
+        <AiModelSelect key={settings.provider} settings={settings} apiKey={apiKey} provider={settings.provider} value={settings.model} onChange={(model) => { setConnectionState("idle"); setConnectionMessage(""); setSettings((current) => ({ ...current, model })); }} />
+        {!local && <SettingsRow title={t("API 密钥")} description={hasApiKey ? t("留空可继续使用已保存的密钥。") : t("使用所选服务商提供的密钥。")} control={<Field className="field-reset-background" label={t("API 密钥")} type="password" value={apiKey} onChange={(key) => { setDraftKey({ provider: settings.provider, endpoint: settings.endpoint, value: key }); setKeyError(false); }} placeholder={hasApiKey ? t("已保存") : t("输入 API 密钥")} isInvalid={keyError && settings.enabled} aria-describedby={keyError && settings.enabled ? "ai-key-save-error" : undefined} />}>
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
-        </SettingsRow>
+        </SettingsRow>}
+        {!local && <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />}
         <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RiRefreshLine size={15} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
       </SettingsCard>
     </section>
+    <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("隐私与任务")} />
-      <SettingsCard className="ai-settings-card">
-        <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />
-        <SettingsRow title={t("发送给服务商的内容")} description={t("仅发送链接、标题、描述、网页正文和标签。密钥不会写入收藏库或备份。")} />
-        <SettingsRow title={t("整理进度")} description={tf("待处理 {pending} · 已完成 {complete} · 失败 {failed}", { pending: summary.pending, failed: summary.failed, complete: summary.complete })} control={<Button className="ai-retry-button" variant="soft" size="sm" isDisabled={!summary.failed} onPress={() => void retryFailed()}><RiRefreshLine size={15} />{t("重试失败任务")}</Button>} />
-      </SettingsCard>
+      <SettingsSectionHeading title={t("整理任务")} />
+      <AiTasks saved={savedSettings} retry={retryFailed} />
     </section>
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     {state === "saved" ? <p className="form-success" role="status">{t("AI 设置已保存")}</p> : null}
@@ -367,7 +379,7 @@ function AppearanceSettings() {
         />
         <SettingsRow
           title={t("界面语言")}
-          description={t("新生成的 AI 描述和标签会使用所选语言，已保存的内容保持不变。")}
+          description={t("AI 默认跟随界面语言，也可在 AI 助手中单独设置。已保存的内容保持不变。")}
           control={
             <SelectMenu label={t("界面语言")} value={language} options={languageOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={(next) => void setLanguagePreference(next)} />
           }
@@ -434,19 +446,30 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
   </div>;
 }
 
-const settingsSections = [
-  { id: "appearance", icon: RiPaletteLine, label: "外观与语言" },
-  { id: "tags", icon: RiPriceTag3Line, label: "管理标签" },
-  { id: "digest", icon: RiNewspaperLine, label: "内容简报" },
-  { id: "archive", icon: RiArchiveLine, label: "归档" },
-  { id: "ai", icon: RiSparkling2Line, label: "AI 助手" },
-  { id: "bookmarks", icon: RiBookmarkLine, label: "导入书签" },
-  { id: "backup", icon: RiDatabase2Line, label: "备份与恢复" },
-  { id: "changelog", icon: RiListCheck2, label: "更新日志" },
-  { id: "about", icon: RiInformationLine, label: "关于 Wispora" },
-  { id: "legacy-views", icon: RiFolderTransferLine, label: "迁移快捷视图" },
+const settingsGroups = [
+  { title: "个人偏好", items: [
+    { id: "general", icon: RiSettings3Line, label: "通用" },
+    { id: "appearance", icon: RiPaletteLine, label: "外观与语言" },
+  ] },
+  { title: "收藏管理", items: [
+    { id: "tags", icon: RiPriceTag3Line, label: "管理标签" },
+    { id: "archive", icon: RiArchiveLine, label: "归档" },
+    { id: "bookmarks", icon: RiBookmarkLine, label: "导入书签" },
+    { id: "legacy-views", icon: RiFolderTransferLine, label: "迁移快捷视图" },
+  ] },
+  { title: "智能功能", items: [
+    { id: "ai", icon: RiSparkling2Line, label: "AI 助手" },
+    { id: "digest", icon: RiNewspaperLine, label: "内容简报" },
+  ] },
+  { title: "数据与隐私", items: [
+    { id: "backup", icon: RiDatabase2Line, label: "备份与恢复" },
+  ] },
+  { title: "其他", items: [
+    { id: "changelog", icon: RiListCheck2, label: "更新日志" },
+    { id: "about", icon: RiInformationLine, label: "关于 Wispora" },
+  ] },
 ] as const;
-type SettingsSection = (typeof settingsSections)[number]["id"];
+type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
 
 export function SettingsPage({ initialSection = "appearance", digestFrequency }: { initialSection?: SettingsSection; digestFrequency?: DigestFrequency }) {
   const [section, setSection] = useState(initialSection);
@@ -455,8 +478,10 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
   const items = useLiveQuery(() => inspirationRepository.listLibraryItems(), []) ?? [];
   const views = useLiveQuery(() => inspirationRepository.listLibrarySavedViews(), []);
   const legacyViews = (views ?? []).filter((view) => !view.isSystem);
-  const availableSections = settingsSections.filter(({ id }) => id !== "legacy-views" || legacyViews.length > 0);
-  const selectedSection = availableSections.some(({ id }) => id === section) ? section : "appearance";
+  const availableSections = settingsGroups.map(({ title, items }) => ({
+    title, items: items.filter(({ id }) => id !== "legacy-views" || legacyViews.length > 0),
+  }));
+  const selectedSection = availableSections.some((group) => group.items.some(({ id }) => id === section)) ? section : "appearance";
 
   useLayoutEffect(() => {
     if (previousSection.current === selectedSection) return;
@@ -465,13 +490,16 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
     return () => animations.forEach((animation) => animation.cancel());
   }, [selectedSection]);
 
-  const sectionContent = selectedSection === "digest" ? <DigestSettings frequency={digestFrequency} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings frequency={digestFrequency} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}
     activeScope="all"
-    settingsNavigation={(compact, onNavigate) => <div className="nav-list">
-      {availableSections.map(({ id, label, icon: Icon }) => <SidebarNavItem
+    settingsNavigation={(compact, onNavigate) => <>
+      {availableSections.map(({ title, items }) => <section key={title}>
+      {!compact && <p className="nav-label">{t(title)}</p>}
+      <div className="nav-list">
+      {items.map(({ id, label, icon: Icon }) => <SidebarNavItem
         key={id}
         icon={<Icon size={17} aria-hidden="true" />}
         label={t(label)}
@@ -479,13 +507,14 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
         onPress={() => { onNavigate?.(); setSection(id); }}
         tooltip={compact ? t(label) : undefined}
       />)}
-      {import.meta.env.DEV ? <SidebarNavItem
+      {title === "其他" && import.meta.env.DEV ? <SidebarNavItem
         icon={<RiLayoutGridLine size={17} aria-hidden="true" />}
         label={t("设计系统")}
         onPress={() => { onNavigate?.(); window.location.hash = "#design-system"; }}
         tooltip={compact ? t("设计系统") : undefined}
       /> : null}
-    </div>}
+      </div></section>)}
+    </>}
   >
     <div className="settings-page">
       <div ref={contentRef} className="settings-page-content">{sectionContent}</div>

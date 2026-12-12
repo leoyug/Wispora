@@ -167,6 +167,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const previewItems = inspirationItems.slice(0, 3).map((item) => item.kind === "article" ? { ...item, isRead: previewArticleRead } : item);
   const [previewLayout, setPreviewLayout] = useState<LibraryLayoutMode>("cards");
   const [previewChipKeys, setPreviewChipKeys] = useState(new Set<string>(["title"]));
+  const [previewKinds, setPreviewKinds] = useState(["website", "article"]);
   const [checkedFields, setCheckedFields] = useState<string[]>(["title"]);
   const [isDark, setIsDark] = useState(document.documentElement.dataset.theme === "dark");
   useEffect(() => {
@@ -258,6 +259,10 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <LibraryLayoutSelect value={previewLayout} onChange={setPreviewLayout} />
               </div>
               <SettingsCard className="ai-settings-card">
+                <SettingsRow title={t("整理效果预览")} description="Studio Kit · example.com">
+                  <div className="ai-preview-tags"><Badge>UI</Badge><Badge>React</Badge><Badge>{t("设计系统")}</Badge></div>
+                </SettingsRow>
+                <SettingsRow title={t("整理范围")} control={<FacetFilter presentation="select" label={t("整理范围")} disallowEmptySelection selectedValues={previewKinds} onChange={setPreviewKinds} options={[{ id: "website", label: t("网站") }, { id: "article", label: t("文章") }, { id: "follow", label: t("关注源") }]} />} />
                 <SettingsRow title="Endpoint" control={<Field label="Endpoint" defaultValue="https://generativelanguage.googleapis.com/v1beta/openai" />} />
                 <AiModelSelect provider="gemini" value={previewModel} onChange={setPreviewModel} />
                 <SettingsRow title={t("测试连接")} description={t("发送最小请求，不保存当前表单或 API Key。")} control={<Button variant="quiet" size="sm"><RiRefreshLine size={15} aria-hidden="true" />{t("测试连接")}</Button>} />

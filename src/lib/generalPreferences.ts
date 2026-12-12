@@ -1,0 +1,132 @@
+import { useSyncExternalStore, type MouseEvent } from "react";
+
+export const choices = {
+  start: { all: "全部收藏", unprocessed: "未处理", "read-later": "稍后阅读", last: "上次浏览位置" },
+  layout: { cards: "详情卡片", compact: "紧凑卡片", list: "详情列表", "compact-list": "紧凑列表" },
+  sort: { newest: "最新添加", oldest: "最早添加" },
+  action: { details: "查看详情", visit: "访问网页" },
+  tab: { foreground: "前台新标签页", background: "后台新标签页" },
+};
+export type GeneralPreferences = { [K in keyof typeof choices]: keyof typeof choices[K] } & { remember: boolean };
+export const defaults: GeneralPreferences = {
+  start: "all", layout: "cards", sort: "newest", remember: false, action: "details", tab: "foreground",
+};
+const key = "wispora.general";
+const stateKey = "wispora.browse";
+let current = defaults;
+let last = "";
+const listeners = new Set<() => void>();
+
+export function normalizeGeneral(value: unknown): GeneralPreferences {
+  const result = { ...defaults };
+  if (!value || typeof value !== "object") return result;
+  const data = value as Record<string, unknown>;
+  for (const name of Object.keys(choices) as (keyof typeof choices)[]) {
+    const option = data[name];
+    if (typeof option === "string" && Object.hasOwn(choices[name], option)) Object.assign(result, { [name]: option });
+  }
+  result.remember = data.remember === true;
+  return result;
+}
+
+function update(value: unknown) {
+  current = normalizeGeneral(value);
+  listeners.forEach((notify) => notify());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export function useGeneralPreferences() {
+  return useSyncExternalStore(subscribe, () => current);
+}
+function extension() {
+  return typeof browser !== "undefined" && browser.runtime?.id;
+}
+export async function initializeGeneral() {
+  try {
+    if (extension()) {
+      const data = await browser.storage.local.get([key, stateKey]);
+      update(data[key]);
+      last = typeof data[stateKey] === "string" ? data[stateKey] : "";
+      browser.storage.onChanged.addListener((changes, area) => {
+        if (area !== "local") return;
+        if (changes[key]) update(changes[key].newValue);
+        if (changes[stateKey]) last = typeof changes[stateKey].newValue === "string" ? changes[stateKey].newValue : "";
+      });
+    } else {
+      update(JSON.parse(localStorage.getItem(key) ?? "null"));
+      last = localStorage.getItem(stateKey) ?? "";
+    }
+  } catch { /* The library remains available without storage. */ }
+}
+async function write(name: string, value: string | GeneralPreferences) {
+  if (extension()) await browser.storage.local.set({ [name]: value });
+  else localStorage.setItem(name, typeof value === "string" ? value : JSON.stringify(value));
+}
+export async function saveGeneral(next: GeneralPreferences) {
+  const previous = current;
+  update(next);
+  const pending = current;
+  try {
+    await write(key, next);
+  } catch (error) {
+    if (current === pending) update(previous);
+    throw error;
+  }
+  if (!next.remember) rememberBrowse(new URLSearchParams(last));
+}
+
+const locations = ["scope", "view", "collection"];
+const filters = ["q", "tag", "tagId", "field", "type", "starred", "reading", "time"];
+export function browseSnapshot(params: URLSearchParams, prefs: GeneralPreferences) {
+  const snapshot = new URLSearchParams();
+  const keys = prefs.remember ? [...locations, ...filters, "sort", "layout"] : prefs.start === "last" ? locations : [];
+  for (const name of keys) for (const value of params.getAll(name)) snapshot.append(name, value);
+  return snapshot.toString();
+}
+export function rememberBrowse(params: URLSearchParams) {
+  const next = browseSnapshot(params, current);
+  if (next === last) return;
+  last = next;
+  void write(stateKey, next).catch(() => undefined);
+}
+
+export function startupParams(search: string, prefs = current, saved = last) {
+  const params = new URLSearchParams(search);
+  const prior = new URLSearchParams(saved);
+  const explicit = [...locations, ...filters, "item"].some((name) => params.has(name));
+  if (!explicit) {
+    if (prefs.start === "last") {
+      for (const name of locations) if (prior.has(name)) params.set(name, prior.get(name)!);
+    } else if (prefs.start === "read-later") params.set("view", "read-later");
+    else if (prefs.start === "unprocessed") params.set("scope", "unprocessed");
+    // The canonical URL may spell out scope=all when restoration is enabled.
+    const samePlace = locations.every((name) => {
+      const fallback = name === "scope" ? "all" : "";
+      return (params.get(name) ?? fallback) === (prior.get(name) ?? fallback);
+    });
+    if (prefs.remember && samePlace) {
+      for (const name of filters) for (const value of prior.getAll(name)) params.append(name, value);
+    }
+  }
+  for (const name of ["layout", "sort"] as const) {
+    if (params.has(name)) continue;
+    const value = prefs.remember && prior.get(name);
+    params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
+  }
+  return params;
+}
+
+export function visitOriginal(url: string) {
+  if (!/^https?:\/\//i.test(url)) return;
+  if (current.tab === "background" && extension()) {
+    void browser.tabs.create({ url, active: false }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+  } else window.open(url, "_blank", "noopener,noreferrer");
+}
+export function onOriginalLink(event: MouseEvent<HTMLAnchorElement>) {
+  event.stopPropagation();
+  if (current.tab !== "background" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  visitOriginal(event.currentTarget.href);
+}

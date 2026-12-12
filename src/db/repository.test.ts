@@ -737,3 +737,18 @@ describe("InspirationRepository", () => {
     database.close();
   });
 });
+
+it("persists more than eight generated tags and lists the matching task without overwriting the description", async () => {
+  const database = createDatabase();
+  try {
+    const repository = new InspirationRepository(database);
+    const created = await repository.createSavedItem({ kind: "website", url: "https://example.com/", description: "Manual" });
+    const [task] = await repository.listRunnableAiTasks();
+    const tags = Array.from({ length: 12 }, (_, i) => "tag" + i);
+    await repository.markAiStarted(task!.id);
+    await repository.completeAiTask(task!.id, { description: "", tags });
+    expect((await repository.getSavedItem(created.item.id))?.tagIds).toHaveLength(12);
+    expect((await repository.getSavedItem(created.item.id))?.description).toBe("Manual");
+    expect(await repository.listAiTaskDetails()).toMatchObject([{ itemId: created.item.id, status: "complete", attempts: 1 }]);
+  } finally { database.close(); }
+});

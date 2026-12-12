@@ -23,8 +23,8 @@ export function DigestSettings({ frequency }: { frequency?: DigestFrequency }) {
     });
   };
 
-  return <>
-    <SettingsHeader title={t("内容简报")} />
+  return <div className="settings-form">
+    <SettingsHeader title={t("内容简报")} description={t("简报会在本地汇总你的收藏。如需自动生成描述和标签，请先在「AI 助手」中连接 AI 服务并启用 AI 整理。")} />
     <SettingsCard className="digest-settings">
       <SettingsRow title={title} description={t("每天生成今日总结，或每周生成一周简报。周报还可能回顾过往收藏。")} control={frequency ? (
         <SegmentedControl label={title} value={pending ?? frequency} onChange={setFrequency} options={[
@@ -36,5 +36,5 @@ export function DigestSettings({ frequency }: { frequency?: DigestFrequency }) {
         {error ? <span className="is-error" role="alert">{t("简报设置保存失败，请重试。")}</span> : null}
       </SettingsRow>
     </SettingsCard>
-  </>;
+  </div>;
 }

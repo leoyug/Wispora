@@ -1,4 +1,5 @@
 import type { AiSettings, AiSettingsView, ApiKeyStorage } from "./types";
+import { excludedHosts, preferenceSchema, validatePreferences } from "./preferences";
 import { inferProvider, isAiProviderId } from "./presets";
 
 const SETTINGS_KEY = "wanderland.ai.settings";
@@ -37,7 +38,7 @@ function cleanSettings(value: Partial<AiSettings> | undefined): AiSettings {
   const provider = isAiProviderId(value?.provider)
     ? value.provider
     : inferProvider(endpoint);
-  return { enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
+  return { ...(value?.preferences ? { preferences: preferenceSchema.parse(value.preferences) } : {}), enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
 }
 
 export async function getAiSettings(): Promise<AiSettingsView> {
@@ -64,6 +65,7 @@ async function getStoredCredential() {
 async function readCredential(stored: Record<string, unknown>) {
   const saved = stored[SETTINGS_KEY] as StoredSettings | undefined;
   const settings = cleanSettings(saved);
+  if (isLocalProvider(settings.provider)) return { settings, apiKey: "" };
   const sessionKey = sessionKeyName(saved?.sessionKeyId);
   const value = settings.apiKeyStorage === "local"
     ? stored[LOCAL_KEY]
@@ -79,15 +81,17 @@ async function readCredential(stored: Record<string, unknown>) {
 
 export async function getAiCredentials(): Promise<{ settings: AiSettings; apiKey: string } | null> {
   const credential = await getStoredCredential();
-  return credential.settings.enabled && credential.apiKey ? credential : null;
+  if (!credential.settings.enabled) return null;
+  validateEndpoint(credential.settings);
+  return credential.apiKey || isLocalProvider(credential.settings.provider) ? credential : null;
 }
 
 export async function getAiConnectionCredentials(input: AiSettings & { apiKey?: string }): Promise<{ settings: AiSettings; apiKey: string }> {
-  assertSecureAiEndpoint(input.endpoint);
+  validateEndpoint(input);
   const settings = cleanSettings(input);
   const previous = await getStoredCredential();
-  const apiKey = input.apiKey?.trim() || (canReuseAiKey(previous.settings, settings) ? previous.apiKey : "");
-  if (!apiKey) throw new Error("请先填写 API Key。");
+  const apiKey = isLocalProvider(settings.provider) ? "" : input.apiKey?.trim() || (canReuseAiKey(previous.settings, settings) ? previous.apiKey : "");
+  if (!apiKey && !isLocalProvider(settings.provider)) throw new Error("请先填写 API Key。");
   return { settings, apiKey };
 }
 
@@ -103,12 +107,16 @@ export function saveAiSettings(input: AiSettings & { apiKey?: string }): Promise
 }
 
 async function writeAiSettings(input: AiSettings & { apiKey?: string }): Promise<AiSettingsView> {
-  assertSecureAiEndpoint(input.endpoint);
+  validateEndpoint(input);
   if (!input.model.trim()) throw new Error("请填写模型 ID。");
   const previous = await getStoredCredential();
   const settings = cleanSettings(input);
-  const apiKey = input.apiKey?.trim() || (canReuseAiKey(previous.settings, settings) ? previous.apiKey : "");
-  if (settings.enabled && !apiKey) throw new Error("请填写 API Key。");
+  const apiKey = isLocalProvider(settings.provider) ? "" : input.apiKey?.trim() || (canReuseAiKey(previous.settings, settings) ? previous.apiKey : "");
+  if (settings.preferences) {
+    excludedHosts(settings.preferences.excluded);
+    if (settings.enabled) validatePreferences(settings.preferences);
+  }
+  if (settings.enabled && !apiKey && !isLocalProvider(settings.provider)) throw new Error("请填写 API Key。");
   const sessionKeyId = settings.apiKeyStorage === "session" && apiKey ? crypto.randomUUID() : undefined;
   const saved: StoredSettings = { ...settings, scopedKey: true, ...(sessionKeyId ? { sessionKeyId } : {}) };
   const credential: ScopedKey | null = apiKey ? { provider: settings.provider, endpoint: settings.endpoint, apiKey } : null;
@@ -133,9 +141,20 @@ export async function hardenAiCredentialStorage() {
   ]);
 }
 
+export function isLocalProvider(provider: AiSettings["provider"]) {
+  return provider === "ollama";
+}
+export function validateEndpoint(settings: Pick<AiSettings, "provider" | "endpoint">) {
+  const url = assertSecureAiEndpoint(settings.endpoint);
+  if (isLocalProvider(settings.provider)) {
+    if (url.protocol !== "http:" || url.port !== "11434") throw new Error("请使用本地服务的默认地址。");
+  } else if (url.protocol !== "https:") throw new Error("Endpoint 必须使用 https://");
+}
 export function assertSecureAiEndpoint(endpoint: string) {
   const url = new URL(endpoint);
-  if (url.protocol !== "https:") throw new Error("Endpoint 必须使用 https://");
+  const local = url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)
+    && url.port === "11434" && /^\/v1\/?$/.test(url.pathname) && !url.search && !url.hash;
+  if (!local && url.protocol !== "https:") throw new Error("Endpoint 必须使用 https://");
   if (url.username || url.password) throw new Error("Endpoint 不能包含用户名、密码或 API Key");
   return url;
 }

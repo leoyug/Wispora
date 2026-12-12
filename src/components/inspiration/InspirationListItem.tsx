@@ -1,3 +1,4 @@
+import { onOriginalLink } from "@/src/lib/generalPreferences";
 import { RiArrowRightUpLine } from "@remixicon/react";
 import type { MouseEventHandler } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
@@ -38,14 +39,14 @@ export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite
           <InspirationSourceIcon item={item} />
           <h2 className="compact-list-title" title={item.title}>{item.title}</h2>
         </div>
-        <a className="card-url-link compact-list-url" href={item.url} target="_blank" rel="noreferrer" title={item.url} onClick={(event) => event.stopPropagation()}>
+        <a className="card-url-link compact-list-url" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={item.url}>
           <span className="card-url-text">{item.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" />
         </a>
       </> : <>
         <div className="list-item-copy">
           <header className="list-item-source">
             <InspirationSourceIcon item={item} />
-            <a className="card-url-link" href={item.url} target="_blank" rel="noreferrer" title={item.sourceLabel} onClick={(event) => event.stopPropagation()}>
+            <a className="card-url-link" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={item.sourceLabel}>
               <span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" />
             </a>
           </header>

@@ -219,3 +219,16 @@ describe("AI settings storage", () => {
     expect(session.setAccessLevel).toHaveBeenCalledWith({ accessLevel: "TRUSTED_CONTEXTS" });
   });
 });
+
+it("keeps Ollama keyless and persists organization preferences", async () => {
+  const local = storageArea(), session = storageArea();
+  vi.stubGlobal("browser", { storage: { local, session } });
+  const { defaultPreferences } = await import("./preferences");
+  const preferences = { ...defaultPreferences, excluded: "internal.test", body: false };
+  const preset = aiProviderPresets.ollama;
+  const settings = { provider: preset.id, endpoint: preset.endpoint, model: preset.model, enabled: true, apiKeyStorage: "local" as const, preferences };
+  await saveAiSettings({ ...settings, apiKey: "discard-me" });
+  expect(await getAiCredentials()).toEqual({ settings, apiKey: "" });
+  expect(await getAiTestCredentials(settings)).toEqual({ settings, apiKey: "" });
+  expect(JSON.stringify(local.values)).not.toContain("discard-me");
+});

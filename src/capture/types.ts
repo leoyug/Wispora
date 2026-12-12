@@ -29,6 +29,7 @@ export type ExtensionRequest =
   | { type: "ai:config:get" }
   | { type: "ai:config:save"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:models:list"; settings: AiSettings & { apiKey?: string } }
+  | { type: "ai:preview"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:config:test"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:process" }
   | { type: "ai:retry"; itemId: string }

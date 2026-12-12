@@ -3,9 +3,11 @@ import { endpointPermissionPattern, getAiSettings, getAiTestCredentials, hardenA
 import { drainUnusedHostPermissions, hostPermissionPort, saveAiSettingsWithPermission, withHostPermissionUse } from "@/src/ai/hostPermissions";
 import { isTrustedAiMessageSender } from "@/src/ai/messageSecurity";
 import { loadConfiguredModels } from "@/src/ai/modelCatalog";
+import { sample, defaultPreferences } from "@/src/ai/preferences";
+import { getAppLanguage } from "@/src/i18n/language";
 import { aiRequestOptions } from "@/src/ai/presets";
 import { OpenAiCompatibleProvider } from "@/src/ai/openAiCompatibleProvider";
-import { processAiQueue } from "@/src/ai/runner";
+import { processAiQueue, retryAnalysis } from "@/src/ai/runner";
 import { readRemoteMetadata } from "@/src/capture/readRemoteMetadata";
 import { analyzeSiteIcon } from "@/src/capture/analyzeSiteIcon";
 import type { CaptureResponse, ExtensionRequest, PageCapture } from "@/src/capture/types";
@@ -254,27 +256,34 @@ export default defineBackground(() => {
       });
     }
     if (request.type === "ai:models:list") return runHostOperation(() => loadConfiguredModels(request.settings));
-    if (request.type === "ai:config:test") {
+    if (request.type === "ai:config:test" || request.type === "ai:preview") {
       const origin = endpointPermissionPattern(request.settings.endpoint);
       return runHostOperation(async () => {
         if (!(await browser.permissions.contains({ origins: [origin] }))) throw new Error("需要允许访问当前 Provider 域名，才能测试连接。");
         const { settings, apiKey } = await getAiTestCredentials(request.settings);
-        await new OpenAiCompatibleProvider({
+        const provider = new OpenAiCompatibleProvider({
+          outputLanguage: await getAppLanguage(),
+          preferences: settings.preferences,
           endpoint: settings.endpoint,
           model: settings.model,
           apiKey,
           timeoutMs: 15_000,
           ...aiRequestOptions(settings),
-        }).testConnection();
+        });
+        if (request.type === "ai:preview") {
+          const kinds = settings.preferences?.kinds ?? defaultPreferences.kinds;
+          return provider.analyze({ ...sample, kind: kinds[0] ?? "website" });
+        }
+        await provider.testConnection();
         return { ok: true as const };
       });
     }
     if (request.type === "ai:process") return processAiQueue().then(() => inspirationRepository.getAiTaskSummary());
     if (request.type === "ai:retry") {
-      return inspirationRepository.retryAiTask(request.itemId).then(() => processAiQueue()).then(() => inspirationRepository.getAiTaskSummary());
+      return retryAnalysis(request.itemId);
     }
     if (request.type === "ai:retry-failed") {
-      return inspirationRepository.retryFailedAiTasks().then(() => processAiQueue()).then(() => inspirationRepository.getAiTaskSummary());
+      return retryAnalysis();
     }
     if (request.type === "ai:tasks:summary") return inspirationRepository.getAiTaskSummary();
   });

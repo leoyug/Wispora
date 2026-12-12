@@ -14,6 +14,12 @@ export const aiProviderPresets: Record<AiProviderPreset["id"], AiProviderPreset>
   gemini: { id: "gemini", label: "Google Gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash", models: ["gemini-3.8-flash", "gemini-3.1-flash-lite"] },
   qwen: { id: "qwen", label: "通义千问（Qwen）", endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen3.7-plus", models: ["qwen3.7-plus", "qwen3.8-flash", "qwen3.8-max"] },
   moonshot: { id: "moonshot", label: "Moonshot（Kimi）", endpoint: "https://api.moonshot.cn/v1", model: "kimi-k3.1-pro", models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"] },
+  claude: { id: "claude", label: "Anthropic（Claude）", endpoint: "https://api.anthropic.com/v1", model: "claude-haiku-4-5", models: ["claude-haiku-4-5"] },
+  glm: { id: "glm", label: "智谱（GLM）", endpoint: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4.7-flash", models: ["glm-4.7-flash"] },
+  doubao: { id: "doubao", label: "火山引擎（豆包）", endpoint: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-2-1-pro-260915", models: ["doubao-seed-2-1-pro-260915"] },
+  minimax: { id: "minimax", label: "MiniMax", endpoint: "https://api.minimax.io/v1", model: "MiniMax-M4", models: ["MiniMax-M4"] },
+  siliconflow: { id: "siliconflow", label: "硅基流动（SiliconFlow）", endpoint: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen3-8B", models: ["Qwen/Qwen3-8B"] },
+  ollama: { id: "ollama", label: "Ollama", endpoint: "http://127.0.0.1:11434/v1", model: "llama3.2", models: ["llama3.2"] },
   openrouter: { id: "openrouter", label: "OpenRouter", endpoint: "https://openrouter.ai/api/v1", model: "openai/gpt-4.1-mini", models: ["openai/gpt-4.1-mini", "google/gemini-3.8-flash"] },
 };
 
@@ -45,6 +51,11 @@ export function inferProvider(endpoint: string): AiProviderId {
 
 /** Keep connection tests and queued analysis on the same provider parameters. */
 export function aiRequestOptions({ provider, model }: Pick<AiSettings, "provider" | "model">) {
+  if (provider === "claude") return { format: "schema" as const, omitTemperature: true, testMaxTokens: 64 };
+  if (provider === "minimax") return { format: "prompt" as const, omitTemperature: true, extraBody: { reasoning_split: true }, maxTokens: 8192, testMaxTokens: 512, timeoutMs: 60000 };
+  if (provider === "glm" || provider === "doubao") return { extraBody: { thinking: { type: "disabled" } }, testMaxTokens: 64 };
+  if (provider === "siliconflow") return { extraBody: { enable_thinking: false }, testMaxTokens: 64 };
+  if (provider === "ollama") return { omitTemperature: true, timeoutMs: 90000, maxTokens: 4096, testMaxTokens: 128 };
   if (provider === "openai" && /^(?:gpt-[5-9](?:[.\-]|$)|o[1-9](?:-|$))/.test(model)) return { maxTokens: 16384, testMaxTokens: 128, tokenParameter: "max_completion_tokens" as const, omitTemperature: true, timeoutMs: 60_000 };
   if (provider === "deepseek") return { extraBody: { thinking: { type: "disabled" } } };
   if (provider === "qwen") return { extraBody: { enable_thinking: false } };

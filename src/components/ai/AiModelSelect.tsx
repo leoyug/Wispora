@@ -56,7 +56,7 @@ export function AiModelSelect({ provider, value, onChange, settings, apiKey }: A
     }
   };
 
-  const description = provider === "custom"
+  const description = provider === "ollama" ? t("获取本地已安装的模型，或填写模型名称。") : provider === "custom"
     ? t("填写提供商的模型 ID")
     : t("列表显示预设模型。输入密钥后可获取服务商的模型列表。");
 

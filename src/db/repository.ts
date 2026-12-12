@@ -579,6 +579,17 @@ export class InspirationRepository {
       .sort((a, b) => a.updatedAt - b.updatedAt);
   }
 
+  async listAiTaskDetails() {
+    return this.database.transaction("r", this.database.tasks, this.database.savedItems, async () => {
+      const tasks = (await this.database.tasks.where("type").equals("ai").toArray()).sort((a, b) => b.updatedAt - a.updatedAt);
+      const items = await this.database.savedItems.bulkGet(tasks.map((task) => task.itemId));
+      return tasks.flatMap((task, index) => {
+        const item = items[index];
+        return item ? [{ ...task, title: item.title, url: item.canonicalUrl, originalUrl: item.originalUrl, kind: item.kind }] : [];
+      });
+    });
+  }
+
   async getAiAnalysisInput(itemId: string): Promise<AiAnalysisInput | undefined> {
     const [item, snapshot, tags] = await Promise.all([
       this.database.savedItems.get(itemId),
@@ -588,6 +599,7 @@ export class InspirationRepository {
     if (!item) return undefined;
     return {
       url: item.canonicalUrl,
+      originalUrl: item.originalUrl,
       kind: item.kind,
       title: item.title,
       currentDescription: item.description,
@@ -632,14 +644,14 @@ export class InspirationRepository {
       const now = Date.now();
       const nextDescription = resolveDescription(item, { description: analysis.description, source: "ai" });
       let nextTagIds = item.tagIds;
-      if (!item.tagsEditedAt) {
+      if (!item.tagsEditedAt && analysis.tags.length) {
         const allTags = await this.database.tags.toArray();
         const tagByIdentity = new Map<string, Tag>();
         for (const tag of allTags) {
           tagByIdentity.set(tag.normalizedName, tag);
           tag.aliases.forEach((alias) => tagByIdentity.set(normalizeTagName(alias), tag));
         }
-        const generatedNames = [...new Set(analysis.tags.map(normalizeTagName).filter(Boolean))].slice(0, 5);
+        const generatedNames = [...new Set(analysis.tags.map(normalizeTagName).filter(Boolean))];
         const createdTags: Tag[] = generatedNames.filter((name) => !tagByIdentity.has(name)).map((name) => ({
           id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now,
         }));
@@ -690,6 +702,7 @@ export class InspirationRepository {
       const item = await this.database.savedItems.get(itemId);
       if (!item) throw new Error("收藏项不存在");
       const task = await this.database.tasks.where("itemId").equals(itemId).and((candidate) => candidate.type === "ai").first();
+      if (task?.status === "running") return;
       if (task) {
         await this.database.tasks.update(task.id, { status: "pending", attempts: 0, lastError: undefined, nextAttemptAt: undefined, updatedAt: now });
       } else {
@@ -697,12 +710,6 @@ export class InspirationRepository {
       }
       await this.database.savedItems.update(itemId, { aiStatus: "pending", updatedAt: now });
     });
-  }
-
-  async retryFailedAiTasks() {
-    const failed = await this.database.tasks.where("type").equals("ai").and((task) => task.status === "failed").toArray();
-    await Promise.all(failed.map((task) => this.retryAiTask(task.itemId)));
-    return failed.length;
   }
 
   async recoverInterruptedAiTasks() {

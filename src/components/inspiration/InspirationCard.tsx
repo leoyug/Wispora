@@ -1,3 +1,4 @@
+import { onOriginalLink } from "@/src/lib/generalPreferences";
 import { RiArrowRightUpLine } from "@remixicon/react";
 import { useLayoutEffect, useRef, type MouseEventHandler } from "react";
 import { Card } from "@/src/components/ui/Card";
@@ -68,7 +69,7 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
         }
       }}>
         <header className="card-source-row">
-          <div><InspirationSourceIcon item={item} /><a className="card-url-link" href={item.url} target="_blank" rel="noreferrer" title={item.sourceLabel} onClick={(event) => event.stopPropagation()}><span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" /></a></div>
+          <div><InspirationSourceIcon item={item} /><a className="card-url-link" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={item.sourceLabel}><span className="card-url-text">{presentation.sourceLabel}</span><RiArrowRightUpLine size={14} aria-hidden="true" /></a></div>
           <div className="source-actions">
             {onToggleFavorite && <FavoriteButton isFavorite={item.isFavorite} onToggle={onToggleFavorite} />}
           </div>

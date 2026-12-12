@@ -41,7 +41,7 @@ export function TypographyPreview() {
       <h3>{t("系统字体")}</h3>
       <p className="token-catalog-note">{t("界面由系统字体渲染中文、英文与数字。品牌字标使用独立的轮廓图形。")}</p>
       <code className="typography-family">{primitiveTokens["--font-system"]}</code>
-      <p className="token-catalog-note">{t("字重 300 / 400 / 500 / 700，按内容层级和控件用途选用。")}</p>
+      <p className="token-catalog-note">{t("字重 300 / 400 / 500，按内容层级和控件用途选用。")}</p>
     </div>
   </div>;
 }

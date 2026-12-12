@@ -42,6 +42,8 @@ import { LibrarySearchDialog, collectionSearchPlaceholder, type SearchPosition, 
 import { searchFilterIcons } from "./searchFilterIcons";
 import { t, tf } from "@/src/i18n/ui";
 
+import { rememberBrowse, startupParams, useGeneralPreferences, visitOriginal } from "@/src/lib/generalPreferences";
+
 type SortOrder = LibrarySortOrder;
 type SearchFilters = Pick<SearchDraft, "query" | "fields" | "timeRange" | "starred" | "readingStatus" | "collectionsOnly"> & { type: SearchDraft["scope"] };
 const defaultSearchFilters: SearchFilters = { query: "", fields: ["all"], timeRange: "all", type: "all", starred: false, readingStatus: undefined, collectionsOnly: false };
@@ -69,7 +71,7 @@ function readPlace(view: string | null, collectionId: string | null): LibraryPla
 }
 
 function readInitialState() {
-  const params = new URLSearchParams(location.search);
+  const params = startupParams(location.search);
   const scope = params.get("scope") as LibraryScope | null;
   const place = readPlace(params.get("view"), params.get("collection"));
   return {
@@ -106,6 +108,7 @@ function collectionCovers(collectionId: string, memberships: CollectionMembershi
 export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; hasNewDigest?: boolean }) {
   const libraryPanelActive = Boolean(digests);
   const { showToast, showUndoToast } = useToast();
+  const prefs = useGeneralPreferences();
   const initialState = useMemo(readInitialState, []);
   const liveItems = useLiveQuery(() => inspirationRepository.listLibraryItems(), []);
   const liveTags = useLiveQuery(() => inspirationRepository.listTags(), []);
@@ -164,9 +167,10 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   useEffect(() => {
     if (place.kind !== "collection" || !liveCollections) return;
     if (liveCollections.some((collection) => collection.id === place.id)) return;
-    setPlace({ kind: "collections" });
+    setPlace({ kind: "library" });
+    setActiveScope("all");
+    setLibrarySearch(defaultSearchFilters);
     setSelectedTags([]);
-    setSortOrder("newest");
   }, [liveCollections, place]);
 
   useEffect(() => {
@@ -175,22 +179,23 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (!selectedSearchFields.includes("all")) selectedSearchFields.forEach((field) => params.append("field", field));
-    if (place.kind === "library" && activeScope !== "all") params.set("scope", activeScope);
+    if (place.kind === "library" && (activeScope !== "all" || prefs.start !== "all" || prefs.remember)) params.set("scope", activeScope);
     if (collectionsOnly) params.set("type", "collections");
     else if (selectedType !== "all") params.set("type", selectedType);
     if (starred) params.set("starred", "1");
     if (readingStatus) params.set("reading", readingStatus);
     if (selectedSearchTime !== "all") params.set("time", selectedSearchTime);
     selectedTags.forEach((tag) => params.append("tagId", tag));
-    if (sortOrder !== "newest" && (sortOrder !== "relevance" || query.trim())) params.set("sort", sortOrder);
-    if (layoutMode !== "cards") params.set("layout", layoutMode);
+    if ((sortOrder !== "newest" || prefs.sort !== "newest" || prefs.remember) && (sortOrder !== "relevance" || query.trim())) params.set("sort", sortOrder);
+    if (layoutMode !== "cards" || prefs.layout !== "cards" || prefs.remember) params.set("layout", layoutMode);
     if (selectedId) params.set("item", selectedId);
     if (place.kind === "read-later") params.set("view", readLaterViewId);
     if (place.kind === "collections") params.set("view", "collections");
     if (place.kind === "collection") params.set("collection", place.id);
+    if (!libraryPanelActive) rememberBrowse(params);
     const next = params.size ? `?${params}` : location.pathname;
     history.replaceState(null, "", next + location.hash);
-  }, [activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);
+  }, [prefs, libraryPanelActive, activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);
 
   const allTags = useMemo(() => liveTags ?? [], [liveTags]);
   const tagName = (id: string) => allTags.find((tag) => tag.id === id)?.name ?? t("标签已删除");
@@ -281,7 +286,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     updateSearch({ query: draft.query, fields: draft.fields, timeRange: draft.timeRange ?? "all", type: readSearchScope(draft.scope),
       starred: draft.starred, readingStatus: draft.readingStatus, collectionsOnly: draft.collectionsOnly });
     setSelectedTags(draft.tagIds);
-    setSortOrder(draft.query ? "relevance" : "newest");
+    setSortOrder(draft.query ? "relevance" : prefs.sort);
     if (!inCollection && !collectionsScope && !draft.collectionsOnly) void searchHistoryRepository.record(draft);
     setSearchSession(null);
     requestAnimationFrame(() => {
@@ -289,7 +294,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       searchRef.current?.focus({ preventScroll: true });
     });
   };
-  const resetBrowseControls = () => { setSelectedTags([]); setSortOrder("newest"); };
+  const resetBrowseControls = () => { setSelectedTags([]); setSortOrder(prefs.sort); };
   const changeScope = (scope: LibraryScope) => { setPlace({ kind: "library" }); setActiveScope(scope); setLibrarySearch((current) => ({ ...current, type: "all", starred: false, readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
   const openReadLater = () => { setPlace({ kind: "read-later" }); setActiveScope("article"); setLibrarySearch((current) => ({ ...current, type: "all", readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
   const openCollections = () => {
@@ -557,7 +562,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     requestAnimationFrame(() => (focusTarget?.isConnected ? focusTarget : searchRef.current)?.focus({ preventScroll: true }));
   };
   const contextActions: ContextMenuAction[] = contextItem ? [
-    { id: "visit", label: t("访问网页"), icon: <RiExternalLinkLine size={16} />, onAction: () => window.open(contextItem.url, "_blank", "noopener,noreferrer") },
+    { id: "visit", label: t("访问网页"), icon: <RiExternalLinkLine size={16} />, onAction: () => visitOriginal(contextItem.url) },
     { id: "copy", label: t("复制链接"), icon: <RiFileCopyLine size={16} />, onAction: () => copyLink(contextItem.url) },
     { id: "favorite", label: contextItem.isFavorite ? t("取消星标") : t("星标"), icon: contextItem.isFavorite ? <RiBookmarkFill size={16} /> : <RiBookmarkLine size={16} />, separatorBefore: true, onAction: () => toggleFavorite(contextItem.id) },
     ...(contextItem.kind === "article" ? [{
@@ -579,7 +584,11 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     { id: "tags", label: t("标签"), icon: <RiPriceTag3Line size={16} />, onAction: () => openDetail(contextItem.id, { editing: true, editFocus: "tags" }) },
     { id: "edit", label: t("编辑信息"), icon: <RiEditLine size={16} />, onAction: () => openDetail(contextItem.id, { editing: true }) },
     { id: "snapshot", label: t("查看快照"), icon: <RiTextSnippet size={16} />, separatorBefore: true, onAction: () => openDetail(contextItem.id, { mode: "snapshot" }) },
-    { id: "ai", label: t("AI 整理"), icon: <RiSparkling2Line size={16} />, onAction: async () => { await browser.runtime.sendMessage({ type: "ai:retry", itemId: contextItem.id } satisfies ExtensionRequest); } },
+    { id: "ai", label: t("AI 整理"), icon: <RiSparkling2Line size={16} />, onAction: async () => { try {
+        await browser.runtime.sendMessage({ type: "ai:retry", itemId: contextItem.id } satisfies ExtensionRequest);
+      } catch (error) {
+        showToast(error instanceof Error ? t(error.message) : t("重试 AI 任务失败"), { tone: "danger" });
+      } } },
     { id: "archive", label: contextItem.archivedAt ? t("取消归档") : t("归档"), icon: <RiArchiveLine size={16} />, separatorBefore: true, onAction: () => archiveItem(contextItem.id, !contextItem.archivedAt) },
     { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} />, danger: true, onAction: () => deleteItem(contextItem.id) },
   ] : [];
@@ -617,7 +626,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
             key={item.id}
             item={item}
             variant={layoutMode === "compact-list" ? "compact" : "detail"}
-            onOpen={() => openDetail(item.id)}
+            onOpen={() => prefs.action === "visit" ? visitOriginal(item.url) : openDetail(item.id)}
             onContextMenu={(event) => openItemContextMenu(event, item.id)}
             onTagClick={addTag}
             onToggleFavorite={() => toggleFavorite(item.id)}
@@ -632,14 +641,14 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           item={item}
           layout={layoutMode}
           masonry
-          onOpen={() => openDetail(item.id)}
+          onOpen={() => prefs.action === "visit" ? visitOriginal(item.url) : openDetail(item.id)}
           onContextMenu={(event) => openItemContextMenu(event, item.id)}
           onTagClick={addTag}
           onToggleFavorite={() => toggleFavorite(item.id)}
         />
       ))}
     </div>;
-  }, [addTag, layoutMode, libraryReady, openDetail, openItemContextMenu, showCollections, toggleFavorite, visibleItems]);
+  }, [prefs.action, addTag, layoutMode, libraryReady, openDetail, openItemContextMenu, showCollections, toggleFavorite, visibleItems]);
 
   const leaveLibraryPanel = () => {
     if (libraryPanelActive) window.location.hash = "";

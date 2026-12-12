@@ -21,14 +21,14 @@
 .digest-reader-top .button { margin-left: -14px; }
 .digest-reader-layout { display: grid; grid-template-columns: minmax(0, 820px) minmax(260px, 320px); grid-template-areas: "header toc" "article toc"; grid-template-rows: auto 1fr; align-items: start; justify-content: center; gap: 0 clamp(40px, 5vw, 80px); width: min(1280px, 100%); margin: 12px auto 0; }
 .digest-reader-header { grid-area: header; min-width: 0; }
-.digest-reader-header h1 { max-width: 20ch; margin: 0 auto; color: var(--color-content-primary); font-family: var(--font-description); font-size: clamp(34px, 3.5vw, 52px); font-weight: 700; line-height: 1.25; letter-spacing: -.025em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; outline: none; }
+.digest-reader-header h1 { max-width: 20ch; margin: 0 auto; color: var(--color-content-primary); font-family: var(--font-description); font-size: clamp(34px, 3.5vw, 52px); font-weight: 500; line-height: 1.25; letter-spacing: -.025em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; outline: none; }
 .digest-reader-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 26px 0 0; padding-bottom: 26px; border-bottom: 1px dashed var(--color-border-strong); font-family: var(--font-metadata); font-size: var(--text-control); line-height: 1.7; color: var(--color-content-tertiary); }
 .digest-reader-meta span + span::before { content: "·"; margin-right: 12px; }
 .digest-reader-header > p { margin: 56px 0 0; font-family: var(--font-description); font-size: 17px; line-height: 1.95; color: var(--color-content-secondary); overflow-wrap: anywhere; }
 .digest-reader-body { grid-area: article; min-width: 0; margin: 0; }
 .digest-section { margin-top: 44px; padding-top: 44px; border-top: 1px solid var(--color-border-strong); }
 .digest-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.digest-section-heading h2 { margin: 0; color: var(--color-content-primary); font-family: var(--font-description); font-size: 30px; font-weight: 700; line-height: 1.4; scroll-margin-top: 28px; }
+.digest-section-heading h2 { margin: 0; color: var(--color-content-primary); font-family: var(--font-description); font-size: 30px; font-weight: 500; line-height: 1.4; scroll-margin-top: 28px; }
 .digest-section-heading > span { font-family: var(--font-metadata); font-size: var(--text-control); color: var(--color-content-tertiary); }
 .digest-section-note { margin: 18px 0 0; font-family: var(--font-description); font-size: var(--text-prose); line-height: 1.8; color: var(--color-content-tertiary); }
 .digest-item { padding-top: 42px; }

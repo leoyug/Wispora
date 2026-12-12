@@ -1,3 +1,4 @@
+import { onOriginalLink } from "@/src/lib/generalPreferences";
 import { RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiImageLine, RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
 import { reveal } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -7,6 +8,7 @@ import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
 import { ReadStatusButton } from "@/src/components/inspiration/ReadStatusButton";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
 import { Badge } from "@/src/components/ui/Badge";
+import { useToast } from "@/src/components/ui/Toast";
 import { Button } from "@/src/components/ui/Button";
 import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
 import { Field } from "@/src/components/ui/Field";
@@ -64,6 +66,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
   const [saveError, setSaveError] = useState("");
   const [coverBlob, setCoverBlob] = useState<File>();
   const [coverPasteError, setCoverPasteError] = useState("");
+  const { showToast } = useToast();
   const [aiRetrying, setAiRetrying] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const editBaseline = useRef<LibraryItem | null>(null);
@@ -125,6 +128,8 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
     setAiRetrying(true);
     try {
       await browser.runtime.sendMessage({ type: "ai:retry", itemId: item.id } satisfies ExtensionRequest);
+    } catch (error) {
+      showToast(error instanceof Error ? t(error.message) : t("重试 AI 任务失败"), { tone: "danger" });
     } finally {
       setAiRetrying(false);
     }
@@ -170,7 +175,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
           <header className={cn("detail-header", returnToSearch && mode === "details" && "has-search-return")}>
             {returnToSearch && mode === "details" ? <Button size="sm" variant="ghost" className="detail-return" aria-label={t("返回搜索")} onPress={onClose}><RiArrowLeftLine size={15} aria-hidden="true" /><span className="detail-return-label">{t("返回搜索")}</span></Button> : <Button size="icon" variant="ghost" aria-label={mode === "details" ? t("关闭详情") : t("返回详情")} onPress={() => mode === "details" ? onClose() : setMode("details")}><RiCloseLine size={19} /></Button>}
             {mode === "details" && !isEditing ? (
-              <a className="button button-ghost button-sm detail-host" href={item.url} target="_blank" rel="noreferrer" aria-label={sourceLinkLabel} title={sourceLinkLabel}>
+              <a className="button button-ghost button-sm detail-host" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" aria-label={sourceLinkLabel} title={sourceLinkLabel}>
                 <span>{sourceLinkText}</span>
                 <RiArrowRightUpLine size={14} aria-hidden="true" />
               </a>
@@ -215,7 +220,7 @@ export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, on
                     <section className="detail-section"><div className="detail-taxonomy"><span className="kind-chip">{kindLabel}</span><div className="tag-list">{item.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></div></section>
                   </>}
                   {siteItemCount > 1 && onShowSite ? <Button variant="ghost" size="sm" onPress={onShowSite}>{tf("查看来自 {host} 的 {count} 个收藏项", { host: item.siteHost, count: siteItemCount })}</Button> : null}
-                  <div className="snapshot-row"><div><strong>{t("正文快照")}</strong><span>{tf("{status} · 添加于 {date}", { status: snapshotLabel, date: formatUiDate(item.createdAt) })}</span></div>{item.snapshotStatus === "failed" ? <a className="button button-secondary button-sm" href={item.url} target="_blank" rel="noreferrer" title={t("打开来源页面后，可通过扩展 Popup 重试采集")}>{t("打开来源重试")}</a> : <Button variant="secondary" size="sm" isDisabled={!snapshot?.cleanHtml} onPress={() => setMode("snapshot")}>{item.snapshotStatus === "pending" ? t("等待采集") : t("阅读快照")}</Button>}</div>
+                  <div className="snapshot-row"><div><strong>{t("正文快照")}</strong><span>{tf("{status} · 添加于 {date}", { status: snapshotLabel, date: formatUiDate(item.createdAt) })}</span></div>{item.snapshotStatus === "failed" ? <a className="button button-secondary button-sm" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={t("打开来源页面后，可通过扩展 Popup 重试采集")}>{t("打开来源重试")}</a> : <Button variant="secondary" size="sm" isDisabled={!snapshot?.cleanHtml} onPress={() => setMode("snapshot")}>{item.snapshotStatus === "pending" ? t("等待采集") : t("阅读快照")}</Button>}</div>
                   <div className="snapshot-row ai-status-row"><div><strong><RiSparkling2Line size={15} />{t("AI 整理")}</strong><span>{item.aiError ? t(item.aiError) : tf("{status}。人工描述和标签始终优先。", { status: aiLabel })}</span></div>{item.aiStatus === "failed" ? <Button variant="secondary" size="sm" isDisabled={aiRetrying} onPress={() => void retryAi()}><RiRefreshLine size={15} />{aiRetrying ? t("重试中…") : t("重试 AI")}</Button> : null}</div>
                   {!isEditing ? (
                     <div className="detail-actions">

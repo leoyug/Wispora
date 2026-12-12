@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { browseSnapshot, defaults, normalizeGeneral, startupParams } from "./generalPreferences";
+
+const resume = { ...defaults, start: "last", remember: true } as const;
+const saved = "collection=c&layout=list&sort=oldest&q=hello&tagId=a&tagId=b";
+describe("general preferences", () => {
+  it("keeps existing behavior without opt-in and ignores corrupt values", () => {
+    expect(normalizeGeneral({ layout: "constructor", start: 1, remember: "true" })).toEqual(defaults);
+    expect(startupParams("", defaults, saved).toString()).toBe("layout=cards&sort=newest");
+  });
+  it("resumes a collection and repeated tag filters without reopening a dialog", () => {
+    const params = startupParams("", resume, saved + "&item=private");
+    expect(params.get("collection")).toBe("c");
+    expect(params.getAll("tagId")).toEqual(["a", "b"]);
+    expect(params.has("item")).toBe(false);
+  });
+  it("prioritizes explicit links over saved filters and defaults", () => {
+    const params = startupParams("?scope=all&sort=newest&q=new", resume, saved);
+    expect(Object.fromEntries(params)).toEqual({ scope: "all", sort: "newest", q: "new", layout: "list" });
+    expect(startupParams("?item=a", resume, saved).has("collection")).toBe(false);
+    expect(startupParams("?layout=cards", resume, saved).get("layout")).toBe("cards");
+  });
+  it("separates startup location from presentation and filters", () => {
+    const params = startupParams("", { ...resume, start: "read-later" }, saved);
+    expect(Object.fromEntries(params)).toEqual({ view: "read-later", layout: "list", sort: "oldest" });
+    expect(startupParams("", { ...defaults, start: "unprocessed", sort: "oldest" }, saved).get("scope")).toBe("unprocessed");
+  });
+  it("restores filters at the default location even when the URL spelled out all", () => {
+    const prefs = { ...defaults, remember: true };
+    const prior = browseSnapshot(new URLSearchParams("scope=all&q=design&tagId=a"), prefs);
+    expect(startupParams("", prefs, prior).get("q")).toBe("design");
+    expect(startupParams("?scope=all", prefs, prior).has("q")).toBe(false);
+  });
+  it("stores only opted-in state and never persists item or seed parameters", () => {
+    const params = new URLSearchParams(saved + "&item=x&seed=demo");
+    expect(browseSnapshot(params, defaults)).toBe("");
+    expect(browseSnapshot(params, { ...resume, remember: false })).toBe("collection=c");
+    expect(browseSnapshot(params, resume)).not.toMatch(/item|seed/);
+  });
+});
