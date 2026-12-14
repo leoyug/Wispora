@@ -169,6 +169,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const [previewSearch, setPreviewSearch] = useState("");
   const [previewArticleRead, setPreviewArticleRead] = useState(false);
   const previewItems = inspirationItems.slice(0, 3).map((item) => item.kind === "article" ? { ...item, isRead: previewArticleRead } : item);
+  const [previewOrder,setPreviewOrder] = useState<"newest"|"oldest">("newest");
   const [previewLayout, setPreviewLayout] = useState<LibraryLayoutMode>("cards");
   const [previewChipKeys, setPreviewChipKeys] = useState(new Set<string>(["title"]));
   const [previewKinds, setPreviewKinds] = useState(["website", "article"]);
@@ -270,7 +271,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Badge>{t("产品设计")}</Badge><Badge variant="neutral">React Aria</Badge>
                 <FacetFilter label={t("标签")} icon={<RiPriceTag3Line size={15} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最新") }, { value: "oldest", label: t("最旧") }]} onChange={setPreviewSort} icon={<RiArrowUpDownLine size={15} aria-hidden="true" />} />
-                <LibraryLayoutSelect value={previewLayout} onChange={setPreviewLayout} />
+                <LibraryLayoutSelect value={previewLayout} onChange={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:"最新"},{value:"oldest",label:"最旧"}]} />
               </div>
               <SettingsCard className="ai-settings-card">
                 <SettingsRow title={t("整理效果预览")} description="Studio Kit · example.com">
@@ -345,10 +346,10 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             </div>
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="cards" description={t("卡片与紧凑卡片复用领域卡片，列表使用 Figma 列表组件，并根据网站、文章和关注源调整内容结构。")}>
+          <PreviewSection activeChapter={activeChapter} chapter="cards" description={t("卡片、列表和紧凑列表支持批量选择。")}>
             <div className="card-layout-specimens">
-              <div><span>{t("卡片排列")}</span><div className="card-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="cards" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
-              <div><span>{t("紧凑卡片")}</span><div className="compact-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} layout="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
+              <div><span>{t("卡片排列")}</span><div className="card-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
+              <div><span>{t("批量选择")}</span><div className="inspiration-list">{previewItems.map((item,index) => <InspirationListItem key={item.id} item={item} selection={{checked: index===0, toggle:()=>undefined}} onOpen={()=>undefined} onTagClick={()=>undefined} onToggleFavorite={()=>undefined}/>)}</div></div>
               <div><span>{t("紧凑列表")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} variant="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
               <div><span>{t("列表排列")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
               <ReadStatusButton isRead={previewArticleRead} onToggle={() => setPreviewArticleRead((current) => !current)} />

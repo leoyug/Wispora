@@ -1,39 +1,84 @@
-import { RiLayoutColumnLine, RiLayoutGridLine, RiListCheck, RiListUnordered } from "@remixicon/react";
-import { SelectMenu } from "@/src/components/ui/SelectMenu";
-import type { InspirationLayout } from "./InspirationCard";
+import { RiArrowDownSLine, RiCheckLine, RiLayoutGridLine, RiListCheck, RiListUnordered } from "@remixicon/react";
+import { PopoverDialog } from "@/src/components/ui/Menu";
+import { Button } from "@/src/components/ui/Button";
+
 import { t } from "@/src/i18n/ui";
 
-export type LibraryLayoutMode = InspirationLayout | "compact-list";
+export type LibraryLayoutMode = "cards" | "list" | "compact-list";
 
 const layouts = [
-  { value: "cards", label: "详情卡片", Icon: RiLayoutGridLine },
-  { value: "compact", label: "紧凑卡片", Icon: RiLayoutColumnLine },
-  { value: "list", label: "详情列表", Icon: RiListCheck },
+  { value: "cards", label: "卡片", Icon: RiLayoutGridLine },
+  { value: "list", label: "列表", Icon: RiListCheck },
   { value: "compact-list", label: "紧凑列表", Icon: RiListUnordered },
 ] as const;
 
 function LayoutPreview({ mode }: { mode: LibraryLayoutMode }) {
   return (
     <span className="library-layout-preview" data-layout={mode}>
-      {Array.from({ length: mode === "cards" || mode === "compact" ? 4 : 3 }, (_, index) => (
+      {Array.from({ length: mode === "cards" ? 4 : 3 }, (_, index) => (
         <span key={index} className="layout-preview-item">
           <span className="layout-preview-media" />
-          <span className="layout-preview-copy"><i /><i /><i /></span>
+          <span className="layout-preview-copy">
+            <i />
+            <i />
+            <i />
+          </span>
         </span>
       ))}
     </span>
   );
 }
 
-export function LibraryLayoutSelect({ value, onChange }: { value: LibraryLayoutMode; onChange: (mode: LibraryLayoutMode) => void }) {
+export function LibraryLayoutSelect<T extends string>({
+  value,
+  onChange,
+  sort,
+  options,
+  onSort,
+}: {
+  value: LibraryLayoutMode;
+  onChange: (mode: LibraryLayoutMode) => void;
+  sort?: T;
+  options?: { value: T; label: string }[];
+  onSort?: (sort: T) => void;
+}) {
+  const Icon = layouts.find((row) => row.value === value)?.Icon ?? RiLayoutGridLine;
   return (
-    <SelectMenu<LibraryLayoutMode>
-      label={t("排列样式")}
-      value={value}
-      onChange={onChange}
-      variant="visual"
-      className="layout-switch"
-      options={layouts.map(({ value: mode, label, Icon }) => ({ value: mode, label: t(label), icon: <Icon size={16} aria-hidden="true" />, preview: <LayoutPreview mode={mode} /> }))}
-    />
+    <PopoverDialog
+      className="display-options"
+      label={t("显示")}
+      trigger={
+        <Button variant="secondary" className="toolbar-trigger">
+          <Icon size={16} />
+          {t("显示")}
+          <RiArrowDownSLine size={16} />
+        </Button>
+      }
+    >
+      {() => (
+        <>
+          <p>{t("视图")}</p>
+          <div className="display-layouts">
+            {layouts.map((row) => (
+              <Button key={row.value} variant="ghost" aria-pressed={row.value === value} onPress={() => onChange(row.value)}>
+                <LayoutPreview mode={row.value} />
+                {t(row.label)}
+              </Button>
+            ))}
+          </div>
+          {options && (
+            <>
+              <p>{t("排序方式")}</p>
+              {options.map((row) => (
+                <Button key={row.value} variant="ghost" aria-pressed={sort === row.value} onPress={() => onSort?.(row.value)}>
+                  {t(row.label)}
+                  {sort === row.value && <RiCheckLine size={16} />}
+                </Button>
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </PopoverDialog>
   );
 }

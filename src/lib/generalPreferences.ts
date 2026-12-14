@@ -2,7 +2,7 @@ import { useSyncExternalStore, type MouseEvent } from "react";
 
 export const choices = {
   start: { all: "全部收藏", unprocessed: "未处理", "read-later": "稍后阅读", last: "上次浏览位置" },
-  layout: { cards: "详情卡片", compact: "紧凑卡片", list: "详情列表", "compact-list": "紧凑列表" },
+  layout: { cards: "卡片", list: "列表", "compact-list": "紧凑列表" },
   sort: { newest: "最新添加", oldest: "最早添加" },
   action: { details: "查看详情", visit: "访问网页" },
   tab: { foreground: "前台新标签页", background: "后台新标签页" },
@@ -25,6 +25,7 @@ export function normalizeGeneral(value: unknown): GeneralPreferences {
     const option = data[name];
     if (typeof option === "string" && Object.hasOwn(choices[name], option)) Object.assign(result, { [name]: option });
   }
+  if (data.layout === "compact") result.layout = "list";
   result.remember = data.remember === true;
   return result;
 }
@@ -113,6 +114,7 @@ export function startupParams(search: string, prefs = current, saved = last) {
   for (const name of ["layout", "sort"] as const) {
     if (params.has(name)) continue;
     const value = prefs.remember && prior.get(name);
+    if (name === "layout" && value === "compact") { params.set(name,"list"); continue; }
     params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
   }
   return params;
@@ -129,4 +131,16 @@ export function onOriginalLink(event: MouseEvent<HTMLAnchorElement>) {
   if (current.tab !== "background" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   visitOriginal(event.currentTarget.href);
+}
+
+export async function openBackgroundPages(urls: string[]) {
+  let opened = 0;
+  for (const url of urls) {
+    if (!/^https?:\/\//i.test(url)) continue;
+    try {
+      await browser.tabs.create({ url, active: false });
+      opened++;
+    } catch { /* A closed window or invalid page must not cancel the remaining tabs. */ }
+  }
+  return opened;
 }

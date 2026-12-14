@@ -796,3 +796,63 @@ it("persists more than eight generated tags and lists the matching task without 
     expect(await repository.listAiTaskDetails()).toMatchObject([{ itemId: created.item.id, status: "complete", attempts: 1 }]);
   } finally { database.close(); }
 });
+
+describe("0.8.5 batch operations", () => {
+  it("joins 12 with 3 existing, retries atomically and only undoes new memberships", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const ids = [];
+    for (let i = 0; i < 12; i++) ids.push((await repo.createSavedItem({kind:"website", url:"https://example.org/"+i})).item.id);
+    const folder = await repo.createCollection("A");
+    for (const id of ids.slice(0,3)) await repo.addToCollection(folder.id,id);
+    const action = {kind:"join" as const, collections:[folder.id], name:""};
+    await expect(repo.batch(ids,{...action,collections:[folder.id,"missing"],name:"B"})).rejects.toThrow();
+    expect(await repo.listCollections()).toHaveLength(1);
+    const result = await repo.batch(ids,action);
+    expect(result).toMatchObject({changed:9, skipped:3});
+    expect((await repo.batch(ids,action)).changed).toBe(0);
+    await result.undo();
+    expect(await repo.listMemberships()).toHaveLength(3);
+    expect(await repo.listLibraryItems()).toHaveLength(12);
+    const joined = await repo.batch(ids,{...action,name:"B"});
+    expect(joined.changed).toBe(21);
+    await joined.undo();
+    expect(await repo.listMemberships()).toHaveLength(3);
+  });
+
+  it("preserves independent order and pinning across restart, backup, removal and delete undo", async () => {
+    const {createBackup,restoreBackup,parseBackup} = await import("./backup");
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const a = (await repo.createSavedItem({kind:"website",url:"https://example.org"})).item.id;
+    const b = (await repo.createSavedItem({kind:"article",url:"https://example.org/b"})).item.id;
+    const x = (await repo.createCollection("X")).id;
+    const y = (await repo.createCollection("Y")).id;
+    await repo.batch([a,b],{kind:"join",collections:[x,y],name:""});
+    await repo.setPinned(x,true);
+    await repo.setPinned(y,true);
+    await repo.saveOrder("pins",[y,x]);
+    await repo.saveOrder("overview",[x,y]);
+    await repo.saveOrder({collectionId:x},[a,b]);
+    await repo.saveOrder({collectionId:y},[b,a]);
+    db.close();
+    await db.open();
+    const restored = createDatabase();
+    await restoreBackup(parseBackup(await createBackup(db)),restored);
+    expect(await restored.collections.get(x)).toMatchObject({pinPosition:1,position:0,manualItems:true});
+    expect((await restored.collectionMemberships.where("itemId").equals(a).toArray()).map(r=>r.position).sort()).toEqual([0,1]);
+    const removed = await repo.batch([a,b],{kind:"remove",collectionId:x});
+    expect((await repo.listMemberships()).every(row=>row.collectionId===y)).toBe(true);
+    await removed.undo();
+    await repo.batch([a],{kind:"tags",names:["A"]});
+    const tagged = await repo.batch([a,b],{kind:"tags",names:["A","B"]});
+    await tagged.undo();
+    expect((await db.savedItems.get(a))?.tagIds).toHaveLength(1);
+    expect((await db.savedItems.get(b))?.tagIds).toHaveLength(0);
+    expect((await repo.batch([a,b],{kind:"read",value:true})).changed).toBe(1);
+    const deleted = await repo.batch([a,b],{kind:"delete"});
+    expect(await repo.listMemberships()).toHaveLength(0);
+    await deleted.undo();
+    expect(await repo.listMemberships()).toHaveLength(4);
+  });
+});

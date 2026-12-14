@@ -12,16 +12,19 @@ interface CollectionCardProps {
   count: number;
   covers: Array<Pick<LibraryItem, "id" | "kind" | "title" | "cover">>;
   onOpen: (animate: boolean) => void;
+  order?: React.HTMLAttributes<HTMLElement>;
+  extraActions?: ContextMenuAction[];
   onRename: () => void;
   onDelete: () => void;
 }
 
-export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete }: CollectionCardProps) {
+export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete, order, extraActions }: CollectionCardProps) {
   const [contextPosition, setContextPosition] = useState<{ x: number; y: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const preview = covers.slice(0, 3);
   const menuLabel = tf("管理灵感集 {name}", { name });
   const actions: ContextMenuAction[] = [
+    ...extraActions ?? [],
     { id: "rename", label: t("重命名"), icon: <RiEditLine size={16} aria-hidden="true" />, onAction: onRename },
     { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} aria-hidden="true" />, onAction: onDelete, danger: true, separatorBefore: true },
   ];
@@ -33,6 +36,7 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
   };
   return (
     <article
+      {...order}
       className="collection-card"
       title={name}
       onContextMenu={(event) => {
@@ -68,7 +72,7 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
       <Menu>
         <Button type="button" variant="ghost" size="icon" className="collection-card-menu" aria-label={menuLabel}><RiMoreLine size={16} aria-hidden="true" /></Button>
         <MenuContent placement="bottom end" aria-label={menuLabel}>
-          {actions.map((action) => <MenuItem key={action.id} onAction={action.onAction} danger={action.danger} separatorBefore={action.separatorBefore}>{action.icon}{action.label}</MenuItem>)}
+          {actions.map((action) => <MenuItem key={action.id} isDisabled={action.disabled} onAction={action.onAction} danger={action.danger} separatorBefore={action.separatorBefore}>{action.icon}{action.label}</MenuItem>)}
         </MenuContent>
       </Menu>
       {contextPosition ? <ContextMenu label={menuLabel} position={contextPosition} actions={actions} onClose={closeContextMenu} /> : null}

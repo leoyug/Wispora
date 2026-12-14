@@ -23,6 +23,8 @@ interface AppShellProps {
   items: LibraryItem[];
   activeScope: LibraryScope;
   destination?: LibraryDestination;
+  pinnedNavigation?: (compact: boolean, close?: () => void) => ReactNode;
+  pinActive?: boolean;
   collectionCount?: number;
   hasNewDigest?: boolean;
   onScopeChange?: (scope: LibraryScope) => void;
@@ -39,7 +41,7 @@ const kindItems: Array<{ id: SavedItemKind; label: string; icon: ReactNode }> = 
   { id: "article", label: "文章", icon: <RiArticleLine size={17} aria-hidden="true" /> },
   { id: "follow", label: "关注源", icon: <RiUserFollowLine size={17} aria-hidden="true" /> },
 ];
-export function AppShell({ items, activeScope, destination = "library", collectionCount = 0, hasNewDigest, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
+export function AppShell({ items, activeScope, destination = "library", pinnedNavigation, pinActive, collectionCount = 0, hasNewDigest, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
   const [isViewportNarrow, setIsViewportNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
   const [isMobileNavigation, setIsMobileNavigation] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 520px)").matches);
   const [{ width: sidebarWidth, collapsed: isSidebarCollapsed }, setSidebarPreferences] = useState(getSidebarPreferencesSnapshot);
@@ -189,10 +191,11 @@ export function AppShell({ items, activeScope, destination = "library", collecti
         {renderScope("unprocessed", t("未处理"), <RiArchiveStackLine size={17} aria-hidden="true" />)}
         {renderScope("favorites", t("星标"), <RiBookmark3Line size={17} aria-hidden="true" />)}
         <SidebarNavItem icon={<RiBookLine size={17} aria-hidden="true" />} label={t("稍后阅读")} count={readLaterCountValue} isActive={destination === "read-later"} onPress={() => navigate(onOpenReadLater)} tooltip={compact ? t("稍后阅读") : undefined} />
-        <SidebarNavItem className="collections-nav-item" icon={<RiFolder3Line size={17} aria-hidden="true" />} label={t("灵感集")} count={collectionCount} isActive={destination === "collections"} onPress={() => navigate(onOpenCollections)} tooltip={compact ? t("灵感集") : undefined} />
+        <SidebarNavItem className="collections-nav-item" icon={<RiFolder3Line size={17} aria-hidden="true" />} label={t("灵感集")} count={collectionCount} isActive={destination === "collections" && !pinActive} onPress={() => navigate(onOpenCollections)} tooltip={compact ? t("灵感集") : undefined} />
         <SidebarNavItem className="digest-nav-item" icon={<RiNewspaperLine size={17} aria-hidden="true" />} label={t("内容简报")} status={hasNewDigest ? t("有新简报") : undefined} isActive={destination === "digests"} onPress={() => navigate(onOpenDigests)} tooltip={compact ? t("内容简报") : undefined} />
       </div></section>
       <section><p className="nav-label">{t("内容类型")}</p><div className="nav-list">{kindItems.map(({ id, label, icon }) => <span className="nav-entry" key={id}>{renderScope(id, t(label), icon)}</span>)}</div></section>
+      {pinnedNavigation?.(compact, close)}
     </>;
   };
   const renderBottom = (compact: boolean, close?: () => void) => settingsNavigation

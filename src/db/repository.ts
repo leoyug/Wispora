@@ -80,6 +80,17 @@ function hasReadableFields(snapshot: Snapshot) {
     );
 }
 
+export type BatchAction =
+  | { kind: "join"; collections: string[]; name: string }
+  | { kind: "remove"; collectionId: string }
+  | { kind: "tags"; names: string[] }
+  | { kind: "star" | "read"; value: boolean }
+  | { kind: "archive" | "delete" };
+
+export function comparePosition(a: {position?: number; createdAt: number}, b: {position?: number; createdAt: number}) {
+  return (a.position ?? -1) - (b.position ?? -1) || b.createdAt - a.createdAt;
+}
+
 export class InspirationRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
 
@@ -852,6 +863,118 @@ export class InspirationRepository {
     const table = transaction.table<SavedView, string>("savedViews");
     const now = Date.now();
     await Promise.all(views.map((view, sortOrder) => table.update(view.id, { sortOrder, updatedAt: now })));
+  }
+
+  async setPinned(id: string, pinned: boolean) {
+    const { collections } = this.database;
+    await this.database.transaction("rw", collections, async () => {
+      const rows = await collections.toArray();
+      const pinPosition = pinned ? rows.reduce((max, row) => Math.max(max, row.pinPosition ?? -1), -1) + 1 : undefined;
+      await collections.update(id, { pinPosition });
+    });
+  }
+
+  async saveOrder(scope: "overview" | "pins" | { collectionId: string }, ids: string[]) {
+    const { collections, collectionMemberships } = this.database;
+    await this.database.transaction("rw", collections, collectionMemberships, async () => {
+      if (typeof scope === "object") {
+        const rows = await collectionMemberships.where("collectionId").equals(scope.collectionId).toArray();
+        const byItem = new Map(rows.map(row => [row.itemId, row]));
+        // Preserve hidden (archived) slots while reordering visible members.
+        const visible = new Set(ids);
+        const ordered = rows.sort(comparePosition);
+        let index = 0;
+        const next = ordered.map((row, position) => {
+          const target = visible.has(row.itemId) ? byItem.get(ids[index++]!) : row;
+          if (!target) throw new Error("收藏项不存在");
+          return { ...target, position };
+        });
+        if (index !== ids.length) throw new Error("收藏项不存在");
+        await collectionMemberships.bulkPut(next);
+        await collections.update(scope.collectionId, { manualItems: true });
+      } else {
+        const rows = await collections.bulkGet(ids);
+        await collections.bulkPut(rows.map((row, position) => {
+          if (!row || (scope === "pins" && row.pinPosition === undefined)) throw new Error("灵感集不存在");
+          return scope === "pins" ? { ...row, pinPosition: position } : { ...row, position };
+        }));
+      }
+    });
+  }
+
+  async setManualItems(id: string, manualItems: boolean) {
+    await this.database.collections.update(id, { manualItems });
+  }
+
+  async batch(ids: string[], action: BatchAction) {
+    const db = this.database;
+    const stores = [db.savedItems, db.snapshots, db.tasks, db.tags, db.collections, db.collectionMemberships];
+    const undo: Array<() => Promise<unknown>> = [];
+    return db.transaction("rw", stores, async () => {
+      const items = await db.savedItems.bulkGet([...new Set(ids)]);
+      if (!items.length || items.some(item => !item)) throw new Error("收藏项不存在");
+      let skipped = 0;
+      const now = Date.now();
+      const targets = new Set(action.kind === "join" ? action.collections : []);
+      if (action.kind === "join" && action.name.trim()) targets.add((await this.createCollection(action.name)).id);
+      const tags: string[] = [];
+      if (action.kind === "tags") {
+        for (const name of new Set(action.names.map(normalizeTagName).filter(Boolean))) {
+          const existing = await db.tags.where("normalizedName").equals(name).first();
+          tags.push(existing?.id ?? await db.tags.add({ id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now }));
+        }
+      }
+      const recount = async () => {
+        for (const id of tags) await db.tags.update(id, { usageCount: await db.savedItems.where("tagIds").equals(id).count(), updatedAt: Date.now() });
+      };
+      for (const item of items) {
+        if (!item) continue;
+        const id = item.id;
+        if (action.kind === "join") {
+          for (const collectionId of targets) {
+            if (!await this.addToCollection(collectionId, id)) { skipped++; continue; }
+            const row = await db.collectionMemberships.where("[collectionId+itemId]").equals([collectionId, id]).first();
+            if (row) undo.push(() => db.collectionMemberships.delete(row.id));
+          }
+        } else if (action.kind === "remove") {
+          const row = await db.collectionMemberships.where("[collectionId+itemId]").equals([action.collectionId, id]).first();
+          if (!row) continue;
+          await db.collectionMemberships.delete(row.id);
+          undo.push(async () => {
+            if (!await db.collections.get(row.collectionId) || !await db.savedItems.get(id)) return;
+            const exists = await db.collectionMemberships.where("[collectionId+itemId]").equals([row.collectionId, id]).count();
+            if (!exists) await db.collectionMemberships.add(row);
+          });
+        } else if (action.kind === "delete") {
+          const deleted = await this.deleteSavedItem(id);
+          if (deleted) undo.push(async () => {
+            if (!await this.restoreSavedItem(deleted)) throw new Error("该链接已收藏为所选类型，请选择其他类型。");
+          });
+        } else if (action.kind === "tags") {
+          const added = tags.filter(tag => !item.tagIds.includes(tag));
+          if (!added.length) continue;
+          await db.savedItems.update(id, { tagIds: item.tagIds.concat(added), tagsEditedAt: now, updatedAt: now });
+          undo.push(() => db.savedItems.where("id").equals(id).modify(row => {
+            row.tagIds = row.tagIds.filter(tag => !added.includes(tag));
+            if (row.tagsEditedAt === now) row.tagsEditedAt = item.tagsEditedAt;
+            row.updatedAt = Date.now();
+          }));
+        } else {
+          if (action.kind === "read" && item.kind !== "article") continue;
+          const field = action.kind === "read" ? "isRead" : action.kind === "star" ? "isFavorite" : "archivedAt";
+          const before = item[field];
+          const after = "value" in action ? action.value : now;
+          if (Boolean(before) === Boolean(after)) continue;
+          await db.savedItems.update(id, { [field]: after, updatedAt: now } as Partial<SavedItem>);
+          undo.push(() => db.savedItems.where("id").equals(id).and(row => row[field] === after).modify(row => { Object.assign(row, { [field]: before, updatedAt: Date.now() }); }));
+        }
+      }
+      await recount();
+      return { changed: undo.length, skipped, undo: () => db.transaction("rw", stores, async () => {
+        for (const reverse of undo) await reverse();
+        await recount();
+      }) };
+    });
   }
 
   async listCollections() {

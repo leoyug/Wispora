@@ -43,8 +43,8 @@ const backupSchema = z.object({
   tags: z.array(z.object({ id: z.string().min(1), name: z.string(), normalizedName: z.string().min(1), aliases: z.array(z.string()), usageCount: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   savedViews: z.array(z.object({ id: z.string().min(1), name: z.string(), scope: z.enum(["all", "unprocessed", "favorites", "website", "article", "follow"]), tagIds: z.array(z.string()), isSystem: z.boolean(), sortOrder: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   tasks: z.array(z.object({ id: z.string().min(1), itemId: z.string().min(1), type: z.enum(["capture", "ai"]), status: z.enum(["pending", "running", "failed", "complete"]), attempts: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
-  collections: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
-  collectionMemberships: z.array(z.object({ id: z.string().min(1), collectionId: z.string().min(1), itemId: z.string().min(1), createdAt: z.number() }).passthrough()).optional(),
+  collections: z.array(z.object({ position: z.number().optional(), pinPosition: z.number().optional(), manualItems: z.boolean().optional(), id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
+  collectionMemberships: z.array(z.object({ position: z.number().optional(), id: z.string().min(1), collectionId: z.string().min(1), itemId: z.string().min(1), createdAt: z.number() }).passthrough()).optional(),
 });
 
 export type Backup = z.infer<typeof backupSchema>;
@@ -189,7 +189,7 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       }
       const id = nextId(collection.id);
       collectionMap.set(collection.id, id);
-      collectionsToAdd.push({ id, name: collection.name, createdAt: collection.createdAt, updatedAt: collection.updatedAt });
+      collectionsToAdd.push({ position: collection.position, pinPosition: collection.pinPosition, manualItems: collection.manualItems, id, name: collection.name, createdAt: collection.createdAt, updatedAt: collection.updatedAt });
       collectionsById.set(id, id);
     }
     const membershipKeys = new Set(existingMemberships.map((membership) => `${membership.collectionId}\0${membership.itemId}`));
@@ -200,7 +200,7 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       if (!collectionId || !itemId) continue;
       const key = `${collectionId}\0${itemId}`;
       if (membershipKeys.has(key)) continue;
-      membershipsToAdd.push({ id: nextId(membership.id), collectionId, itemId, createdAt: membership.createdAt });
+      membershipsToAdd.push({ position: membership.position, id: nextId(membership.id), collectionId, itemId, createdAt: membership.createdAt });
       membershipKeys.add(key);
     }
     await database.tags.bulkAdd(tagsToAdd);

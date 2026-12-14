@@ -38,3 +38,8 @@ describe("general preferences", () => {
     expect(browseSnapshot(params, resume)).not.toMatch(/item|seed/);
   });
 });
+
+it("migrates compact card defaults and remembered layouts to list", () => {
+  expect(normalizeGeneral({layout:"compact"}).layout).toBe("list");
+  expect(startupParams("",resume,"layout=compact").get("layout")).toBe("list");
+});

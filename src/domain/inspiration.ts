@@ -112,6 +112,9 @@ export interface SavedView {
 
 /** A manually curated set. Membership is explicit and independent of filters. */
 export interface InspirationCollection {
+  position?: number;
+  pinPosition?: number;
+  manualItems?: boolean;
   id: string;
   name: string;
   createdAt: number;
@@ -120,6 +123,7 @@ export interface InspirationCollection {
 
 /** One saved item appears at most once in a collection, and may belong to many collections. */
 export interface CollectionMembership {
+  position?: number;
   id: string;
   collectionId: string;
   itemId: string;
