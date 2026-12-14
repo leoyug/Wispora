@@ -25,7 +25,7 @@ export function InspirationListItem({ item, onOpen, onTagClick, onToggleFavorite
   const presentation = getInspirationPresentation(item);
 
   return (
-    <article className={cn("inspiration-list-item", `kind-${item.kind}`, isCompact && "is-compact-list")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
+    <article data-detail-id={item.id} className={cn("inspiration-list-item", `kind-${item.kind}`, isCompact && "is-compact-list")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
       if (event.target !== event.currentTarget) return;
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(); }
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {

@@ -56,6 +56,17 @@ describe("InspirationRepository", () => {
     database.close();
   });
 
+  it("batches detail visits without overwriting newer activity in another tab", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "website", url: "https://example.com/batch" });
+    await repository.recordDetailVisits(new Map([[item.id, 200], ["deleted", 180]]));
+    await repository.recordDetailVisits(new Map([[item.id, 100]]));
+    expect((await repository.getSavedItem(item.id))?.lastOpenedAt).toBe(200);
+    expect(await repository.getSavedItem("deleted")).toBeUndefined();
+    database.close();
+  });
+
   it("records real detail opens without changing the saved or edited timestamp", async () => {
     const database = createDatabase();
     const repository = new InspirationRepository(database);

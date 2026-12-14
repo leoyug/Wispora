@@ -1,9 +1,10 @@
-import type { ComponentProps, ReactNode } from "react";
-import { Dialog, DialogTrigger, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuTrigger as AriaMenuTrigger, Popover } from "react-aria-components";
+import { useContext, useEffect, type ComponentProps, type ReactNode } from "react";
+import { Dialog, DialogTrigger, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuTrigger as AriaMenuTrigger, Popover, SubmenuTrigger, OverlayTriggerStateContext, PopoverContext } from "react-aria-components";
 import { cn } from "@/src/lib/cn";
 
 // Intent UI menu anatomy. Both anchored and pointer menus share items and states.
 export const Menu = AriaMenuTrigger;
+export const MenuSubMenu = SubmenuTrigger;
 
 export function MenuSurface({ className, ...props }: ComponentProps<typeof AriaMenu>) {
   return <AriaMenu className={typeof className === "function" ? (state) => cn("menu-content", className(state)) : cn("menu-content", className)} {...props} />;
@@ -11,6 +12,27 @@ export function MenuSurface({ className, ...props }: ComponentProps<typeof AriaM
 
 export function MenuContent({ children, placement = "top start", className, ...props }: Omit<ComponentProps<typeof AriaMenu>, "children"> & { children: ReactNode; placement?: ComponentProps<typeof Popover>["placement"] }) {
   return <Popover className="popover-surface menu-popover" placement={placement} offset={8}><MenuSurface className={className} {...props}>{children}</MenuSurface></Popover>;
+}
+
+// React Aria closes the entire menu tree on Escape by default. Keep the
+// parent menu active when dismissing only its open child.
+export function SubMenuContent(props: ComponentProps<typeof MenuContent>) {
+  const state = useContext(OverlayTriggerStateContext);
+  const popover = useContext(PopoverContext);
+  useEffect(() => {
+    if (!state?.isOpen) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      state?.close();
+      const trigger = popover && "triggerRef" in popover && popover.triggerRef?.current;
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+    }
+    window.addEventListener("keydown", dismiss, true);
+    return () => window.removeEventListener("keydown", dismiss, true);
+  }, [state, popover]);
+  return <MenuContent placement="right top" {...props} />;
 }
 
 export function MenuItem({ className, danger, separatorBefore, ...props }: ComponentProps<typeof AriaMenuItem> & { danger?: boolean; separatorBefore?: boolean }) {

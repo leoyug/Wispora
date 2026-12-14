@@ -123,40 +123,24 @@ describe("search preview detail navigation", () => {
     ...base, id: String.fromCharCode(65 + index), lastOpenedAt: 100 - index,
   }));
 
-  it.each([3, 4])("visits all %i recent items forwards despite each open changing their recency", (count) => {
+  it.each([3, 4])("visits %i recent items in both directions without wrapping or reordering", (count) => {
     const items = recentItems(count);
     const previewIds = selectSearchPreview(items, false).map((item) => item.id);
-    let current = previewIds[0]!;
-    const visited = [current];
-    for (let step = 0; step < count * 2; step++) {
-      items.find((item) => item.id === current)!.lastOpenedAt = 200 + step;
-      expect(selectSearchPreview(items, false)[0]?.id).toBe(current);
-      current = getAdjacentSearchPreviewId(previewIds, items, current, 1)!;
-      visited.push(current);
+    for (const [index, id] of previewIds.entries()) {
+      items.find((item) => item.id === id)!.lastOpenedAt = 200 + index;
+      expect(getAdjacentSearchPreviewId(previewIds, items, id, 1)).toBe(previewIds[index + 1] ?? null);
+      expect(getAdjacentSearchPreviewId(previewIds, items, id, -1)).toBe(previewIds[index - 1] ?? null);
     }
-    expect(visited).toEqual(count === 3 ? ["A", "B", "C", "A", "B", "C", "A"] : ["A", "B", "C", "D", "A", "B", "C", "D", "A"]);
   });
 
-  it.each([3, 4])("visits all %i recent items backwards and wraps without reordering", (count) => {
-    const items = recentItems(count);
-    const previewIds = selectSearchPreview(items, false).map((item) => item.id);
-    let current = "A";
-    const visited = [current];
-    for (let step = 0; step < count; step++) {
-      items.find((item) => item.id === current)!.lastOpenedAt = 200 + step;
-      current = getAdjacentSearchPreviewId(previewIds, items, current, -1)!;
-      visited.push(current);
-    }
-    expect(visited).toEqual(count === 3 ? ["A", "C", "B", "A"] : ["A", "D", "C", "B", "A"]);
-  });
-
-  it("keeps the eight displayed search results and does not pull in new matches during a detail visit", () => {
+  it("continues beyond eight matches and retains the slot of an edited result", () => {
     const items = recentItems(10);
-    const previewIds = selectSearchPreview(items, true).map((item) => item.id);
-    const updated = [{ ...base, id: "new-match" }, ...items.toReversed()];
-    expect(getAdjacentSearchPreviewId(previewIds, updated, "H", 1)).toBe("A");
-    expect(getAdjacentSearchPreviewId(previewIds, updated, "A", -1)).toBe("H");
-    expect(getAdjacentSearchPreviewId(previewIds, updated, "D", 1)).toBe("E");
+    const ids = items.map(item => item.id);
+    const updated = items.filter(item => item.id !== "H");
+    expect(getAdjacentSearchPreviewId(ids, updated, "H", 1)).toBe("I");
+    expect(getAdjacentSearchPreviewId(ids, updated, "H", -1)).toBe("G");
+    expect(getAdjacentSearchPreviewId(ids, updated, "A", -1)).toBeNull();
+    expect(getAdjacentSearchPreviewId(ids, updated, "J", 1)).toBeNull();
   });
 
   it("skips deleted and archived items without changing the remaining preview order", () => {
@@ -177,8 +161,8 @@ describe("search preview detail navigation", () => {
 
   it("stays on the current item when it is the only available preview", () => {
     const items = recentItems(1);
-    expect(getAdjacentSearchPreviewId(["A"], items, "A", 1)).toBe("A");
-    expect(getAdjacentSearchPreviewId(["A"], items, "A", -1)).toBe("A");
+    expect(getAdjacentSearchPreviewId(["A"], items, "A", 1)).toBeNull();
+    expect(getAdjacentSearchPreviewId(["A"], items, "A", -1)).toBeNull();
   });
 });
 

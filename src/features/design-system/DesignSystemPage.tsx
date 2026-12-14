@@ -1,3 +1,5 @@
+import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { RiAddLine, RiArrowUpDownLine, RiBookLine, RiCheckLine, RiErrorWarningLine, RiFileList3Line, RiFileSearchLine, RiFolder3Line, RiNewspaperLine, RiPriceTag3Line, RiRefreshLine, RiSettings3Line } from "@remixicon/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
@@ -15,6 +17,7 @@ import { LibraryLayoutSelect, type LibraryLayoutMode } from "@/src/components/in
 import { SnapshotReader } from "@/src/features/library/SnapshotReader";
 import { LibraryEmptyState } from "@/src/features/library/LibraryEmptyState";
 import { SidebarIcon } from "@/src/components/layout/SidebarIcon";
+import { AnchoredContextMenu } from "@/src/components/ui/ContextMenu";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { SidebarNavItem } from "@/src/components/layout/SidebarNavItem";
 import { Badge } from "@/src/components/ui/Badge";
@@ -121,6 +124,7 @@ function PreviewSection({ activeChapter, chapter, description, children }: {
 }
 
 export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => void; currentChapter?: string }) {
+  const [confirmPreview, setConfirmPreview] = useState(false);
   const [savedPosition] = useState(readPreviewPosition);
   const [colorTab, setColorTab] = useState<ColorPreviewTab>(savedPosition?.colorTab ?? "primitive");
   const [collapsedColorGroups, setCollapsedColorGroups] = useState(savedPosition?.collapsedColorGroups ?? []);
@@ -242,11 +246,21 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               <div className="component-row">
                 <Button variant="primary"><RiAddLine size={16} />{t("添加链接")}</Button>
                 <Button variant="secondary"><RiSettings3Line size={16} />{t("管理标签")}</Button>
+                <AnchoredContextMenu label={t("更多")} trigger={<Button>{t("更多")}</Button>} actions={[
+                  { id: "icon", label: t("图标底色"), icon: <RiSettings3Line size={16} />, children: [
+                    { id: "auto", label: t("自动"), icon: <RiCheckLine size={16} />, onAction: () => {} },
+                  ] },
+                ]} />
                 <Button variant="contrast">{t("查看全部结果")}</Button>
                 <Button variant="ghost">{t("取消")}</Button>
                 <Button variant="preset">{t("预设")}</Button>
                 <Button variant="preset" aria-current="true">{t("当前预设")}</Button>
-                <Button variant="danger"><RiErrorWarningLine size={16} />{t("删除")}</Button>
+                <Button variant="danger" onPress={() => setConfirmPreview(true)}><RiErrorWarningLine size={16} />{t("删除")}</Button>
+                <ModalOverlay className="detail-overlay" isOpen={confirmPreview} onOpenChange={setConfirmPreview}>
+                  <Modal><Dialog aria-label={t("收藏项详情")}>
+                    <ConfirmDialog isOpen embedded title={t("删除收藏项")} description={t("此预览不会删除任何收藏。")} onConfirm={() => setConfirmPreview(false)} onClose={() => setConfirmPreview(false)} />
+                  </Dialog></Modal>
+                </ModalOverlay>
                 <Button variant="primary" isDisabled>{t("正在保存")}</Button>
               </div>
               <div className="component-row">
@@ -377,6 +391,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Button variant="secondary" onPress={() => showToast(t("已应用筛选"), { action: { label: t("查看"), onPress: () => { showToast(t("当前正在查看筛选结果"), { tone: "info" }); } } })}>{t("普通操作")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已删除收藏项"), { subject: "Rows is an unapologetically creative design collection", onUndo: () => { showToast(t("已撤回删除"), { tone: "success" }); } })}>{t("删除撤回")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
+                <Button variant="secondary" onPress={() => showToast(t("正在整理收藏项"), { isLoading: true })}>{t("正在整理收藏项")}</Button>
                 <Button variant="secondary" onPress={previewLoadingToast}>{t("异步状态")}</Button>
                 <Button variant="secondary" onPress={() => {
                   clearToasts();

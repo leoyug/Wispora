@@ -4,52 +4,36 @@
  * MIT + Commons Clause + Attribution; see docs/licenses/rare-ui.txt.
  * Wispora adaptation: semantic tokens, Remix icons and accessible actions.
  */
-import { RiCheckLine, RiCloseLine, RiErrorWarningLine, RiInformationLine, RiLoader4Line } from "@remixicon/react";
+import { RiAlertLine, RiCloseLine, RiInformationLine, RiLoader4Line } from "@remixicon/react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getSvgPath } from "figma-squircle";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/src/lib/cn";
 import { t } from "@/src/i18n/ui";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
 
 export type RareToastType = "neutral" | "success" | "danger" | "warning" | "info" | "loading";
 
-// Keep the upstream concentric squircle geometry: 11px tile + 10px padding.
-const TILE = 36;
+// Keep the smooth corners of the original tile.
+const TILE = 32;
 const TILE_RADIUS = 11;
 const CARD_RADIUS = 21;
 const squircle = (width: number, height: number, cornerRadius: number) => getSvgPath({ width, height, cornerRadius, cornerSmoothing: 1 });
 const TILE_CLIP = `path('${squircle(TILE, TILE, TILE_RADIUS)}')`;
-const INSTANT = { duration: 0 } as const;
-const POP = { type: "spring", stiffness: 520, damping: 30 } as const;
-const SETTLE = { type: "spring", stiffness: 320, damping: 36 } as const;
-const LEAVE = { duration: 0.14, ease: "easeIn" } as const;
-
 function ToastIcon({ type }: { type: Exclude<RareToastType, "neutral"> }) {
-  const reduced = useReducedMotion() ?? false;
-  const [arrivingType] = useState(type);
-  const settled = type !== arrivingType;
-  const Icon = type === "success" ? RiCheckLine : type === "danger" ? RiCloseLine : type === "warning" ? RiErrorWarningLine : type === "info" ? RiInformationLine : RiLoader4Line;
+  const Icon = type === "warning" ? RiAlertLine : type === "info" ? RiInformationLine : RiLoader4Line;
   return (
-    <motion.span
-      aria-hidden="true"
-      className={cn("toast-icon", `toast-icon-${type}`)}
-      style={{ width: TILE, height: TILE, clipPath: TILE_CLIP }}
-      initial={reduced ? false : { scale: 0.85, opacity: 0 }}
-      animate={{ scale: settled ? [1, 1.08, 1] : 1, opacity: 1 }}
-      transition={reduced ? INSTANT : settled ? { scale: { duration: 0.4, delay: LEAVE.duration, ease: "easeOut", times: [0, 0.4, 1] } } : { ...SETTLE, delay: 0.24 }}
-    >
-      <AnimatePresence initial={!reduced} mode="wait">
-        <motion.span
-          key={type}
-          className="toast-glyph"
-          initial={reduced ? false : { scale: 0.4, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: reduced ? 1 : 0.5, opacity: 0, transition: reduced ? INSTANT : LEAVE }}
-          transition={reduced ? INSTANT : { ...POP, delay: settled ? 0 : 0.32 }}
-        ><Icon size={20} className={type === "loading" ? "toast-spinner" : undefined} /></motion.span>
-      </AnimatePresence>
-    </motion.span>
+    <span aria-hidden="true" className={cn("toast-icon", `toast-icon-${type}`)}
+      style={{ width: TILE, height: TILE, clipPath: TILE_CLIP }}>
+      <span key={type} className={cn("toast-glyph", `toast-glyph-${type}`)}>
+        {type === "success" || type === "danger" ? (
+          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            {type === "success" ? <path pathLength={1} d="m5 12 4 4L19 6" /> : (
+              <><path pathLength={1} d="m6 6 12 12" /><path pathLength={1} d="M18 6 6 18" /></>
+            )}
+          </svg>
+        ) : <Icon size={18} className={type === "loading" ? "toast-spinner" : undefined} />}
+      </span>
+    </span>
   );
 }
 

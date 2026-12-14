@@ -125,10 +125,14 @@ export function selectSearchPreview(items: LibraryItem[], showResults: boolean) 
 /** Keep the captured preview order while skipping items that are no longer available. */
 export function getAdjacentSearchPreviewId(previewIds: readonly string[], items: readonly LibraryItem[], currentId: string | null, direction: -1 | 1) {
   const availableIds = new Set(items.filter((item) => !item.archivedAt).map((item) => item.id));
-  const sequence = previewIds.filter((id) => availableIds.has(id));
-  const index = currentId === null ? -1 : sequence.indexOf(currentId);
-  if (index === -1) return null;
-  return sequence[(index + direction + sequence.length) % sequence.length] ?? null;
+  const index = currentId === null ? -1 : previewIds.indexOf(currentId);
+  if (index < 0) return null;
+  // Retain the current slot even when an edit removes it from the live results.
+  for (let i = index + direction; i >= 0 && i < previewIds.length; i += direction) {
+    const id = previewIds[i]!;
+    if (availableIds.has(id)) return id;
+  }
+  return null;
 }
 
 /** Called only for the visible eight results; never scan every matching snapshot. */

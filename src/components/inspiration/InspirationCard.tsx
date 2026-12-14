@@ -30,21 +30,23 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
   useLayoutEffect(() => {
     const shell = shellRef.current;
     if (!shell || !masonry) return;
-    let frameId: number | null = null;
-    const updateSpan = () => {
-      if (frameId !== null) return;
-      frameId = requestAnimationFrame(() => {
-        frameId = null;
-        const nextRowEnd = `span ${Math.ceil(shell.getBoundingClientRect().height + 8)}`;
-        if (shell.style.gridRowEnd !== nextRowEnd) shell.style.gridRowEnd = nextRowEnd;
-      });
-    };
-    updateSpan();
-    const observer = new ResizeObserver(updateSpan);
-    observer.observe(shell);
+    // All cards receive the same layout snapshot. Reading a rect after every
+    // grid write otherwise forces a fresh layout for every card.
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry?.borderBoxSize[0]?.blockSize;
+      if (!height) return;
+      const nextRowEnd = `span ${Math.ceil(height + 8)}`;
+      if (shell.style.gridRowEnd !== nextRowEnd) {
+        shell.style.gridRowEnd = nextRowEnd;
+        shell.style.containIntrinsicBlockSize = `auto ${height}px`;
+        shell.dataset.measured = "";
+      }
+    });
+    observer.observe(shell, { box: "border-box" });
     return () => {
+      delete shell.dataset.measured;
+      shell.style.removeProperty("contain-intrinsic-block-size");
       observer.disconnect();
-      if (frameId !== null) cancelAnimationFrame(frameId);
       shell.style.removeProperty("grid-row-end");
     };
   }, [masonry]);
@@ -59,7 +61,7 @@ export function InspirationCard({ item, onOpen, onTagClick, onToggleFavorite, on
 
   return (
     <Card ref={shellRef} interactive className="inspiration-card-shell">
-      <article className={cn("inspiration-card", `kind-${item.kind}`, layout === "compact" && "is-compact")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
+      <article data-detail-id={item.id} className={cn("inspiration-card", `kind-${item.kind}`, layout === "compact" && "is-compact")} tabIndex={0} onClick={(event) => { if (!(event.target instanceof Element && event.target.closest("button"))) onOpen(); }} onContextMenu={onContextMenu} onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter") onOpen();
         if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {

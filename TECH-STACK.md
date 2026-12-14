@@ -35,8 +35,8 @@ pnpm + Biome
 | UI 组件 | Intent UI（源码归属项目） | 通过 shadcn registry 按需复制 Sidebar、SearchField、Tag Group、Modal、Menu 等组件 |
 | 交互原语 | React Aria Components | 为 Intent UI 和项目自定义交互提供可访问性、键盘导航、国际化与焦点管理 |
 | 添加入口动效 | liquid-gooey | 为三个真实 DOM 按钮提供克制的液态展开形变，并继承 reduced-motion |
-| 局部内容动效 | cube-motion | 设置功能切换使用 `rise`，收藏项详情滚动内容使用 `reveal`；不接管 React Aria Modal 的开关与焦点管理 |
-| 平滑圆角 | @lisse/react + Chromium `corner-shape` | 卡片与详情使用 Lisse 精确曲线；其他表面按 Lisse `0.6` 的视觉延展放大原生半径，使阴影、描边及焦点保持完整，旧浏览器使用原半径回退 |
+| 局部内容动效 | cube-motion | 设置功能切换使用 `rise`。详情通过 Web Animations API 控制共享图片及内容切换，用 CSS 过渡实现可中断的图片缩放。React Aria Modal 管理焦点边界 |
+| 平滑圆角 | @lisse/react + Chromium `corner-shape` | 卡片使用 Lisse 精确曲线，详情面板与预览使用 Chromium 平滑圆角；其他表面按 Lisse `0.6` 的视觉延展放大原生半径，使阴影、描边及焦点保持完整，旧浏览器使用原半径回退 |
 | 主数据库 | IndexedDB + Dexie | 保存卡片、内容类型、星标、标签、正文和图片 Blob |
 | 小型配置 | `chrome.storage.local` | 保存主题、界面偏好和 AI 配置 |
 | 正文提取 | `@mozilla/readability` | 从当前 DOM 中提取可阅读正文 |

@@ -26,6 +26,7 @@ import { seedDevelopmentData } from "@/src/db/developmentSeed";
 import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repository";
 import { type CollectionMembership, type InspirationCollection, type LibraryItem, type LibraryScope, type SavedItemKind, type UpdateSavedItemInput } from "@/src/domain/inspiration";
 import { isSavedItemProcessed, isUnreadArticle, readLaterViewId } from "@/src/domain/inspiration";
+import { createLibraryProjection } from "./libraryProjection";
 import { getAdjacentSearchPreviewId, createSearchPresentations, createLibrarySearchIndex, queryLibraryItems, type LibrarySortOrder } from "@/src/search/librarySearch";
 import { indexedSearchFields, readSearchFields, readSearchScope, readSearchTimeRange, searchConditionCount, searchFieldLabels, searchTimeLabels, searchTimeStart, scopeLabels, type LibraryQuery } from "@/src/search/searchQuery";
 import { searchHistoryRepository } from "@/src/search/searchHistory";
@@ -51,6 +52,8 @@ interface SearchSession extends SearchDraft {
   mode: "search" | "preview";
   previewId: string | null;
   previewIds: string[];
+  recent?: boolean;
+  origin?: string;
 }
 const emptyItems: LibraryItem[] = [];
 const kindLabels = { website: "网站", article: "文章", follow: "关注源" } as const;
@@ -114,7 +117,10 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const liveTags = useLiveQuery(() => inspirationRepository.listTags(), []);
   const liveCollections = useLiveQuery(() => inspirationRepository.listCollections(), []);
   const liveMemberships = useLiveQuery(() => inspirationRepository.listMemberships(), []);
-  const items = liveItems ?? emptyItems;
+  // Opening a detail only changes recency. Keep the wall and the search index
+  // stable, but use the current records when ranking recently opened results.
+  const stableLibrary = useMemo(createLibraryProjection, []);
+  const items = useMemo(() => stableLibrary(liveItems ?? emptyItems), [stableLibrary, liveItems]);
   const collections = liveCollections ?? [];
   const memberships = liveMemberships ?? [];
   const startsInCollection = initialState.place.kind === "collection";
@@ -238,9 +244,9 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const searchItems = useCallback((draft: string) => {
     if (searchCollections) return { items: [], collections: findCollections(draft, draftTime), presentations: new Map() };
     const options = { query: draft, scope: browseScope, type: draftType, starred: draftStarred, readingStatus: draftReadingStatus, fields: draftFields, tagIds: draftTags, timeRange: draftTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds };
-    const matches = queryLibraryItems(items, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" });
+    const matches = queryLibraryItems(liveItems ?? emptyItems, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" });
     return { items: matches, presentations: createSearchPresentations(matches, searchIndex, draft, draftFields) };
-  }, [browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, items, searchCollections, searchIndex]);
+  }, [browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, liveItems, searchCollections, searchIndex]);
   const viewTitle = place.kind === "collections" || place.kind === "collection" ? (activeCollection?.name ?? t("灵感集")) : isReadLaterView ? t("稍后阅读") : activeScope === "all" ? t("全部内容") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]);
   const previewing = searchSession?.mode === "preview";
   const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
@@ -340,8 +346,9 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   };
   const toggleFavorite = useCallback((id: string) => { void inspirationRepository.toggleFavorite(id); }, []);
   const toggleRead = (id: string) => {
-    void inspirationRepository.toggleArticleRead(id).catch(() => {
+    return inspirationRepository.toggleArticleRead(id).then(() => true).catch(() => {
       showToast(t("未能更新阅读状态，请重试。"), { tone: "danger" });
+      return false;
     });
   };
   const copyLink = async (url: string) => {
@@ -399,42 +406,75 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     showToast(t("修改已保存"), { tone: "success" });
   };
 
+  const detailOrder = useRef<string[]>([]);
+  const origin = useRef(initialState.item);
+  const order = previewing ? searchSession.previewIds : detailOrder.current;
+  const previewQuery = previewing && !searchSession.recent ? searchSession.query : null;
+  const matches = useMemo(() => {
+    if (!previewing) return visibleItems;
+    return previewQuery === null ? items : searchItems(previewQuery).items;
+  }, [previewing, previewQuery, visibleItems, items, searchItems]);
+  const currentId = selectedItem?.id ?? null;
+  const sequence = order.length || !currentId ? order : matches.map(item => item.id);
+  const adjacent = (direction: -1 | 1, id = currentId) =>
+    getAdjacentSearchPreviewId(sequence, matches, id, direction);
+  const previous = currentId ? adjacent(-1) : null;
+  const following = currentId ? adjacent(1) : null;
+
   function navigateDetail(direction: -1 | 1) {
+    const next = direction === 1 ? following : previous;
+    if (!next) return;
     if (previewing) {
-      const next = getAdjacentSearchPreviewId(searchSession.previewIds, items, searchSession.previewId, direction);
-      if (next) {
-        searchPosition.current.activeId = next;
-        setSearchSession((current) => current ? { ...current, previewId: next } : null);
-      }
-      return;
+      setSearchSession(current => current ? { ...current, previewId: next } : null);
+    } else {
+      setDetailIntent({ mode: "details", editing: false });
+      setSelectedId(next);
     }
-    if (!selectedId || visibleItems.length === 0) return;
-    const index = visibleItems.findIndex((item) => item.id === selectedId);
-    const nextIndex = index < 0
-      ? direction === 1 ? 0 : visibleItems.length - 1
-      : (index + direction + visibleItems.length) % visibleItems.length;
-    const next = visibleItems[nextIndex];
-    if (next) setSelectedId(next.id);
+  }
+
+  async function removeDetail(archive: boolean) {
+    if (!currentId) return;
+    if (archive) await archiveItem(currentId, true);
+    else await deleteItem(currentId);
+    if (following || previous) navigateDetail(following ? 1 : -1);
+    else closeDetail(true);
   }
 
   const openDetail = useCallback((id: string, intent: { mode?: "details" | "snapshot"; editing?: boolean; editFocus?: "tags" } = {}) => {
+    origin.current = id;
+    detailOrder.current = visibleItems.map(item => item.id);
     detailTriggerRef.current = document.activeElement as HTMLElement | null;
     detailScrollRef.current = window.scrollY;
     setDetailIntent({ mode: intent.mode ?? "details", editing: intent.editing ?? false, editFocus: intent.editFocus });
     setSelectedId(id);
-  }, []);
+  }, [visibleItems]);
 
-  function closeDetail() {
+  function closeDetail(removed = false) {
     if (previewing) {
+      const available = new Set(matches.filter(item => !item.archivedAt && (!removed || item.id !== currentId)).map(item => item.id));
+      const shown = searchSession.recent ? sequence.filter(id => available.has(id)) : [...available].slice(0, 8);
+      const target = currentId && available.has(currentId) ? currentId : following ?? previous;
+      const start = searchSession.origin;
+      searchPosition.current.activeId = target && shown.includes(target) ? target
+        : start && shown.includes(start) ? start : shown[0] ?? null;
       setSearchSession((current) => current ? { ...current, mode: "search", previewId: null } : null);
       return;
     }
     setSelectedId(null);
-    requestAnimationFrame(() => {
+    // Wait until React Aria releases the modal's inert background.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.querySelector('[role="dialog"]')) return;
       window.scrollTo({ top: detailScrollRef.current });
       const trigger = detailTriggerRef.current;
-      (trigger?.isConnected ? trigger : searchRef.current)?.focus({ preventScroll: true });
-    });
+      const card = (id: string | null) => id && document.querySelector<HTMLElement>(`[data-detail-id="${CSS.escape(id)}"]`);
+      const focus = card(origin.current) || card(adjacent(1, origin.current)) || card(adjacent(-1, origin.current))
+        || document.querySelector<HTMLElement>(".empty-state-actions button") || (trigger?.isConnected ? trigger : searchRef.current);
+      if (focus?.matches("[data-detail-id]")) {
+        focus.dataset.detailReturn = "";
+        focus.addEventListener("blur", () => delete focus.dataset.detailReturn, { once: true });
+      }
+      focus?.focus({ preventScroll: true });
+    }));
   }
 
   async function addItem({ kind, url, description, enrichMetadata }: { kind: SavedItemKind; url: string; description: string; enrichMetadata: boolean }) {
@@ -744,8 +784,8 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {collectionTarget && collectionsReady ? <AddToCollectionDialog key={collectionTarget.id} title={collectionTarget.title} collections={collections} selectedIds={targetMemberships} onClose={() => setCollectionTargetId(null)} onSave={saveItemCollections} /> : null}
       {nameDialog ? <CollectionNameDialog title={nameDialog.mode === "create" ? t("新建灵感集") : t("重命名灵感集")} description={nameDialog.mode === "create" ? t("创建后可以从收藏菜单把内容加进来。") : t("只更改名称，里面的收藏项保持不变。")} initialName={nameDialog.mode === "rename" ? nameDialog.name : ""} submitLabel={nameDialog.mode === "create" ? t("创建") : t("保存")} onClose={() => setNameDialog(null)} onSubmit={saveCollectionName} /> : null}
       <ConfirmDialog isOpen={Boolean(deleteCollectionId)} title={t("删除这个灵感集？")} description={t("删除只解除归属。收藏项会保留在收藏库，也可以继续留在其他灵感集里。")} confirmLabel={t("删除灵感集")} onConfirm={removeCollection} onClose={() => setDeleteCollectionId(null)} />
-      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} inCollection={inCollection} collectionItemCount={visibleCollectionCount} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds } : null); }} search={searchItems} ready={searchCollections ? collectionsReady && liveItems !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
-      <DetailDialog item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} onDelete={async () => { if (!selectedItem) return; await deleteItem(selectedItem.id); closeDetail(); }} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
+      {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} inCollection={inCollection} collectionItemCount={visibleCollectionCount} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds, recent) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds, recent, origin: id } : null); }} search={searchItems} ready={searchCollections ? collectionsReady && liveItems !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
+      <DetailDialog catalog={{tags: allTags, collections, memberships}} item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} previous={!!previous} following={!!following} onRemove={removeDetail} onCopy={copyLink} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
       </>}
     </AppShell>
   );

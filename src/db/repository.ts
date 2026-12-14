@@ -25,10 +25,11 @@ function createId(prefix: string) {
   return `${prefix}-${globalThis.crypto.randomUUID()}`;
 }
 
+const savedDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" });
 function formatSavedAt(timestamp: number) {
   const elapsed = Date.now() - timestamp;
   if (elapsed >= 0 && elapsed < 60_000) return "刚刚";
-  return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(timestamp);
+  return savedDate.format(timestamp);
 }
 
 function normalizeTagName(name: string) {
@@ -105,6 +106,16 @@ export class InspirationRepository {
 
   async getSnapshot(itemId: string) {
     return this.database.snapshots.where("itemId").equals(itemId).first();
+  }
+
+  // A swipe sequence should invalidate the live library and search index only once.
+  async recordDetailVisits(visits: ReadonlyMap<string, number>) {
+    if (!visits.size) return;
+    await this.database.savedItems.where("id").anyOf([...visits.keys()]).modify(item => {
+      const time = visits.get(item.id)!;
+      if (time <= (item.lastOpenedAt ?? 0)) return false;
+      item.lastOpenedAt = time;
+    });
   }
 
   async markOpened(itemId: string) {

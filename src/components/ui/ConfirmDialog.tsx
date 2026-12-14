@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Dialog, DialogTitle, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { t } from "@/src/i18n/ui";
@@ -6,7 +6,10 @@ import { t } from "@/src/i18n/ui";
 interface ConfirmDialogProps {
   isOpen: boolean;
   title: string;
-  description: string;
+  description: ReactNode;
+  /** Render inside an existing controlled Modal without a second focus trap. */
+  embedded?: boolean;
+  variant?: "danger" | "primary";
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
@@ -15,6 +18,8 @@ interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   isOpen,
+  embedded = false,
+  variant = "danger",
   title,
   description,
   confirmLabel = "删除",
@@ -32,11 +37,37 @@ export function ConfirmDialog({
     setIsPending(true);
     try {
       await onConfirm();
-      onClose();
+      // The parent keeps an embedded review open when persistence fails.
+      if (!embedded) onClose();
     } finally {
       setIsPending(false);
     }
   };
+
+  const content = (
+    <>
+      <div className="confirm-copy">
+        <DialogTitle>{title}</DialogTitle>
+        {typeof description === "string" ? <p>{description}</p> : description}
+      </div>
+      <div className="confirm-actions">
+        <Button variant="ghost" autoFocus isDisabled={isPending} onPress={onClose}>
+          {t(cancelLabel)}
+        </Button>
+        <Button variant={variant} isDisabled={isPending} onPress={() => void confirm()}>
+          {isPending ? (variant === "danger" ? t("删除中…") : t("正在保存")) : t(confirmLabel)}
+        </Button>
+      </div>
+    </>
+  );
+  if (embedded)
+    return isOpen ? (
+      <div className="confirm-overlay">
+        <section className="confirm-modal" role="alertdialog" aria-label={title}>
+          <div className="confirm-dialog">{content}</div>
+        </section>
+      </div>
+    ) : null;
 
   return (
     <ModalOverlay
@@ -47,14 +78,7 @@ export function ConfirmDialog({
     >
       <Modal className="confirm-modal">
         <Dialog className="confirm-dialog" role="alertdialog">
-          <div className="confirm-copy">
-            <DialogTitle>{title}</DialogTitle>
-            <p>{description}</p>
-          </div>
-          <div className="confirm-actions">
-            <Button variant="ghost" autoFocus isDisabled={isPending} onPress={onClose}>{t(cancelLabel)}</Button>
-            <Button variant="danger" isDisabled={isPending} onPress={() => void confirm()}>{isPending ? t("删除中…") : t(confirmLabel)}</Button>
-          </div>
+          {content}
         </Dialog>
       </Modal>
     </ModalOverlay>

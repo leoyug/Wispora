@@ -35,7 +35,7 @@ interface LibrarySearchDialogProps {
   onDraftChange: (draft: SearchDraft) => void;
   onClose: () => void;
   onSubmit: (query: LibraryQuery) => void;
-  onPreview: (id: string, previewIds: string[]) => void;
+  onPreview: (id: string, previewIds: string[], recent: boolean) => void;
   search: SearchItems;
   ready: boolean;
   onRetry?: () => void;
@@ -204,7 +204,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           if (pending || draft.filtersOpen || !previewItems.some((item) => item.id === key)) return;
           position.current.scrollTop = listRef.current?.scrollTop ?? 0;
           if (searchingCollections) onOpenCollection?.(String(key));
-          else onPreview(String(key), previewItems.map((item) => item.id));
+          else onPreview(String(key), (showResults ? items : previewItems).map((item) => item.id), !showResults);
         }}>
           {recentSearches.length ? <CommandMenuSection items={recentSearches}>
             {(entry) => <CommandMenuItem id={entry.id} textValue={entry.query || t("筛选收藏")} className="search-history-entry"><RiHistoryLine size={16} aria-hidden="true" /><span><strong>{entry.query || t("筛选收藏")}</strong><small>{[t(scopeLabels[entry.scope]), ...(entry.timeRange && entry.timeRange !== "all" ? [t(searchTimeLabels[entry.timeRange])] : []), ...entry.fields.filter((field) => field !== "all").map((field) => t(searchFieldLabels[field])), ...(entry.starred ? [t("星标")] : []), ...(entry.readingStatus ? [t(entry.readingStatus === "read" ? "已读" : "未读")] : []), ...entry.tagIds.map(tagName)].join(" · ")}</small></span></CommandMenuItem>}
