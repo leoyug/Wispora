@@ -1,5 +1,4 @@
 import {
-  RiAddLine,
   RiBookLine,
   RiBookOpenLine,
   RiImageLine,
@@ -674,9 +673,11 @@ function Detail({
                 <SiteIcon item={item} variant="avatar" />
                 <span>{Array.from(item.title)[0]}</span>
               </div>
-              <h2>{item.title}</h2>
-              <span>{item.siteHost}</span>
-              <p>{item.description}</p>
+              <div className="wd-profile-text">
+                <h2>{item.title}</h2>
+                <span>{item.siteHost}</span>
+                <p>{item.description}</p>
+              </div>
               <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
                 {t("访问主页")}
                 <RiArrowRightUpLine size={16} />
@@ -697,21 +698,13 @@ function Detail({
             </div>
             {!zoomed && (
               <>
-                <div className="wd-note" data-missing={!cover}>
+                <div className="wd-note">
+                  {!cover && (
+                    <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
+                  )}
                   <div className="wd-identity">
                     <div><SiteIcon item={item} /><span>{item.siteHost}</span></div>
                   </div>
-                  {!cover && (
-                    <div className="wd-cover-actions">
-                      <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
-                      <FilePickerButton accept="image/*" size="sm" onSelect={addCover}>
-                        <RiAddLine size={16} />{t("添加封面")}
-                      </FilePickerButton>
-                      <a className="button button-ghost button-sm" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
-                        {t("打开网页")} <RiArrowRightUpLine size={16} />
-                      </a>
-                    </div>
-                  )}
                 </div>
                 <div className="wd-edges">{nav}</div>
               </>

@@ -473,7 +473,23 @@ html[data-theme="dark"] .wd-panel {
   display: none;
 }
 .wd-bio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  height: 310px;
   padding: 0 40px 40px;
+}
+.wd-profile-text {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-bottom: 20px;
+}
+.wd-bio > .button, .wd-bio > .wd-avatar {
+  flex: none;
 }
 .wd-avatar {
   position: relative;
@@ -508,7 +524,7 @@ html[data-theme="dark"] .wd-panel {
 }
 .wd-bio p {
   white-space: pre-wrap;
-  margin: 18px 0 24px;
+  margin: 18px 0 0;
   color: var(--color-content-secondary);
   font-size: var(--text-body);
   line-height: 1.7;
@@ -680,7 +696,7 @@ html[data-theme="dark"] .wd-backdrop {
     bottom: 24px;
   }
 }
-.wd-identity > div, .wd-cover-actions {
+.wd-identity > div {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -694,8 +710,6 @@ html[data-theme="dark"] .wd-backdrop {
   color: var(--color-ink);
   box-shadow: var(--shadow-control-raised);
 }
-.wd-cover-actions { flex-wrap: wrap; }
-.wd-cover-actions .button { white-space: nowrap; }
 .wd-web:has(.wd-photo[aria-pressed="true"]),
 .wd-lightbox {
   overscroll-behavior: none;
