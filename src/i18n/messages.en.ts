@@ -1,5 +1,13 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "收藏详情": "Item details",
+  "在侧栏编辑标题、描述、标签和灵感集，右侧同步预览网站封面、文章正文或关注源主页。": "Edit the title, description, tags, and collections in the sidebar while previewing a website cover, article, or profile.",
+  "连续浏览": "Browse saved items",
+  "用左右方向键切换收藏。从搜索进入详情，可以浏览全部匹配项，退出时保留搜索条件和位置。": "Use the arrow keys to move between items. Open a search result to browse all matches, then return to your filters and scroll position.",
+  "图片与封面": "Images and covers",
+  "点击或双指缩放网站封面和文章配图。拖入或粘贴图片，预览后再保存为封面。": "Click or pinch to zoom in on website covers and article images. Drag or paste an image to preview it before saving it as a cover.",
+  "快照恢复": "Snapshot recovery",
+  "本地快照损坏时仍可打开原文，重新采集成功后可恢复阅读。": "If a local snapshot is damaged, you can still open the original page. A successful new capture restores the reader.",
   "此预览不会删除任何收藏。": "This preview will not delete any saved items.",
   "编辑描述": "Edit description",
   "编辑标题：{title}": "Edit title: {title}",

@@ -71,6 +71,15 @@ export interface DemoSeedItem {
   siteIcon?: string;
 }
 
+function hasReadableFields(snapshot: Snapshot) {
+  return typeof snapshot.cleanHtml === "string"
+    && (snapshot.completeness === "failed" || !!snapshot.cleanHtml.trim())
+    && Number.isFinite(snapshot.capturedAt)
+    && [snapshot.title, snapshot.byline, snapshot.sourceUrl, snapshot.baseUrl].every(
+      value => value == null || typeof value === "string",
+    );
+}
+
 export class InspirationRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
 
@@ -105,7 +114,11 @@ export class InspirationRepository {
   }
 
   async getSnapshot(itemId: string) {
-    return this.database.snapshots.where("itemId").equals(itemId).first();
+    const snapshot = await this.database.snapshots.where("itemId").equals(itemId).first();
+    if (snapshot && !hasReadableFields(snapshot)) {
+      throw new Error("无法读取本地快照");
+    }
+    return snapshot;
   }
 
   // A swipe sequence should invalidate the live library and search index only once.
@@ -486,9 +499,9 @@ export class InspirationRepository {
         const previousSnapshot = targetItem.snapshotId
           ? await this.database.snapshots.get(targetItem.snapshotId)
           : undefined;
-        const snapshot = previousSnapshot
+        const snapshot = previousSnapshot && hasReadableFields(previousSnapshot)
           && ((previousSnapshot.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim())
-            || (previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
+            || (typeof previousSnapshot.cleanText === "string" && previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
             || (previousSnapshot.completeness === "complete" && incomingSnapshot.completeness !== "complete"))
           ? previousSnapshot
           : incomingSnapshot;

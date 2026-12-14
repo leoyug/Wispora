@@ -35,6 +35,39 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("distinguishes a missing snapshot from malformed local content", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "article", url: createCapture().url });
+    expect(await repository.getSnapshot(item.id)).toBeUndefined();
+    await repository.completeCapture(item.id, createCapture());
+    const snapshot = (await repository.getSnapshot(item.id))!;
+    for (const damage of [{ cleanHtml: {} }, { cleanHtml: "  " }, { title: [] }]) {
+      await database.snapshots.put({ ...snapshot, ...damage } as typeof snapshot);
+      await expect(repository.getSnapshot(item.id)).rejects.toThrow("无法读取本地快照");
+    }
+    await database.snapshots.put({ ...snapshot, cleanHtml: {} } as typeof snapshot);
+    await repository.completeCapture(item.id, createCapture({ cleanHtml: "<p>Recovered</p>" }));
+    expect(await repository.getSnapshot(item.id)).toMatchObject({
+      id: snapshot.id,
+      cleanHtml: "<p>Recovered</p>",
+    });
+  });
+
+  it("keeps the original title when storage fails and accepts a retry", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "article", url: createCapture().url });
+    const fail = () => { throw new DOMException("Quota exceeded", "QuotaExceededError"); };
+    database.savedItems.hook("updating", fail);
+    const edit = { title: "Retried title" };
+    await expect(repository.updateSavedItem(item.id, edit)).rejects.toThrow("Quota exceeded");
+    database.savedItems.hook("updating").unsubscribe(fail);
+    expect((await repository.getSavedItem(item.id))?.title).toBe(item.title);
+    await repository.updateSavedItem(item.id, edit);
+    expect((await repository.getSavedItem(item.id))?.title).toBe(edit.title);
+  });
+
   it("toggles reading status only for articles and starts reclassified items unread", async () => {
     const database = createDatabase();
     const repository = new InspirationRepository(database);
