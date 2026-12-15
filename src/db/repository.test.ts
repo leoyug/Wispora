@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { reconcileImport } from "@/src/features/import/importSavedUrls";
+import { joinedImportTarget, reconcileImport } from "@/src/features/import/importSavedUrls";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "@/src/domain/inspiration";
@@ -899,6 +899,9 @@ it.each([true, false])("counts only transferred memberships after redirects (alr
     const completed = await repo.completeCapture(entry.id, createCapture({ url: target, canonicalUrl: target }), "import");
     captures.push({ ...completed, ok: true as const, created: false, title: "Test", completeness: "complete" as const });
   }
+  expect(joinedImportTarget(captures[0]!, folder.id)).toEqual(alreadyJoined ? null : { id: item.id, title: "Test" });
+  expect(joinedImportTarget(captures[0]!, "other")).toBeNull();
+  expect(joinedImportTarget(captures[1]!, folder.id)).toBeNull();
   const result = reconcileImport(imported, captures, folder.id);
   expect(result.addedItems).toEqual([imported.addedItems[2]]);
   expect(result.added).toBe(1);
@@ -908,5 +911,20 @@ it.each([true, false])("counts only transferred memberships after redirects (alr
   await repo.deleteSavedItems(result.addedItems.map(row => row.id));
   expect(await db.collectionMemberships.toArray()).toEqual(original);
   expect(await db.savedItems.toCollection().primaryKeys()).toEqual([item.id]);
+  db.close();
+});
+
+it("restores the original middle membership when undoing a single removal", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const collectionId = (await repo.createCollection("Manual")).id;
+  const { addedItems } = await repo.importUrls("website", ["a", "b", "c"].map(key => "https://example.org/" + key), collectionId);
+  await repo.saveOrder({ collectionId }, addedItems.map(row => row.id));
+  const original = await repo.listMemberships();
+  const middle = original.find(row => row.position === 1)!;
+  const removal = await repo.batch([middle.itemId], { kind: "remove", collectionId });
+  expect(await db.collectionMemberships.get(middle.id)).toBeUndefined();
+  await removal.undo();
+  expect(await repo.listMemberships()).toEqual(original);
   db.close();
 });

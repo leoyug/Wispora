@@ -8,7 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
-import { capturePermissionPattern, importSavedUrls } from "@/src/features/import/importSavedUrls";
+import { capturePermissionPattern, importSavedUrls, joinedImportTarget } from "@/src/features/import/importSavedUrls";
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
 import { CollectionCard } from "@/src/components/inspiration/CollectionCard";
 import { CollectionEmptyState } from "@/src/components/inspiration/CollectionEmptyState";
@@ -519,17 +519,13 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         } satisfies ExtensionRequest);
         if (response.ok && response.coverUpdated) return { coverUpdated: true } as const;
         if (response.ok && response.itemId !== result.item.id) {
-          return collectionId ? { merged: true } as const : null;
+          const joined = joinedImportTarget(response, collectionId);
+          return joined ? { joined } : null;
         }
       }
       return result.created ? { item: result.item } : null;
     });
     if (!outcome) return false;
-    if ("merged" in outcome) {
-      resetCollectionFilters();
-      showToast(t("已加入当前灵感集"), { tone: "success" });
-      return true;
-    }
     if ("joined" in outcome && outcome.joined && collectionId) {
       resetCollectionFilters();
       const joined = outcome.joined;

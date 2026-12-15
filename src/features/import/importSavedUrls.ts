@@ -23,6 +23,12 @@ export async function importSavedUrls(kind: SavedItemKind, urls: string[], enric
   });
 }
 
+export function joinedImportTarget(capture: CaptureResponse, collectionId?: string) {
+  return capture.ok && collectionId && capture.joinedCollectionIds?.includes(collectionId)
+    ? { id: capture.itemId, title: capture.title }
+    : null;
+}
+
 export function reconcileImport(result: ImportSavedItemsResult, captures: CaptureResponse[], collectionId?: string): ImportSavedItemsResult {
   const joined = new Set(result.joinedExistingIds);
   let skipped = result.skipped;
@@ -30,7 +36,7 @@ export function reconcileImport(result: ImportSavedItemsResult, captures: Captur
     const capture = captures[index];
     if (!capture?.ok || capture.itemId === id) return true;
     // Only a transferred membership belongs to this import. A duplicate was discarded.
-    if (collectionId && capture.joinedCollectionIds?.includes(collectionId) && !joined.has(capture.itemId)) {
+    if (joinedImportTarget(capture, collectionId) && !joined.has(capture.itemId)) {
       joined.add(capture.itemId);
     } else {
       skipped++;

@@ -46,10 +46,11 @@ export function DetailRelations({
     if (open) root.current?.querySelector("button")?.click();
   }, [open]);
   async function change(id: string, name: string, add: boolean) {
+    if (folders && !add) return repo.batch([item.id], { kind: "remove", collectionId: id });
     if (folders)
       await repo.updateItemCollections(item.id, {
-        addIds: add && id ? [id] : [],
-        removeIds: add ? [] : [id],
+        addIds: id ? [id] : [],
+        removeIds: [],
         newName: id ? "" : name,
       });
     else {
@@ -64,13 +65,15 @@ export function DetailRelations({
     if (busy) return;
     setBusy(true);
     try {
-      await change(id, name, add);
+      const removal = await change(id, name, add);
+      if (removal && !removal.changed) return;
       if (!add)
         showUndoToast(folders ? t("已移出灵感集") : t("已移除标签"), {
           subject: name,
           onUndo: async () => {
             try {
-              await change(id, name, true);
+              if (removal) await removal.undo();
+              else await change(id, name, true);
             } catch {
               showToast(t("撤回失败，请稍后重试"), { tone: "danger" });
             }
