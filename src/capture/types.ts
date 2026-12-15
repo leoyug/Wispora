@@ -37,5 +37,5 @@ export type ExtensionRequest =
   | { type: "ai:tasks:summary" };
 
 export type CaptureResponse =
-  | { ok: true; created: boolean; itemId: string; title: string; completeness: SnapshotCompleteness; coverUpdated?: boolean }
+  | { ok: true; created: boolean; itemId: string; title: string; completeness: SnapshotCompleteness; coverUpdated?: boolean; joinedCollectionIds?: string[] }
   | { ok: false; itemId?: string; error: string };

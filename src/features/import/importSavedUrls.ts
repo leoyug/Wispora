@@ -8,7 +8,7 @@ export function capturePermissionPattern(value: string) {
   return `${url.protocol}//${url.hostname}/*`;
 }
 
-export async function importSavedUrls(kind: SavedItemKind, urls: string[], enrichMetadata: boolean, collectionId?: string): Promise<ImportSavedItemsResult & { mergedInCollection?: number }> {
+export async function importSavedUrls(kind: SavedItemKind, urls: string[], enrichMetadata: boolean, collectionId?: string): Promise<ImportSavedItemsResult> {
   const origins = enrichMetadata ? [...new Set(urls.map(capturePermissionPattern))] : [];
   return withRequestedHostPermissions(origins, async (granted) => {
     const result = await inspirationRepository.importUrls(kind, urls, collectionId);
@@ -19,11 +19,23 @@ export async function importSavedUrls(kind: SavedItemKind, urls: string[], enric
     const captures: CaptureResponse[] = await browser.runtime.sendMessage({
       type: "capture:remote-batch", items,
     } satisfies ExtensionRequest);
-    const addedItems = result.addedItems.filter(({ id }, index) => {
-      const capture = captures[index];
-      return !capture?.ok || capture.itemId === id;
-    });
-    const merged = result.added - addedItems.length;
-    return { ...result, addedItems, added: addedItems.length, skipped: result.skipped + (collectionId ? 0 : merged), ...(collectionId && merged ? { mergedInCollection: merged } : {}) };
+    return reconcileImport(result, captures, collectionId);
   });
+}
+
+export function reconcileImport(result: ImportSavedItemsResult, captures: CaptureResponse[], collectionId?: string): ImportSavedItemsResult {
+  const joined = new Set(result.joinedExistingIds);
+  let skipped = result.skipped;
+  const addedItems = result.addedItems.filter(({ id }, index) => {
+    const capture = captures[index];
+    if (!capture?.ok || capture.itemId === id) return true;
+    // Only a transferred membership belongs to this import. A duplicate was discarded.
+    if (collectionId && capture.joinedCollectionIds?.includes(collectionId) && !joined.has(capture.itemId)) {
+      joined.add(capture.itemId);
+    } else {
+      skipped++;
+    }
+    return false;
+  });
+  return { addedItems, added: addedItems.length, skipped, ...(joined.size ? { joinedExistingIds: [...joined] } : {}) };
 }

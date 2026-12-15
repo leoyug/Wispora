@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { reconcileImport } from "@/src/features/import/importSavedUrls";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "@/src/domain/inspiration";
@@ -881,5 +882,31 @@ it("releases merged names for independent batch and manual tags", async () => {
   await repo.renameTag(fresh.id, "UX");
   await repo.updateSavedItem(a, { tags: ["界面", "UI"] });
   expect((await repo.listTags()).find(tag => tag.name === "UI")!.id).not.toBe(fresh.id);
+  db.close();
+});
+
+it.each([true, false])("counts only transferred memberships after redirects (already joined: %s)", async (alreadyJoined) => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const folder = await repo.createCollection("Folder");
+  const url = "https://example.com/target";
+  const { item } = await repo.createSavedItem({ kind: "website", url }, alreadyJoined ? folder.id : undefined);
+  const original = await db.collectionMemberships.toArray();
+  const imported = await repo.importUrls("website", ["https://example.com/s1", "https://example.com/s2", "https://example.com/new"], folder.id);
+  const captures = [];
+  for (const entry of imported.addedItems) {
+    const target = entry.url.endsWith("/new") ? entry.url : url;
+    const completed = await repo.completeCapture(entry.id, createCapture({ url: target, canonicalUrl: target }), "import");
+    captures.push({ ...completed, ok: true as const, created: false, title: "Test", completeness: "complete" as const });
+  }
+  const result = reconcileImport(imported, captures, folder.id);
+  expect(result.addedItems).toEqual([imported.addedItems[2]]);
+  expect(result.added).toBe(1);
+  expect(result.skipped).toBe(alreadyJoined ? 2 : 1);
+  expect(result.joinedExistingIds ?? []).toEqual(alreadyJoined ? [] : [item.id]);
+  for (const id of result.joinedExistingIds ?? []) await repo.removeFromCollection(folder.id, id);
+  await repo.deleteSavedItems(result.addedItems.map(row => row.id));
+  expect(await db.collectionMemberships.toArray()).toEqual(original);
+  expect(await db.savedItems.toCollection().primaryKeys()).toEqual([item.id]);
   db.close();
 });

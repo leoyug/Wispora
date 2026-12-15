@@ -168,7 +168,7 @@ async function captureRemotePage(
     }
     const completed = await completeCaptureWithIconAnalysis(item.id, capture, captureMethod);
     void processAiQueue();
-    return { ok: true, created: false, itemId: completed.itemId, title: capture.title, completeness: capture.completeness };
+    return { ok: true, created: false, itemId: completed.itemId, title: capture.title, completeness: capture.completeness, joinedCollectionIds: completed.joinedCollectionIds };
   } catch (error) {
     if (started) await inspirationRepository.failCapture(request.itemId, readableError(error));
     return { ok: false, itemId: request.itemId, error: readableError(error) };

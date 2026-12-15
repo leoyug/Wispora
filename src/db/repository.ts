@@ -549,8 +549,8 @@ export class InspirationRepository {
           snapshotStatus: snapshot.completeness,
           updatedAt: now,
         });
+        const joinedCollectionIds = duplicate ? await this.reassignMemberships(sourceItem.id, targetItem.id) : [];
         if (duplicate) {
-          await this.reassignMemberships(sourceItem.id, targetItem.id);
           await this.database.snapshots.where("itemId").equals(sourceItem.id).delete();
           await this.database.tasks.where("itemId").equals(sourceItem.id).delete();
           await this.database.savedItems.delete(sourceItem.id);
@@ -570,7 +570,7 @@ export class InspirationRepository {
             lastError: snapshot.error,
           });
         }
-        return { itemId: targetItem.id, mergedDuplicate: Boolean(duplicate) };
+        return { itemId: targetItem.id, mergedDuplicate: Boolean(duplicate), ...(joinedCollectionIds.length ? { joinedCollectionIds } : {}) };
       },
     );
   }
@@ -1062,11 +1062,16 @@ export class InspirationRepository {
 
   private async reassignMemberships(fromItemId: string, toItemId: string) {
     const memberships = await this.database.collectionMemberships.where("itemId").equals(fromItemId).toArray();
+    const joined: string[] = [];
     for (const membership of memberships) {
       const existing = await this.database.collectionMemberships.where("[collectionId+itemId]").equals([membership.collectionId, toItemId]).first();
       if (existing) await this.database.collectionMemberships.delete(membership.id);
-      else await this.database.collectionMemberships.update(membership.id, { itemId: toItemId });
+      else {
+        await this.database.collectionMemberships.update(membership.id, { itemId: toItemId });
+        joined.push(membership.collectionId);
+      }
     }
+    return joined;
   }
 
   async seedDemoData(items: DemoSeedItem[]) {

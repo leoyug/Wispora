@@ -556,12 +556,11 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     void browser.runtime.sendMessage({ type: "ai:process" } satisfies ExtensionRequest);
     if (collectionId) {
       const joined = result.joinedExistingIds ?? [];
-      const count = result.added + joined.length + (result.mergedInCollection ?? 0);
+      const count = result.added + joined.length;
       if (count > 0) {
         resetCollectionFilters();
         const message = tf("已将 {count} 个收藏项加入当前灵感集", { count });
-        if (result.mergedInCollection) showToast(message, { tone: "success" });
-        else showUndoToast(message, { onUndo: async () => {
+        showUndoToast(message, { onUndo: async () => {
           await Promise.all(joined.map((id) => inspirationRepository.removeFromCollection(collectionId, id)));
           if (result.addedItems.length) await undoAddedItems(result.addedItems.map((item) => item.id));
         } });

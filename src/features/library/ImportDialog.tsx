@@ -19,7 +19,7 @@ interface ImportDialogProps {
   collectionName?: string;
   onClose: () => void;
   onAdd: (input: { kind: SavedItemKind; url: string; description: string; enrichMetadata: boolean }) => Promise<boolean>;
-  onBulkAdd: (kind: SavedItemKind, urls: string[], enrichMetadata: boolean) => Promise<{ added: number; skipped: number; joinedExistingIds?: string[]; mergedInCollection?: number }>;
+  onBulkAdd: (kind: SavedItemKind, urls: string[], enrichMetadata: boolean) => Promise<{ added: number; skipped: number; joinedExistingIds?: string[] }>;
 }
 
 type AddMode = "single" | "multiple";
@@ -71,7 +71,7 @@ export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }
       setIsSubmitting(true);
       try {
         const result = await onBulkAdd(kind, parsed.urls, enrichMetadata);
-        if (result.added === 0 && !result.joinedExistingIds?.length && !result.mergedInCollection) {
+        if (result.added === 0 && !result.joinedExistingIds?.length) {
           setError(tf("没有新增内容，{count} 个链接已存在。", { count: result.skipped }));
           return;
         }

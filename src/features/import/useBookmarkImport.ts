@@ -13,7 +13,7 @@ export function extractBookmarkUrls(value: string) {
   return [...urls];
 }
 
-export function useBookmarkImport<Result extends { added: number; skipped: number }>({ onImport, onImported }: { onImport: (urls: string[], enrichMetadata: boolean) => Promise<Result>; onImported: (result: Result) => void }) {
+export function useBookmarkImport<Result extends { added: number; skipped: number; joinedExistingIds?: string[] }>({ onImport, onImported }: { onImport: (urls: string[], enrichMetadata: boolean) => Promise<Result>; onImported: (result: Result) => void }) {
   const [value, setValue] = useState("");
   const [enrichMetadata, setEnrichMetadata] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +27,7 @@ export function useBookmarkImport<Result extends { added: number; skipped: numbe
     setIsSubmitting(true);
     try {
       const result = await onImport(urls, enrichMetadata);
-      if (!result.added) { setError(tf("没有新增内容，{count} 个链接已存在。", { count: result.skipped })); return; }
+      if (!result.added && !result.joinedExistingIds?.length) { setError(tf("没有新增内容，{count} 个链接已存在。", { count: result.skipped })); return; }
       setValue("");
       onImported(result);
     } catch { setError(t("导入未能写入本地收藏库，请重试。")); }
