@@ -48,5 +48,5 @@ export const sample: AiAnalysisInput = {
   currentDescription: "A library of accessible interface components for designers and developers.",
   pageExcerpt: "Reusable components and design tokens.",
   pageText: "Explore button states, keyboard navigation, typography and responsive grid examples. Each component includes React code and design guidance.",
-  existingTags: [{ name: "UI", aliases: [] }, { name: "React", aliases: [] }],
+  existingTags: ["UI", "React"],
 };

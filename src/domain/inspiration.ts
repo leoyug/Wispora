@@ -93,7 +93,6 @@ export interface Tag {
   id: string;
   name: string;
   normalizedName: string;
-  aliases: string[];
   usageCount: number;
   createdAt: number;
   updatedAt: number;

@@ -1,3 +1,4 @@
+import { uniqueOption } from "./uniqueOption";
 import { Badge } from "./Badge";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
@@ -173,8 +174,13 @@ export function TagInput({
             : Math.max(0, current - 1),
       );
     } else if (event.key === "Enter" && (query.trim() || activeIndex >= 0)) {
-      const selected = actionable[activeIndex < 0 ? 0 : activeIndex];
       event.preventDefault();
+      const exact = collections && activeIndex < 0 ? uniqueOption(options, query) : undefined;
+      if (exact === null) {
+        setOpen(true);
+        return;
+      }
+      const selected = exact ?? actionable[activeIndex < 0 ? 0 : activeIndex];
       if (!selected) return;
       add(selected);
     } else if (event.key === "Backspace" && !query && tags.length && !locked?.includes(tags[tags.length - 1]!)) {

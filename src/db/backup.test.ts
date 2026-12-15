@@ -171,3 +171,27 @@ describe("digest backup", () => {
     source.close(); target.close();
   });
 });
+
+it("drops legacy aliases on upgrade and restore while preserving current tags", async () => {
+  const db = makeDatabase();
+  const target = makeDatabase();
+  const previous = new Dexie(db.name);
+  previous.version(9).stores({ tags: "id,&normalizedName,usageCount,updatedAt" });
+  const tag = { id: "t", name: "界面", normalizedName: "界面", usageCount: 0, createdAt: 1, updatedAt: 1 };
+  try {
+    await previous.table("tags").add({ ...tag, aliases: ["UI"] });
+    previous.close();
+    expect(await db.tags.get("t")).toEqual(tag);
+    const backup = await createBackup(db);
+    expect(backup.tags).toEqual([{ ...tag, aliases: [] }]);
+    await restoreBackup(parseBackup({ ...backup, tags: [{ ...tag, aliases: ["UI"] }] }), target);
+    expect((await target.tags.toArray())[0]).not.toHaveProperty("aliases");
+    const repo = new InspirationRepository(target);
+    await repo.createSavedItem({ kind: "website", url: "https://example.org", tags: ["UI"] });
+    expect(await target.tags.count()).toBe(2);
+  } finally {
+    previous.close();
+    db.close();
+    target.close();
+  }
+});

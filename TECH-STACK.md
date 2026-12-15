@@ -138,6 +138,8 @@ Dexie/IndexedDB 作为唯一业务数据源，保存：
 
 `chrome.storage.local` 仅保存小型配置，不保存正文快照和大图。
 
+数据库结构升级到第 10 版时移除标签的历史别名。单项编辑、批量添加和 AI 写入按当前 `normalizedName` 匹配。合并时在同一事务内迁移收藏及快捷视图引用、去重、重算使用次数并删除源标签。备份 v1 导出保留空数组 `aliases: []` 以兼容旧版读取器，恢复时忽略历史别名。
+
 Dexie 的 `useLiveQuery()` 可以观察 IndexedDB 查询：新项目保存或 AI 处理完成后，React 界面可自动刷新。
 
 参考：[Dexie React 指南](https://dexie.org/docs/Tutorial/React)、[Chrome 扩展存储](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)
@@ -256,7 +258,7 @@ Intent UI 的 Modal 支持受控状态、尺寸、遮罩样式和 sticky body，
 
 ## 7. AI 接入
 
-设置和请求边界见 [ADR 0008](docs/adr/0008-local-ai.md)。[整理偏好](src/ai/preferences.ts)统一处理默认值、域名匹配和类型限制。任务按最新设置逐条检查，排除时跳过且不增加尝试次数。关闭正文后请求省略 pageText 和 excerpt。只有启用标签生成及复用时才发送最多 100 个候选标签与别名。任务变化通过 BroadcastChannel 通知页面重新查询数据库，不广播收藏正文。
+设置和请求边界见 [ADR 0008](docs/adr/0008-local-ai.md)。[整理偏好](src/ai/preferences.ts)统一处理默认值、域名匹配和类型限制。任务按最新设置逐条检查，排除时跳过且不增加尝试次数。关闭正文后请求省略 pageText 和 excerpt。只有启用标签生成及复用时才发送最多 100 个候选标签名称。任务变化通过 BroadcastChannel 通知页面重新查询数据库，不广播收藏正文。
 
 ### 7.1 Provider 抽象
 

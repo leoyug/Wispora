@@ -20,7 +20,7 @@ export interface AiAnalysisInput {
   currentDescription: string;
   pageExcerpt: string;
   pageText: string;
-  existingTags: Array<{ name: string; aliases: string[] }>;
+  existingTags: string[];
 }
 
 export interface AiProvider {

@@ -150,7 +150,6 @@ export class InspirationRepository {
     const title = input.title?.trim();
     if (title === "") throw new Error("标题不能为空");
     const description = input.description?.trim();
-    const normalizedNames = [...new Set(input.tags?.map(normalizeTagName).filter(Boolean))];
     const now = Date.now();
     return this.database.transaction("rw", this.database.savedItems, this.database.tags, this.database.tasks, async () => {
       const item = await this.database.savedItems.get(itemId);
@@ -161,18 +160,7 @@ export class InspirationRepository {
         const collision = await this.findSavedItem(nextKind, normalizeUrl(item.canonicalUrl));
         if (collision) throw new Error("该链接已收藏为所选类型，请选择其他类型。");
       }
-      const existingTags = normalizedNames.length
-        ? await this.database.tags.where("normalizedName").anyOf(normalizedNames).toArray()
-        : [];
-      const existingByName = new Map(existingTags.map((tag) => [tag.normalizedName, tag]));
-      const createdTags: Tag[] = normalizedNames.filter((name) => !existingByName.has(name)).map((name) => ({
-        id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now,
-      }));
-      if (createdTags.length) await this.database.tags.bulkAdd(createdTags);
-      createdTags.forEach((tag) => existingByName.set(tag.normalizedName, tag));
-      const requestedTagIds = input.tags === undefined
-        ? item.tagIds
-        : normalizedNames.flatMap((name) => existingByName.get(name)?.id ?? []);
+      const requestedTagIds = input.tags === undefined ? item.tagIds : await this.resolveTagIds(input.tags, now);
       const tagsChanged = item.tagIds.length !== requestedTagIds.length || item.tagIds.some((tagId) => !requestedTagIds.includes(tagId));
       const nextTagIds = kindChanged && !item.tagsEditedAt && !tagsChanged ? [] : requestedTagIds;
       const affectedIds = new Set([...item.tagIds, ...nextTagIds]);
@@ -280,6 +268,24 @@ export class InspirationRepository {
     });
   }
 
+  // Called inside the caller's write transaction so resolution and creation are atomic.
+  private async resolveTagIds(values: readonly string[], now: number) {
+    const names = [...new Set(values.map(normalizeTagName).filter(Boolean))];
+    if (!names.length) return [];
+    const tags = await this.database.tags.where("normalizedName").anyOf(names).toArray();
+    const ids = new Map(tags.map(tag => [tag.normalizedName, tag.id]));
+    const created: Tag[] = [];
+    const resolved: string[] = [];
+    for (const name of names) {
+      const existing = ids.get(name);
+      const id = existing ?? createId("tag");
+      if (!existing) created.push({ id, name, normalizedName: name, usageCount: 0, createdAt: now, updatedAt: now });
+      resolved.push(id);
+    }
+    if (created.length) await this.database.tags.bulkAdd(created);
+    return resolved;
+  }
+
   async renameTag(tagId: string, name: string) {
     const normalizedName = normalizeTagName(name);
     if (!normalizedName) throw new Error("标签名称不能为空");
@@ -306,7 +312,6 @@ export class InspirationRepository {
         view.tagIds = [...new Set(view.tagIds.map((id) => id === sourceId ? targetId : id))];
       });
       await this.database.tags.update(targetId, {
-        aliases: [...new Set([...target.aliases, source.name, ...source.aliases])],
         usageCount: await this.database.savedItems.where("tagIds").equals(targetId).count(),
         updatedAt: Date.now(),
       });
@@ -640,7 +645,7 @@ export class InspirationRepository {
       currentDescription: item.description,
       pageExcerpt: snapshot?.excerpt ?? "",
       pageText: snapshot?.cleanText ?? "",
-      existingTags: tags.map(({ name, aliases }) => ({ name, aliases })),
+      existingTags: tags.map(tag => tag.name),
     };
   }
 
@@ -680,19 +685,8 @@ export class InspirationRepository {
       const nextDescription = resolveDescription(item, { description: analysis.description, source: "ai" });
       let nextTagIds = item.tagIds;
       if (!item.tagsEditedAt && analysis.tags.length) {
-        const allTags = await this.database.tags.toArray();
-        const tagByIdentity = new Map<string, Tag>();
-        for (const tag of allTags) {
-          tagByIdentity.set(tag.normalizedName, tag);
-          tag.aliases.forEach((alias) => tagByIdentity.set(normalizeTagName(alias), tag));
-        }
-        const generatedNames = [...new Set(analysis.tags.map(normalizeTagName).filter(Boolean))];
-        const createdTags: Tag[] = generatedNames.filter((name) => !tagByIdentity.has(name)).map((name) => ({
-          id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now,
-        }));
-        if (createdTags.length) await this.database.tags.bulkAdd(createdTags);
-        createdTags.forEach((tag) => tagByIdentity.set(tag.normalizedName, tag));
-        nextTagIds = [...new Set([...item.tagIds, ...generatedNames.flatMap((name) => tagByIdentity.get(name)?.id ?? [])])];
+        const generated = await this.resolveTagIds(analysis.tags, now);
+        nextTagIds = [...new Set([...item.tagIds, ...generated])];
       }
 
       await this.database.savedItems.update(item.id, {
@@ -917,13 +911,7 @@ export class InspirationRepository {
       const now = Date.now();
       const targets = new Set(action.kind === "join" ? action.collections : []);
       if (action.kind === "join" && action.name.trim()) targets.add((await this.createCollection(action.name)).id);
-      const tags: string[] = [];
-      if (action.kind === "tags") {
-        for (const name of new Set(action.names.map(normalizeTagName).filter(Boolean))) {
-          const existing = await db.tags.where("normalizedName").equals(name).first();
-          tags.push(existing?.id ?? await db.tags.add({ id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now }));
-        }
-      }
+      const tags = action.kind === "tags" ? await this.resolveTagIds(action.names, now) : [];
       const recount = async () => {
         for (const id of tags) await db.tags.update(id, { usageCount: await db.savedItems.where("tagIds").equals(id).count(), updatedAt: Date.now() });
       };
@@ -1090,7 +1078,6 @@ export class InspirationRepository {
         id: `demo-tag-${index}`,
         name,
         normalizedName: normalizeTagName(name),
-        aliases: [],
         usageCount: items.filter((item) => item.tags.includes(name)).length,
         createdAt: now,
         updatedAt: now,

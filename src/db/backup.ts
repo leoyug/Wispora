@@ -40,7 +40,7 @@ const backupSchema = z.object({
     sourceUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value)).optional(),
     baseUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value)).optional(),
   }).passthrough()),
-  tags: z.array(z.object({ id: z.string().min(1), name: z.string(), normalizedName: z.string().min(1), aliases: z.array(z.string()), usageCount: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
+  tags: z.array(z.object({ id: z.string().min(1), name: z.string(), normalizedName: z.string().min(1), usageCount: z.number(), createdAt: z.number(), updatedAt: z.number() })),
   savedViews: z.array(z.object({ id: z.string().min(1), name: z.string(), scope: z.enum(["all", "unprocessed", "favorites", "website", "article", "follow"]), tagIds: z.array(z.string()), isSystem: z.boolean(), sortOrder: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   tasks: z.array(z.object({ id: z.string().min(1), itemId: z.string().min(1), type: z.enum(["capture", "ai"]), status: z.enum(["pending", "running", "failed", "complete"]), attempts: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   collections: z.array(z.object({ position: z.number().optional(), pinPosition: z.number().optional(), manualItems: z.boolean().optional(), id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
@@ -94,7 +94,8 @@ export async function createBackup(database: WisporaDatabase = db) {
     exportedAt: Date.now(),
     savedItems: await Promise.all(savedItems.map(encodeCover)),
     digests: await Promise.all(digests.map(async (digest) => ({ ...digest, entries: await Promise.all(digest.entries.map(encodeCover)), retrospective: await Promise.all(digest.retrospective.map(encodeCover)) }))),
-    snapshots, tags, savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
+    // Older v1 readers require this empty field.
+    snapshots, tags: tags.map(tag => ({ ...tag, aliases: [] })), savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
     collections, collectionMemberships,
   };
 }

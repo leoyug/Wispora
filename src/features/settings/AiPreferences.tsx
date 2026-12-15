@@ -47,7 +47,7 @@ export function AiPreferences({ settings, change, preview }: {
             options={[{ id: "short", label: t("简短") }, { id: "medium", label: t("适中") }, { id: "long", label: t("详细") }]} />
         } />}
         <Switch label={t("自动生成标签")} description={t("只生成有内容依据的标签，没有合适的标签时留空。")} isSelected={p.tags} onChange={(tags) => patch({ tags })} />
-        {p.tags && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签及别名，减少近义标签。")} isSelected={p.reuse} onChange={(reuse) => patch({ reuse })} />}
+        {p.tags && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} isSelected={p.reuse} onChange={(reuse) => patch({ reuse })} />}
         <SettingsRow title={t("生成语言")} control={
           <SelectMenu<Preferences["language"]> label={t("生成语言")} value={p.language} onChange={(language) => patch({ language })}
             options={[{ value: "auto", label: t("跟随界面") }, { value: "zh-CN", label: t("简体中文") }, { value: "en-US", label: "English" }, { value: "original", label: t("原文语言") }]} />

@@ -135,6 +135,10 @@ export class WisporaDatabase extends Dexie {
         }
       });
     });
+
+    this.version(10).upgrade(async (transaction) => {
+      await transaction.table("tags").toCollection().modify({ aliases: undefined });
+    });
   }
 }
 

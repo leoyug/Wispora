@@ -46,7 +46,7 @@ export function ComponentPreview() {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState("");
   const contextTrigger = useRef<HTMLButtonElement>(null);
-  const tagsOptions = ["React", "Design", "Motion", "Type"].map((name) => ({ id: name, name, normalizedName: name.toLowerCase(), aliases: [], usageCount: 1, createdAt: 0, updatedAt: 0 }));
+  const tagsOptions = ["React", "Design", "Motion", "Type"].map((name) => ({ id: name, name, normalizedName: name.toLowerCase(), usageCount: 1, createdAt: 0, updatedAt: 0 }));
   const closeContext = () => { setContext(null); requestAnimationFrame(() => contextTrigger.current?.focus()); };
   return <div className="component-stack">
     <h3>{t("标签页示例")}</h3>

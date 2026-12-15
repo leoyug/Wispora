@@ -600,7 +600,7 @@ describe("InspirationRepository", () => {
 
     expect(await database.tags.get(ui.id)).toBeUndefined();
     expect((await database.savedItems.get(created.item.id))?.tagIds).toEqual([interfaceTag.id]);
-    expect((await database.tags.get(interfaceTag.id))?.aliases).toContain("UI");
+    expect(await database.tags.get(interfaceTag.id)).not.toHaveProperty("aliases");
     expect(await repository.renameTag(interfaceTag.id, "界面设计")).toBe("renamed");
 
     await repository.deleteSavedItem(created.item.id);
@@ -855,4 +855,31 @@ describe("0.8.5 batch operations", () => {
     await deleted.undo();
     expect(await repo.listMemberships()).toHaveLength(4);
   });
+});
+
+it("releases merged names for independent batch and manual tags", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const a = (await repo.createSavedItem({ kind: "website", url: "https://example.org/a", tags: ["UI", "界面"] })).item.id;
+  const b = (await repo.createSavedItem({ kind: "website", url: "https://example.org/b" })).item.id;
+  const source = (await repo.listTags()).find(tag => tag.name === "UI")!;
+  await repo.renameTag(source.id, "界面");
+  const target = (await repo.listTags())[0]!;
+  expect((await repo.getAiAnalysisInput(a))?.existingTags).toEqual(["界面"]);
+  const result = await repo.batch([a, b], { kind: "tags", names: ["#ＵＩ", "UI", "界面"] });
+  const fresh = (await repo.listTags()).find(tag => tag.name === "UI")!;
+  expect([source.id, target.id]).not.toContain(fresh.id);
+  expect(result.changed).toBe(2);
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([fresh.id, target.id]);
+  expect((await db.tags.get(target.id))?.usageCount).toBe(2);
+  await result.undo();
+  expect((await db.savedItems.get(a))?.tagIds).toEqual([target.id]);
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([]);
+  await repo.updateSavedItem(b, { tags: ["UI"] });
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([fresh.id]);
+  expect(await db.tags.count()).toBe(2);
+  await repo.renameTag(fresh.id, "UX");
+  await repo.updateSavedItem(a, { tags: ["界面", "UI"] });
+  expect((await repo.listTags()).find(tag => tag.name === "UI")!.id).not.toBe(fresh.id);
+  db.close();
 });

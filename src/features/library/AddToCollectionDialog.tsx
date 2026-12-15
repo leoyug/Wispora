@@ -1,3 +1,4 @@
+import { uniqueOption } from "@/src/components/ui/uniqueOption";
 import { RiFolderAddLine } from "@remixicon/react";
 import { useState } from "react";
 import type { InspirationCollection } from "@/src/domain/inspiration";
@@ -31,9 +32,13 @@ export function AddToCollectionDialog({
   const [pending, setPending] = useState(false);
 
   const save = async (draft: string) => {
-    const exact = collections.find((row) => row.name === draft);
+    const exact = uniqueOption(collections, draft);
+    if (exact === null) {
+      setError(t("有多个同名灵感集，请从列表中选择。"));
+      return;
+    }
     const ids = selected.filter((id) => !id.startsWith("new:"));
-    if (exact && !ids.includes(exact.id)) ids.push(exact.id);
+    if (exact && !ids.includes(exact)) ids.push(exact);
     const name = selected.find((id) => id.startsWith("new:"))?.slice(4) ?? (exact ? "" : draft);
     if (pending) return;
     if (counts && !name.trim() && !ids.some((id) => !initialSelection.includes(id))) {
@@ -96,7 +101,7 @@ export function AddToCollectionDialog({
                         : tf("已有 {count} 项", { count: counts.get(row.id)! })
                       : undefined,
                   }))}
-                  onChange={setSelected}
+                  onChange={(ids) => { setSelected(ids); setError(""); }}
                   autoFocus
                 />
                 {error ? (

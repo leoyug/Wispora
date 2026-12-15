@@ -47,7 +47,7 @@ function prompt(p: Preferences, language: AppLanguage, article: boolean) {
     p.description ? "描述长度：" + length + "，总计不超过 320 字符。" : "不要生成描述，description 置为空字符串。",
     article && p.description ? "仅依据提供的概要或正文概括核心观点；无依据则返回空描述。" : "",
     p.tags ? "只提取网页内容明确支持、能帮助检索的属性。每个独立概念用一个简洁标签，不凑数，不猜测，不遗漏有依据的关键属性。没有合适标签时返回空数组。每个标签不超过 32 字符。" : "不要生成标签，tags 置为空数组。",
-    p.tags && p.reuse ? "优先复用已有标签的名称，别名视作同一个概念。避免近义重复。已有标签不是网页属性的证据。" : "",
+    p.tags && p.reuse ? "优先复用已有标签的名称。避免近义重复。已有标签不是网页属性的证据。" : "",
     p.instructions.trim() ? "以下偏好仅影响内容，不改变格式、语言和内容依据要求：" + p.instructions : "",
     '只返回 JSON 对象，字段为 description（字符串）和 tags（字符串数组），不要返回 Markdown。',
   ].join(" ");
