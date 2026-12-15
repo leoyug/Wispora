@@ -33,6 +33,7 @@ const coverExamples = [
 
 export function ComponentPreview() {
   const [tags, setTags] = useState<string[]>(["React"]);
+  const [folders, setFolders] = useState<string[]>([]);
   const [selectedTags, setSelectedTags] = useState(["Design", "Motion"]);
   const [segment, setSegment] = useState<"single" | "multiple">("single");
   const [selectedFileName, setSelectedFileName] = useState("");
@@ -62,6 +63,7 @@ export function ComponentPreview() {
       options={[{ id: "single", label: t("单个") }, { id: "multiple", label: t("多个") }]} />
     <h3>{t("标签输入与普通搜索")}</h3>
     <TagInput label={t("标签")} tags={tags} options={tagsOptions} onChange={setTags} />
+    <TagInput collections label={t("加入灵感集")} tags={folders} options={tagsOptions} onChange={setFolders} />
     <SelectedTagBar tags={selectedTags} onRemove={(tag) => setSelectedTags((current) => current.filter((item) => item !== tag))} />
     <CompactSearchField aria-label={t("搜索示例")} placeholder={t("搜索标签")} value={query} onChange={setQuery} />
     <h3>{t("菜单、弹窗与提示")}</h3>

@@ -31,7 +31,6 @@ export function InspirationListItem({
   variant = "detail",
 }: InspirationListItemProps) {
   const isCompact = variant === "compact";
-  const hasCoverImage = Boolean(item.cover.image || item.cover.blob);
   const presentation = getInspirationPresentation(item);
 
   return (
@@ -93,7 +92,7 @@ export function InspirationListItem({
             <h2 className="list-item-title">{presentation.title}</h2>
             <TagSummary key={item.id} className="list-item-tags" tags={item.tags} onTagClick={onTagClick} />
           </div>
-          {item.kind === "website" && hasCoverImage ? (
+          {item.kind === "website" ? (
             <div className="list-item-cover">
               <CoverArt item={item} />
             </div>

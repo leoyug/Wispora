@@ -70,6 +70,7 @@ export function usePageOpener() {
 }
 
 interface Props {
+  preview: ReturnType<typeof import("./useStatusPreview").useStatusPreview>["preview"];
   batch: ReturnType<typeof useBatchSelection>;
   count: number;
   collections: InspirationCollection[];
@@ -80,7 +81,7 @@ interface Props {
   open: (items: LibraryItem[]) => void;
 }
 
-export function BatchToolbar({ batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
+export function BatchToolbar({ preview, batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
   const { selected, busy, setBusy } = batch;
   const [dialog, setDialog] = useState<"join" | "tags" | "delete" | null>(null);
   const [names, setNames] = useState<string[]>([]);
@@ -94,23 +95,39 @@ export function BatchToolbar({ batch, count, collections, memberships, collectio
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
+    const rollback =
+      action.kind === "read" || action.kind === "star"
+        ? preview(action.kind === "read" ? "isRead" : "isFavorite", selected, action.value)
+        : undefined;
     try {
       const result = await repo.batch(
         selected.map((row) => row.id),
         action,
       );
-      const message = action.kind === "join"
-        ? tf("新增 {added} 项，已有 {skipped} 项", { added: result.changed, skipped: result.skipped })
-        : tf(action.kind === "delete" ? "已删除 {count} 项收藏"
-          : action.kind === "archive" ? "已归档 {count} 项收藏"
-          : action.kind === "remove" ? "已从灵感集移出 {count} 项收藏"
-          : action.kind === "tags" ? "已为 {count} 项收藏添加标签"
-          : "已更新 {count} 项收藏", { count: result.changed });
+      if (!result.changed) rollback?.();
+      const message =
+        action.kind === "read"
+          ? t(action.value ? "已标为已读" : "已标为未读")
+          : action.kind === "star"
+            ? t(action.value ? "已标为星标" : "已取消星标")
+            : action.kind === "join"
+              ? tf("新增 {added} 项，已有 {skipped} 项", { added: result.changed, skipped: result.skipped })
+              : tf(
+                  action.kind === "delete"
+                    ? "已删除 {count} 项收藏"
+                    : action.kind === "archive"
+                      ? "已归档 {count} 项收藏"
+                      : action.kind === "remove"
+                        ? "已从灵感集移出 {count} 项收藏"
+                        : "已为 {count} 项收藏添加标签",
+                  { count: result.changed },
+                );
       if (result.changed)
         showUndoToast(message, {
           onUndo: async () => {
             try {
               await result.undo();
+              rollback?.();
             } catch {
               showToast(t("撤回失败"), { tone: "danger" });
             }
@@ -119,6 +136,7 @@ export function BatchToolbar({ batch, count, collections, memberships, collectio
       else showToast(message, { tone: "info" });
       close();
     } catch {
+      rollback?.();
       const error = t("操作失败，请重试");
       if (propagate) throw new Error(error);
       showToast(error, { tone: "danger" });
@@ -173,8 +191,12 @@ export function BatchToolbar({ batch, count, collections, memberships, collectio
               <RiFileCopyLine />
             </Button>
             <MenuContent aria-label={t("复制")} placement="bottom end">
-              <MenuItem onAction={() => void copy(links(selected))}>{t("复制链接")}</MenuItem>
-              <MenuItem onAction={() => void copy(links(selected, true))}>{t("复制为 Markdown")}</MenuItem>
+              <MenuItem className="copy-option" onAction={() => void copy(links(selected))}>
+                {t("复制链接")}
+              </MenuItem>
+              <MenuItem className="copy-option" onAction={() => void copy(links(selected, true))}>
+                {t("复制为 Markdown")}
+              </MenuItem>
             </MenuContent>
           </Menu>
           {button(t("加入灵感集"), <RiFolderAddLine />, () => setDialog("join"))}
@@ -219,7 +241,8 @@ export function BatchToolbar({ batch, count, collections, memberships, collectio
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (names.length) void submit({ kind: "tags", names });
+                  const draft = String(new FormData(event.currentTarget).get("draft") ?? "").trim();
+                  if (names.length || draft) void submit({ kind: "tags", names: draft ? [...names, draft] : names });
                   else showToast(t("请选择或输入标签"), { tone: "info" });
                 }}
               >
@@ -232,7 +255,7 @@ export function BatchToolbar({ batch, count, collections, memberships, collectio
                   isDisabled={busy}
                 />
                 <div className="form-dialog-body">
-                  <TagInput label={t("添加标签")} options={tags} tags={names} onChange={setNames} autoFocus />
+                  <TagInput inputName="draft" label={t("添加标签")} options={tags} tags={names} onChange={setNames} autoFocus />
                 </div>
                 <FormDialogFooter onCancel={close} submitLabel={t("添加")} isPending={busy} />
               </form>

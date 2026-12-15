@@ -13,22 +13,22 @@ import { useAppLanguage } from "@/src/i18n/useLanguage";
 
 export type RareToastType = "neutral" | "success" | "danger" | "warning" | "info" | "loading";
 
-// Keep the smooth corners of the original tile.
 const TILE = 32;
 const TILE_RADIUS = 11;
 const CARD_RADIUS = 21;
 const squircle = (width: number, height: number, cornerRadius: number) => getSvgPath({ width, height, cornerRadius, cornerSmoothing: 1 });
 const TILE_CLIP = `path('${squircle(TILE, TILE, TILE_RADIUS)}')`;
+
 function ToastIcon({ type }: { type: Exclude<RareToastType, "neutral"> }) {
   const Icon = type === "warning" ? RiAlertLine : type === "info" ? RiInformationLine : RiLoader4Line;
   return (
-    <span aria-hidden="true" className={cn("toast-icon", `toast-icon-${type}`)}
-      style={{ width: TILE, height: TILE, clipPath: TILE_CLIP }}>
+    <span aria-hidden="true" className={cn("toast-icon", `toast-icon-${type}`)} style={{ width: TILE, height: TILE, clipPath: TILE_CLIP }}>
+      <span className="toast-icon-pop" />
       <span key={type} className={cn("toast-glyph", `toast-glyph-${type}`)}>
         {type === "success" || type === "danger" ? (
           <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            {type === "success" ? <path pathLength={1} d="m5 12 4 4L19 6" /> : (
-              <><path pathLength={1} d="m6 6 12 12" /><path pathLength={1} d="M18 6 6 18" /></>
+            {type === "success" ? <path d="M5 12 9 16 19 6" /> : (
+              <><path d="M6 6 18 18" /><path d="M18 6 6 18" /></>
             )}
           </svg>
         ) : <Icon size={18} className={type === "loading" ? "toast-spinner" : undefined} />}
@@ -37,7 +37,6 @@ function ToastIcon({ type }: { type: Exclude<RareToastType, "neutral"> }) {
   );
 }
 
-// offsetWidth/Height avoid Sonner's collapsed-stack scale skewing the clip path.
 function useBoxSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });

@@ -38,6 +38,9 @@
 
 ## 批量管理与手动排序
 
+- 批量管理、标签和显示按钮共用工具栏表面与悬停状态。批量管理使用 Remix Icon `checkbox-multiple-line`。显示按钮图标跟随当前视图：卡片为 `function-line`，列表为 `list-check-2`，紧凑列表为 `list-check`。选中的视图文字使用 content-primary。排序选中与悬停均使用 content-primary 和 background-ghost-hover，勾选标记使用 action-primary。
+- 批量切换已读与星标时立即更新对应标记，写入失败后恢复。成功提示说明目标状态，保留撤回入口。
+
 - 工作台顶部筛选栏原位切换为吸顶操作栏。左侧为全选、半选与实时计数，右侧提供批量操作和退出。窄屏将操作图标移至下一行。搜索和已应用条件保留展示，暂停交互，隐藏悬浮添加。视图与排序锁定，切换侧栏范围退出。
 - 复用 CheckboxIndicator。卡片用 16px 复选框替换 favicon，选中使用 1px 外描边（border-focus → Brand 500）。列表在左侧增加独立选择列，选中时整行叠加 action-primary-tint-hover（Brand 500，10%），复选框在蒙层上方。深浅主题沿用同一配方。
 - 固定入口在侧栏「已固定」分组独立排序。总览和集内切换到手动排序后可拖动或按 Alt 加方向键调整。搜索、筛选、多选时暂停手动调整。各集分别记住顺序。

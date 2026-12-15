@@ -1,9 +1,7 @@
 import { RiFolderAddLine } from "@remixicon/react";
 import { useState } from "react";
 import type { InspirationCollection } from "@/src/domain/inspiration";
-import { Button } from "@/src/components/ui/Button";
-import { Checkbox, CheckboxField, CheckboxGroup } from "@/src/components/ui/Checkbox";
-import { Field } from "@/src/components/ui/Field";
+import { TagInput } from "@/src/components/ui/TagInput";
 import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { t, tf } from "@/src/i18n/ui";
 
@@ -28,13 +26,17 @@ export function AddToCollectionDialog({
 }: AddToCollectionDialogProps) {
   const [initialSelection] = useState(selectedIds);
   const [selected, setSelected] = useState(initialSelection);
-  const [name, setName] = useState("");
+
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const save = async () => {
+  const save = async (draft: string) => {
+    const exact = collections.find((row) => row.name === draft);
+    const ids = selected.filter((id) => !id.startsWith("new:"));
+    if (exact && !ids.includes(exact.id)) ids.push(exact.id);
+    const name = selected.find((id) => id.startsWith("new:"))?.slice(4) ?? (exact ? "" : draft);
     if (pending) return;
-    if (counts && !name.trim() && !selected.some((id) => !initialSelection.includes(id))) {
+    if (counts && !name.trim() && !ids.some((id) => !initialSelection.includes(id))) {
       setError(t("请选择或新建灵感集"));
       return;
     }
@@ -42,8 +44,8 @@ export function AddToCollectionDialog({
     setError("");
     try {
       await onSave({
-        addIds: selected.filter((id) => !initialSelection.includes(id)),
-        removeIds: initialSelection.filter((id) => !selected.includes(id)),
+        addIds: ids.filter((id) => !initialSelection.includes(id)),
+        removeIds: initialSelection.filter((id) => !ids.includes(id)),
         newName: name,
       });
       onClose();
@@ -68,7 +70,7 @@ export function AddToCollectionDialog({
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                void save();
+                void save(String(new FormData(event.currentTarget).get("draft") ?? "").trim());
               }}
             >
               <FormDialogHeader
@@ -80,40 +82,22 @@ export function AddToCollectionDialog({
                 isDisabled={pending}
               />
               <div className="form-dialog-body">
-                {collections.length ? (
-                  <CheckboxGroup label={t("已有灵感集")} value={selected} onChange={setSelected}>
-                    <div className="checkbox-group-options collection-picker-options">
-                      {collections.map((collection) => (
-                        <CheckboxField
-                          key={collection.id}
-                          value={collection.id}
-                          isDisabled={pending || (!!counts && initialSelection.includes(collection.id))}
-                        >
-                          <Checkbox>
-                            {collection.name}
-                            {counts?.has(collection.id) && (
-                              <small>
-                                {" "}
-                                ·{" "}
-                                {counts.get(collection.id) === total
-                                  ? t("已全部加入")
-                                  : tf("已有 {count} 项", { count: counts.get(collection.id)! })}
-                              </small>
-                            )}
-                          </Checkbox>
-                        </CheckboxField>
-                      ))}
-                    </div>
-                  </CheckboxGroup>
-                ) : (
-                  <p className="collection-picker-empty">{t("还没有灵感集，先新建一个。")}</p>
-                )}
-                <Field
-                  label={t("新建灵感集")}
-                  value={name}
-                  onChange={setName}
-                  placeholder={t("输入名称后保存")}
-                  autoFocus={!collections.length}
+                <TagInput
+                  collections
+                  inputName="draft"
+                  label={t("加入灵感集")}
+                  tags={selected}
+                  locked={counts ? initialSelection : undefined}
+                  options={collections.map((row) => ({
+                    ...row,
+                    hint: counts?.has(row.id)
+                      ? counts.get(row.id) === total
+                        ? t("已全部加入")
+                        : tf("已有 {count} 项", { count: counts.get(row.id)! })
+                      : undefined,
+                  }))}
+                  onChange={setSelected}
+                  autoFocus
                 />
                 {error ? (
                   <p className="form-error" role="alert">
@@ -121,7 +105,7 @@ export function AddToCollectionDialog({
                   </p>
                 ) : null}
               </div>
-              <FormDialogFooter onCancel={close} submitLabel={t("完成")} isPending={pending} />
+              <FormDialogFooter onCancel={close} submitLabel={t(counts ? "添加" : "完成")} isPending={pending} />
             </form>
           )}
         </Dialog>

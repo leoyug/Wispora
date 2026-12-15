@@ -113,7 +113,10 @@ export function DetailRelations({
                 placeholder={folders ? t("搜索灵感集") : t("搜索标签")}
                 aria-label={title}
                 onSubmit={() => {
-                  if (create) void toggle("", clean, true);
+                  if (!clean) return;
+                  const exact = matches.find((x) => x.name.toLowerCase() === clean.toLowerCase());
+                  if (exact && !exact.chosen) void toggle(exact.id, exact.name, true);
+                  else if (create) void toggle("", clean, true);
                 }}
               />
               {create && (

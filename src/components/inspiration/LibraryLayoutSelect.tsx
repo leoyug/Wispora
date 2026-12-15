@@ -1,4 +1,4 @@
-import { RiArrowDownSLine, RiCheckLine, RiLayoutGridLine, RiListCheck, RiListUnordered } from "@remixicon/react";
+import { RiArrowDownSLine, RiCheckLine, RiFunctionLine, RiListCheck, RiListCheck2 } from "@remixicon/react";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { Button } from "@/src/components/ui/Button";
 
@@ -7,10 +7,16 @@ import { t } from "@/src/i18n/ui";
 export type LibraryLayoutMode = "cards" | "list" | "compact-list";
 
 const layouts = [
-  { value: "cards", label: "卡片", Icon: RiLayoutGridLine },
-  { value: "list", label: "列表", Icon: RiListCheck },
-  { value: "compact-list", label: "紧凑列表", Icon: RiListUnordered },
+  { value: "cards", label: "卡片" },
+  { value: "list", label: "列表" },
+  { value: "compact-list", label: "紧凑列表" },
 ] as const;
+
+const layoutIcons = {
+  cards: RiFunctionLine,
+  list: RiListCheck2,
+  "compact-list": RiListCheck,
+} as const;
 
 function LayoutPreview({ mode }: { mode: LibraryLayoutMode }) {
   return (
@@ -42,14 +48,14 @@ export function LibraryLayoutSelect<T extends string>({
   options?: { value: T; label: string }[];
   onSort?: (sort: T) => void;
 }) {
-  const Icon = layouts.find((row) => row.value === value)?.Icon ?? RiLayoutGridLine;
+  const LayoutIcon = layoutIcons[value];
   return (
     <PopoverDialog
       className="display-options"
       label={t("显示")}
       trigger={
-        <Button variant="secondary" className="toolbar-trigger">
-          <Icon size={16} />
+        <Button variant="secondary" size="sm" className="toolbar-trigger display-trigger">
+          <LayoutIcon size={16} aria-hidden="true" />
           {t("显示")}
           <RiArrowDownSLine size={16} />
         </Button>
@@ -70,7 +76,13 @@ export function LibraryLayoutSelect<T extends string>({
             <>
               <p>{t("排序方式")}</p>
               {options.map((row) => (
-                <Button key={row.value} variant="ghost" aria-pressed={sort === row.value} onPress={() => onSort?.(row.value)}>
+                <Button
+                  key={row.value}
+                  className="display-sort"
+                  variant="ghost"
+                  aria-pressed={sort === row.value}
+                  onPress={() => onSort?.(row.value)}
+                >
                   {t(row.label)}
                   {sort === row.value && <RiCheckLine size={16} />}
                 </Button>

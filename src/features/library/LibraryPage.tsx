@@ -1,8 +1,9 @@
 import { BatchToolbar, links, usePageOpener } from "./BatchToolbar";
+import { useStatusPreview } from "./useStatusPreview";
 import { useBatchSelection } from "./useBatchSelection";
 import { orderControls } from "@/src/components/inspiration/orderControls";
 import { SidebarNavItem } from "@/src/components/layout/SidebarNavItem";
-import { RiAddLine, RiArchiveLine, RiFolder3Line, RiPushpinLine, RiUnpinLine, RiMoreLine, RiBookmarkFill, RiBookmarkLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiFolderAddLine, RiFolderReduceLine, RiPriceTag3Line, RiSparkling2Line, RiTextSnippet } from "@remixicon/react";
+import { RiAddLine, RiArchiveLine, RiCheckboxMultipleLine, RiFolder3Line, RiPushpinLine, RiUnpinLine, RiMoreLine, RiBookmarkFill, RiBookmarkLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiFolderAddLine, RiFolderReduceLine, RiPriceTag3Line, RiSparkling2Line, RiTextSnippet } from "@remixicon/react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
@@ -240,6 +241,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     }
     catch { return []; }
   }, [manual, memberRank, browseScope, collectionItemIds, isReadLaterView, items, query, readingStatus, resultTags, searchIndex, selectedSearchFields, selectedSearchTime, selectedType, starred, sortOrder]);
+  const { preview, display } = useStatusPreview(items);
   const hasLibraryItems = items.some((item) => !item.archivedAt);
   const hasCollectionItems = collectionItemIds ? items.some((item) => !item.archivedAt && collectionItemIds.has(item.id)) : false;
   const hasScopeItems = place.kind === "collection"
@@ -359,9 +361,20 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     await inspirationRepository.updateItemCollections(collectionTargetId, changes);
     showToast(t("已更新灵感集"), { tone: "success" });
   };
-  const toggleFavorite = useCallback((id: string) => { void inspirationRepository.toggleFavorite(id); }, []);
+  const toggleFavorite = useCallback((id: string) => {
+    const row = items.find(item => item.id === id);
+    if (!row) return;
+    const rollback = preview("isFavorite", [row], !display(row).isFavorite);
+    void inspirationRepository.toggleFavorite(id).catch(() => {
+      rollback();
+      showToast(t("操作失败，请重试"), { tone: "danger" });
+    });
+  }, [items, preview, display, showToast]);
   const toggleRead = (id: string) => {
+    const row = items.find(item => item.id === id);
+    const rollback = row && preview("isRead", [row], !display(row).isRead);
     return inspirationRepository.toggleArticleRead(id).then(() => true).catch(() => {
+      rollback?.();
       showToast(t("未能更新阅读状态，请重试。"), { tone: "danger" });
       return false;
     });
@@ -708,7 +721,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         {visibleItems.map((item) => (
           <InspirationListItem {...itemControls(item.id)}
             key={item.id}
-            item={item}
+            item={display(item)}
             variant={layoutMode === "compact-list" ? "compact" : "detail"}
             onOpen={() => prefs.action === "visit" ? visitOriginal(item.url) : openDetail(item.id)}
             onContextMenu={(event) => openItemContextMenu(event, item.id)}
@@ -722,7 +735,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {visibleItems.map((item) => (
         <InspirationCard {...itemControls(item.id)}
           key={item.id}
-          item={item}
+          item={display(item)}
           masonry
           onOpen={() => prefs.action === "visit" ? visitOriginal(item.url) : openDetail(item.id)}
           onContextMenu={(event) => openItemContextMenu(event, item.id)}
@@ -731,7 +744,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         />
       ))}
     </div>;
-  }, [batch.ids,batch.toggle,manual,canMove,activeCollection?.id,prefs.action, addTag, layoutMode, libraryReady, openDetail, openItemContextMenu, showCollections, toggleFavorite, visibleItems]);
+  }, [display,batch.ids,batch.toggle,manual,canMove,activeCollection?.id,prefs.action, addTag, layoutMode, libraryReady, openDetail, openItemContextMenu, showCollections, toggleFavorite, visibleItems]);
 
   const leaveLibraryPanel = () => {
     if (libraryPanelActive) window.location.hash = "";
@@ -783,7 +796,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         </header>
 
         {batch.active ? <div className="collection-toolbar batch-toolbar">
-          <BatchToolbar batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
+          <BatchToolbar preview={preview} batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
           {appliedFilterSummary && <div inert>{appliedFilterSummary}</div>}
         </div> : showCollections ? (
           <div className="collection-toolbar">
@@ -824,7 +837,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
                   {id:"rename",label:t("重命名"),icon:<RiEditLine size={16}/>,onAction:()=>setNameDialog({mode:"rename",id:activeCollection.id,name:activeCollection.name})},
                   {id:"delete",label:t("删除灵感集"),icon:<RiDeleteBinLine size={16}/>,danger:true,onAction:()=>setDeleteCollectionId(activeCollection.id)}
                 ]}/>}
-                <Button variant="secondary" className="toolbar-trigger batch-start" onPress={batch.enter} isDisabled={!visibleItems.length}>{t("批量管理")}</Button>
+                <Button variant="secondary" size="sm" className="toolbar-trigger batch-start" onPress={batch.enter} isDisabled={!visibleItems.length}><RiCheckboxMultipleLine size={16} aria-hidden="true" />{t("批量管理")}</Button>
                 <FacetFilter label={t("标签")} icon={<RiPriceTag3Line size={15} aria-hidden="true" />} options={allTags.map((tag) => ({ id: tag.id, label: tag.name, count: tag.usageCount }))} selectedValues={selectedTags} onChange={setSelectedTags} searchable searchPlaceholder={t("搜索标签")} />
                 <LibraryLayoutSelect<SortOrder|"manual"> value={layoutMode} onChange={setLayoutMode}
                   sort={manual?"manual":!query.trim() && sortOrder==="relevance"?"newest":sortOrder}
@@ -876,7 +889,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {nameDialog ? <CollectionNameDialog title={nameDialog.mode === "create" ? t("新建灵感集") : t("重命名灵感集")} description={nameDialog.mode === "create" ? t("创建后可以从收藏菜单把内容加进来。") : t("只更改名称，里面的收藏项保持不变。")} initialName={nameDialog.mode === "rename" ? nameDialog.name : ""} submitLabel={nameDialog.mode === "create" ? t("创建") : t("保存")} onClose={() => setNameDialog(null)} onSubmit={saveCollectionName} /> : null}
       <ConfirmDialog isOpen={Boolean(deleteCollectionId)} title={t("删除这个灵感集？")} description={t("删除只解除归属。收藏项会保留在收藏库，也可以继续留在其他灵感集里。")} confirmLabel={t("删除灵感集")} onConfirm={removeCollection} onClose={() => setDeleteCollectionId(null)} />
       {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} inCollection={inCollection} collectionItemCount={visibleCollectionCount} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds, recent) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds, recent, origin: id } : null); }} search={searchItems} ready={searchCollections ? collectionsReady && liveItems !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}
-      <DetailDialog catalog={{tags: allTags, collections, memberships}} item={selectedItem} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} previous={!!previous} following={!!following} onRemove={removeDetail} onCopy={copyLink} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
+      <DetailDialog catalog={{tags: allTags, collections, memberships}} item={selectedItem && display(selectedItem)} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} initialEditFocus={previewing ? undefined : detailIntent.editFocus} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} previous={!!previous} following={!!following} onRemove={removeDetail} onCopy={copyLink} siteItemCount={selectedSiteItemCount} onShowSite={previewing ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
       </>}
     </AppShell>
   );
