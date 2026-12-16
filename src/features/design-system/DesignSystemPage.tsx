@@ -299,6 +299,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <SidebarNavItem icon={<RiBookLine size={17} />} label={t("稍后阅读")} count={4} isActive={activePreviewDestination === "read-later"} onPress={() => setActivePreviewDestination("read-later")} />
                 <SidebarNavItem icon={<RiFolder3Line size={17} />} label={t("灵感集")} count={2} isActive={activePreviewDestination === "collections"} onPress={() => setActivePreviewDestination("collections")} />
                 <SidebarNavItem icon={<RiNewspaperLine size={17} aria-hidden="true" />} label={t("内容简报")} status={activePreviewDestination === "digests" ? undefined : t("有新简报")} isActive={activePreviewDestination === "digests"} onPress={() => setActivePreviewDestination("digests")} />
+                <SidebarNavItem icon={<RiSettings3Line size={17} aria-hidden="true" />} label={t("设置")} status={t("收藏库有变化，建议备份。")} onPress={() => showToast(t("收藏库有变化，建议备份。"))} />
               </div>
             </div>
             <PopoverDialog label={t("收藏库导航")} className="mobile-navigation-popover" trigger={<Button variant="ghost">{t("导航")}</Button>}>
@@ -307,7 +308,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                   <SidebarNavItem icon={<SidebarIcon src="/assets/sidebar/inbox.svg" />} label={t("全部")} isActive={activePreviewDestination === "library"} onPress={() => { setActivePreviewDestination("library"); close(); }} />
                   <SidebarNavItem icon={<RiFolder3Line size={17} aria-hidden="true" />} label={t("灵感集")} isActive={activePreviewDestination === "collections"} onPress={() => { setActivePreviewDestination("collections"); close(); }} />
                 </div>
-                <div className="mobile-navigation-bottom"><SidebarNavItem icon={<RiSettings3Line size={17} aria-hidden="true" />} label={t("设置")} onPress={close} /></div>
+                <div className="mobile-navigation-bottom"><SidebarNavItem icon={<RiSettings3Line size={17} aria-hidden="true" />} label={t("设置")} status={t("收藏库有变化，建议备份。")} onPress={close} /></div>
               </>}
             </PopoverDialog>
           </PreviewSection>
