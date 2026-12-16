@@ -928,3 +928,27 @@ it("restores the original middle membership when undoing a single removal", asyn
   expect(await repo.listMemberships()).toEqual(original);
   db.close();
 });
+
+it("restores the same tag in place after rename, name reuse and concurrent additions", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.org/tags", tags: ["A", "B", "C"] });
+  const ids = async () => (await db.savedItems.get(item.id))!.tagIds;
+  const original = await ids();
+  const middle = original[1]!;
+  const removal = await repo.removeItemTag(item.id, middle);
+  expect((await db.tags.get(middle))?.usageCount).toBe(0);
+  await repo.renameTag(middle, "Renamed");
+  await repo.batch([item.id], { kind: "tags", names: ["B", "D"] });
+  const additions = (await ids()).slice(2);
+  expect(additions).not.toContain(middle);
+  await removal.undo();
+  await removal.undo();
+  expect(await ids()).toEqual([...original, ...additions]);
+  expect((await db.tags.get(middle))?.usageCount).toBe(1);
+  const second = await repo.removeItemTag(item.id, middle);
+  await repo.deleteTag(middle);
+  await expect(second.undo()).rejects.toThrow("标签不存在");
+  expect((await repo.listTags()).some(tag => tag.name === "Renamed")).toBe(false);
+  db.close();
+});

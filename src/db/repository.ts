@@ -286,6 +286,36 @@ export class InspirationRepository {
     return resolved;
   }
 
+  async removeItemTag(itemId: string, tagId: string) {
+    const db = this.database;
+    const write = async (tagIds: string[]) => {
+      const now = Date.now();
+      await db.savedItems.update(itemId, { tagIds, tagsEditedAt: now, updatedAt: now });
+      const usageCount = await db.savedItems.where("tagIds").equals(tagId).count();
+      await db.tags.update(tagId, { usageCount, updatedAt: now });
+    };
+    const position = await db.transaction("rw", db.savedItems, db.tags, async () => {
+      const item = await db.savedItems.get(itemId);
+      if (!item) throw new Error("收藏项不存在");
+      const index = item.tagIds.indexOf(tagId);
+      if (index >= 0) await write(item.tagIds.filter(id => id !== tagId));
+      return index;
+    });
+    return {
+      changed: position >= 0,
+      undo: () => db.transaction("rw", db.savedItems, db.tags, async () => {
+        if (position < 0) return;
+        const item = await db.savedItems.get(itemId);
+        if (!item) throw new Error("收藏项不存在");
+        if (item.tagIds.includes(tagId)) return;
+        if (!await db.tags.get(tagId)) throw new Error("标签不存在");
+        // Insert into the latest list so unrelated edits survive undo.
+        item.tagIds.splice(position, 0, tagId);
+        await write(item.tagIds);
+      }),
+    };
+  }
+
   async renameTag(tagId: string, name: string) {
     const normalizedName = normalizeTagName(name);
     if (!normalizedName) throw new Error("标签名称不能为空");

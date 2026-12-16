@@ -29,10 +29,10 @@ export function DetailRelations({
 }) {
   const { tags, collections, memberships } = catalog;
   const data = useMemo(() => {
-    if (!folders) return tags.map(({ name }) => ({ id: name, name, chosen: item.tags.includes(name) }));
+    if (!folders) return tags.map(({ id, name }) => ({ id, name, chosen: item.tagIds.includes(id) }));
     const selected = new Set(memberships.filter((m) => m.itemId === item.id).map((m) => m.collectionId));
     return collections.map(({ id, name }) => ({ id, name, chosen: selected.has(id) }));
-  }, [folders, item.id, item.tags, tags, collections, memberships]);
+  }, [folders, item.id, item.tagIds, tags, collections, memberships]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -45,41 +45,30 @@ export function DetailRelations({
   useEffect(() => {
     if (open) root.current?.querySelector("button")?.click();
   }, [open]);
-  async function change(id: string, name: string, add: boolean) {
-    if (folders && !add) return repo.batch([item.id], { kind: "remove", collectionId: id });
-    if (folders)
-      await repo.updateItemCollections(item.id, {
-        addIds: id ? [id] : [],
-        removeIds: [],
-        newName: id ? "" : name,
-      });
-    else {
-      const current = await repo.getSavedItem(item.id);
-      if (!current) return;
-      const names = new Map((await repo.listTags()).map((tag) => [tag.id, tag.name]));
-      const tags = current.tagIds.flatMap((key) => names.get(key) ?? []);
-      await repo.updateSavedItem(item.id, { tags: add ? [...new Set([...tags, name])] : tags.filter((tag) => tag !== name) });
-    }
-  }
   async function toggle(id: string, name: string, add: boolean) {
     if (busy) return;
     setBusy(true);
     try {
-      const removal = await change(id, name, add);
-      if (removal && !removal.changed) return;
-      if (!add)
-        showUndoToast(folders ? t("已移出灵感集") : t("已移除标签"), {
-          subject: name,
-          onUndo: async () => {
-            try {
-              if (removal) await removal.undo();
-              else await change(id, name, true);
-            } catch {
-              showToast(t("撤回失败，请稍后重试"), { tone: "danger" });
-            }
-          },
-        });
-      else setQuery("");
+      if (add) {
+        if (folders) await repo.updateItemCollections(item.id, { addIds: id ? [id] : [], removeIds: [], newName: id ? "" : name });
+        else await repo.batch([item.id], { kind: "tags", names: [name] });
+        setQuery("");
+        return;
+      }
+      const removal = folders
+        ? await repo.batch([item.id], { kind: "remove", collectionId: id })
+        : await repo.removeItemTag(item.id, id);
+      if (!removal.changed) return;
+      showUndoToast(folders ? t("已移出灵感集") : t("已移除标签"), {
+        subject: name,
+        onUndo: async () => {
+          try {
+            await removal.undo();
+          } catch {
+            showToast(t("撤回失败，请稍后重试"), { tone: "danger" });
+          }
+        },
+      });
     } catch (error) {
       showToast(error instanceof Error ? t(error.message) : t("保存失败，请稍后重试。"), { tone: "danger" });
     } finally {
@@ -87,6 +76,8 @@ export function DetailRelations({
       input.current?.focus({ preventScroll: true });
     }
   }
+  const chosen = data.filter(x => x.chosen);
+  if (!folders) chosen.sort((a, b) => item.tagIds.indexOf(a.id) - item.tagIds.indexOf(b.id));
   return (
     <section className="wd-relations" ref={root}>
       <header>
@@ -142,9 +133,7 @@ export function DetailRelations({
         </PopoverDialog>
       </header>
       <div className="wd-badges">
-        {data
-          .filter((x) => x.chosen)
-          .map((x) => (
+        {chosen.map((x) => (
             <Badge
               key={x.id}
               variant={folders ? "neutral" : "accent"}
