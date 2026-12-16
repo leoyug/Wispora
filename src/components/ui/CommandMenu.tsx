@@ -1,4 +1,4 @@
-import { RiSearchLine } from "@remixicon/react";
+import { SearchIcon } from "@/src/components/ui/icons";
 import { createContext, useContext, useEffect, useRef, type ComponentProps, type KeyboardEventHandler, type ReactNode, type Ref } from "react";
 import { Autocomplete, AutocompleteStateContext, Collection, MenuSection, Header, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuStateContext, Text, type AutocompleteProps, type MenuProps } from "react-aria-components";
 import { CollectionRendererContext, DefaultCollectionRenderer, type CollectionRenderer } from "react-aria-components/CollectionBuilder";
@@ -52,7 +52,7 @@ export function CommandMenuSearch({ label, placeholder, clearLabel, onClear, inp
   const state = useContext(AutocompleteStateContext);
   return (
     <SearchField className="command-menu-search" aria-label={label} autoFocus>
-      <RiSearchLine size={20} aria-hidden="true" />
+      <SearchIcon size={22} aria-hidden="true" />
       <SearchInput ref={inputRef} placeholder={placeholder} autoComplete="off" spellCheck={false} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} />
       {state?.inputValue ? <SearchClearButton slot={null} aria-label={clearLabel} onPress={onClear} /> : null}
       {actions}
@@ -126,8 +126,14 @@ const renderer: CollectionRenderer = {
     }, [state, isPending, preferredFocusId, focusRequest, props.scrollRef]);
     const focusedKey = state?.selectionManager.focusedKey;
     useEffect(() => {
-      if (focusedKey != null) onActiveChange?.(String(focusedKey));
-    }, [focusedKey, onActiveChange]);
+      if (focusedKey == null) return;
+      const list = props.scrollRef?.current;
+      const key = String(focusedKey);
+      // Keep the last virtual selection visible while the app is inactive.
+      list?.querySelector("[data-last-active]")?.removeAttribute("data-last-active");
+      list?.querySelector(`[data-command-key="${CSS.escape(key)}"]`)?.setAttribute("data-last-active", "");
+      onActiveChange?.(key);
+    }, [focusedKey, onActiveChange, props.scrollRef]);
     return <DefaultCollectionRenderer.CollectionRoot {...props} />;
   },
   CollectionBranch: DefaultCollectionRenderer.CollectionBranch,

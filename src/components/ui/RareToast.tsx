@@ -2,9 +2,9 @@
  * Adapted from Rare UI Toast — https://rareui.com
  * Copyright (c) 2026 Swami Malode.
  * MIT + Commons Clause + Attribution; see docs/licenses/rare-ui.txt.
- * Wispora adaptation: semantic tokens, Remix icons and accessible actions.
+ * Wispora adaptation: semantic tokens, Kubai Line icons and accessible actions.
  */
-import { RiAlertLine, RiCloseLine, RiInformationLine, RiLoader4Line } from "@remixicon/react";
+import { CheckIcon, CloseIcon, InfoCircleIcon, LoaderIcon, WarningIcon } from "@/src/components/ui/icons";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getSvgPath } from "figma-squircle";
 import { cn } from "@/src/lib/cn";
@@ -19,20 +19,23 @@ const CARD_RADIUS = 21;
 const squircle = (width: number, height: number, cornerRadius: number) => getSvgPath({ width, height, cornerRadius, cornerSmoothing: 1 });
 const TILE_CLIP = `path('${squircle(TILE, TILE, TILE_RADIUS)}')`;
 
+const toastIcons = {
+  success: CheckIcon,
+  danger: CloseIcon,
+  warning: WarningIcon,
+  info: InfoCircleIcon,
+  loading: LoaderIcon,
+};
+
 function ToastIcon({ type }: { type: Exclude<RareToastType, "neutral"> }) {
-  const Icon = type === "warning" ? RiAlertLine : type === "info" ? RiInformationLine : RiLoader4Line;
+  const Icon = toastIcons[type];
   return (
     <span aria-hidden="true" className={cn("toast-icon", `toast-icon-${type}`)} style={{ width: TILE, height: TILE, clipPath: TILE_CLIP }}>
-      <span className="toast-icon-pop" />
-      <span key={type} className={cn("toast-glyph", `toast-glyph-${type}`)}>
-        {type === "success" || type === "danger" ? (
-          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            {type === "success" ? <path d="M5 12 9 16 19 6" /> : (
-              <><path d="M6 6 18 18" /><path d="M18 6 6 18" /></>
-            )}
-          </svg>
-        ) : <Icon size={18} className={type === "loading" ? "toast-spinner" : undefined} />}
-      </span>
+      <Icon
+        size={22}
+        strokeWidth={type === "success" || type === "danger" ? 2.5 : 2}
+        className={type === "loading" ? "toast-spinner" : undefined}
+      />
     </span>
   );
 }
@@ -110,7 +113,7 @@ export function RareToastCard({ id, type, title, description, action, shortcut, 
           </button> : null}
         </div>
       </div>
-      <button type="button" className="toast-close" aria-label={t("关闭通知")} onClick={onDismiss}><RiCloseLine size={14} /></button>
+      <button type="button" className="toast-close" aria-label={t("关闭通知")} onClick={onDismiss}><CloseIcon size={16} /></button>
     </div>
   );
 }

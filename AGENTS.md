@@ -2,6 +2,10 @@
 
 ## 版本开发与跨对话交接
 
+### 版本分支与合并
+
+每个新版本先获取远端最新提交，从最新的 `origin/main` 创建独立的 `codex/` 版本分支。完成后提交并推送该分支，创建以 `main` 为目标的 PR。合并前核对版本范围、检查结果和目标分支，合并后确认远端 `main` 已包含版本提交。下一个版本继续从更新后的主分支开始。
+
 ### 开始或恢复开发
 
 1. 每次开启新对话、上下文压缩后恢复、切换任务或收到排期变更时，先运行 `git status -sb` 和 `git log -3 --oneline`，核对分支、最近提交及未提交改动。读取当前工作区的 `HANDOFF.md`、`WISPORA-NEXT.md`、`package.json`、`CHANGELOG.md` 和下方项目文档。留意新建但尚未跟踪的文件。
@@ -65,9 +69,9 @@ src/
 2. **UI 原语层**：`src/components/ui/` 优先从 Intent UI registry 按需复制并按项目 token 定制；Intent UI 以 React Aria Components 为交互基础。基础组件负责键盘交互、焦点、状态与通用 variant，不包含业务文案。
 3. **领域组件层**：`src/components/inspiration/` 等目录组合 UI 原语与领域模型，形成可在多个 feature 中复用的卡片、封面和状态展示。
 
-通用界面图标统一来自 `@remixicon/react`，禁止混用其他图标库；优先使用 `Line` 图标，明确的选中或收藏状态可使用 `Fill` 图标。站点 favicon 与内容封面不属于通用图标，应使用设计稿或收藏数据提供的真实资源，并放入 `public/assets/` 或后续的持久化资源层。
+通用界面图标统一来自 `kubai-icons-react/line`，禁止混用其他图标库。站点 favicon 与内容封面不属于通用图标，应使用设计稿或收藏数据提供的真实资源，并放入 `public/assets/` 或后续的持久化资源层。
 
-工作台侧栏是例外：导航图标使用 `public/assets/sidebar/` 中从 Figma `V0.1.1` 导出的原始 SVG，并统一通过 `SidebarIcon` 渲染。不得用相似 Remix 图标替换这些已确认的品牌界面资产。
+工作台侧栏导航与设计系统预览统一使用 Kubai Line。保留 `public/assets/sidebar/` 中的 Figma 原始 SVG，品牌资产仍按原稿使用。
 
 所有界面文字统一使用 `--font-system` 系统无衬线字体栈，由操作系统选择中英文及数字字体；禁止加载自定义字体、按 Unicode 范围拆分字体或手动映射本地字重。字号保持语义 token，字重只使用 300 / 400 / 500，其中 500 用于页面主标题、卡片标题和设置内容区分组标题。侧栏分组标题使用 400 字重。品牌字标继续使用已确认的轮廓 SVG。标签必须通过共享 `Badge` 组件渲染，不显示 `#` 前缀，并使用设计系统的 `tag-text` / `tag-surface` token。侧栏选中态复用同一组标签色，禁止页面内自行写近似橙色。
 
@@ -88,7 +92,7 @@ src/
 - 先查找 `src/components/ui/`、`src/components/layout/`、对应领域组件目录和相邻 feature。
 - 现有组件不能满足需求时，先查询 Intent UI 当前版本的 registry；存在对应组件时复制源码并按 Wispora 的语义 token 定制，不得跳过 Intent UI 直接从 React Aria 原语重新设计同类组件。
 - `features/`、`entrypoints/` 与领域组件不得直接导入 `react-aria-components`；React Aria import 只允许出现在 `src/components/ui/` 的 Intent UI 适配层。若业务需要新交互，先把对应原语收口为共享组件。
-- 复制 Intent UI 组件时保留其组件分层、slot、受控状态和可访问性行为；视觉类名改用现有语义 token。Intent UI 示例中的 Heroicons 必须替换为项目统一的 Remix Icon，不得引入第二套图标依赖。
+- 复制 Intent UI 组件时保留其组件分层、slot、受控状态和可访问性行为；视觉类名改用现有语义 token。Intent UI 示例中的 Heroicons 必须替换为项目统一的 Kubai Line，不得引入第二套图标依赖。
 - 如果已有组件可以通过 `props`、`variant`、`size`、`slot` 或 `className` 扩展，应优先扩展现有组件，而不是重新创建相似组件。
 - 页面不得复制按钮、输入框、卡片、标签、状态、Modal 等基础样式。
 - 多选条件筛选统一复用 `src/components/ui/FacetFilter.tsx`；页面只提供选项、数量与筛选状态，不自行复制筛选浮层、搜索框或勾选行样式。

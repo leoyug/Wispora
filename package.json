@@ -8,7 +8,7 @@
   "bugs": {
     "url": "https://github.com/leoyug/Wispora/issues"
   },
-  "version": "0.8.5",
+  "version": "0.8.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,7 +25,7 @@
   "dependencies": {
     "@lisse/react": "^0.7.2",
     "@mozilla/readability": "^0.6.0",
-    "@remixicon/react": "^4.9.0",
+    "@zip.js/zip.js": "^2.27.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cube-motion": "^0.1.0",
@@ -33,6 +33,7 @@
     "dexie-react-hooks": "^4.4.0",
     "dompurify": "^3.4.15",
     "figma-squircle": "^1.1.0",
+    "kubai-icons-react": "0.24.2",
     "minisearch": "^7.2.0",
     "motion": "^14.9.0",
     "react": "^19.2.8",

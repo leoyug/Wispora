@@ -1,14 +1,14 @@
+import { contentKindIcons } from "@/src/components/inspiration/InspirationSourceIcon";
+import { ReadStatusIcon } from "@/src/components/inspiration/ReadStatusButton";
 import {
-  RiBookLine,
-  RiBookOpenLine,
-  RiImageLine,
-  RiArrowLeftSLine,
-  RiArrowRightSLine,
-  RiArrowRightUpLine,
-  RiCloseLine,
-  RiFileCopyLine,
-  RiSideBarLine,
-} from "@remixicon/react";
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  ImageIcon,
+  SidebarIcon,
+} from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { useDeferredValue, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
@@ -54,7 +54,6 @@ interface Props {
   returnToSearch?: boolean;
   initialMode?: "details" | "snapshot";
   initialEditing?: boolean;
-  initialEditFocus?: "tags";
 }
 type Active = Props & { item: LibraryItem };
 const narrow = "(max-width: 767px)";
@@ -227,7 +226,6 @@ function Detail({
   following,
   initialMode,
   initialEditing,
-  initialEditFocus,
   positions,
   small,
   expanded,
@@ -265,7 +263,7 @@ function Detail({
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [failed, fail] = useState(false);
-  const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing && !initialEditFocus ? "title" : null);
+  const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
   const [savingDraft, setSavingDraft] = useState(false);
   const [error, report] = useState("");
@@ -565,7 +563,7 @@ function Detail({
         isDisabled={!previous || zoomed}
         onPress={() => void step(-1)}
       >
-        <RiArrowLeftSLine size={18} />
+        <ChevronLeftIcon size={20} />
       </Button>
       <Button
         variant="ghost"
@@ -575,7 +573,7 @@ function Detail({
         isDisabled={!following || zoomed}
         onPress={() => void step(1)}
       >
-        <RiArrowRightSLine size={18} />
+        <ChevronRightIcon size={20} />
       </Button>
     </>
   );
@@ -591,13 +589,13 @@ function Detail({
         }
       }}
     >
-      <RiCloseLine size={18} />
+      <CloseIcon size={20} />
     </Button>
   );
   const picker = (
     <Tooltip content={t("点击选择图片，或在详情中按 ⌘V / Ctrl+V 粘贴图片")} placement="top">
       <FilePickerButton accept="image/*" variant="ghost" className="toolbar-trigger select-menu-trigger" onSelect={addCover}>
-        <RiImageLine size={14} />{cover ? t("更换封面") : t("添加封面")}
+        <ImageIcon className="wd-cover-icon" size={18} />{cover ? t("更换封面") : t("添加封面")}
       </FilePickerButton>
     </Tooltip>
   );
@@ -680,7 +678,7 @@ function Detail({
               </div>
               <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
                 {t("访问主页")}
-                <RiArrowRightUpLine size={16} />
+                <ExternalLinkIcon size={18} />
               </a>
             </div>
           </div>
@@ -721,7 +719,7 @@ function Detail({
         <div inert={blocked} className="wd-controls">
           {exit}
           <Button size="icon" variant="ghost" aria-label={t("展开信息")} onPress={() => expand(true)}>
-            <RiSideBarLine size={18} />
+            <SidebarIcon size={20} />
           </Button>
           {nav}
         </div>
@@ -739,7 +737,7 @@ function Detail({
                 if (await save()) expand(false);
               }}
             >
-              <RiSideBarLine size={18} />
+              <SidebarIcon size={20} />
             </Button>
           )}
           {nav}
@@ -791,14 +789,14 @@ function Detail({
           <div className="wd-actions">
             <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
               {article ? t("打开原文") : follow ? t("访问主页") : t("打开网页")}
-              <RiArrowRightUpLine size={16} />
+              <ExternalLinkIcon size={18} />
             </a>
             <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} />
             <Button variant="ghost" size="icon" aria-label={t("复制链接")} onPress={() => onCopy(item.url)}>
-              <RiFileCopyLine size={16} />
+              <CopyIcon size={18} />
             </Button>
           </div>
-          <DetailRelations catalog={catalog} item={item} open={initialEditFocus === "tags"} />
+          <DetailRelations catalog={catalog} item={item} />
           <DetailRelations catalog={catalog} item={item} folders />
           <div className="wd-meta">
             <div>
@@ -806,11 +804,9 @@ function Detail({
               <SelectMenu<SavedItemKind>
                 label={t("内容类型")}
                 value={item.kind}
-                options={[
-                  { value: "website", label: t("网站") },
-                  { value: "article", label: t("文章") },
-                  { value: "follow", label: t("关注源") },
-                ]}
+                options={Object.entries(contentKindIcons).map(([value, [Icon, label]]) => ({
+                  value: value as SavedItemKind, label: t(label), icon: <Icon size={16} aria-hidden="true" />,
+                }))}
                 onChange={(kind) => { if (kind !== item.kind) ask(kind); }}
               />
             </div>
@@ -821,7 +817,7 @@ function Detail({
                   aria-label={isRead ? t("标为未读") : t("标为已读")}
                   onPress={() => void toggleReading()}
                 >
-                  {isRead ? <RiBookLine size={14} /> : <RiBookOpenLine size={14} />}
+                  <ReadStatusIcon isRead={isRead} size={17} />
                   {isRead ? t("已读") : t("未读")}
                 </Button>
               </div>
@@ -848,7 +844,7 @@ function Detail({
             <img alt={image.alt} src={image.currentSrc || image.src} />
           </DetailImage>
           <Button size="icon" aria-label={t("关闭大图")} onPress={back}>
-            <RiCloseLine size={18} />
+            <CloseIcon size={20} />
           </Button>
         </div>
       )}

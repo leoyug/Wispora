@@ -1,6 +1,6 @@
 import type { LibraryItem } from "@/src/domain/inspiration";
 
-function sameContent(a: LibraryItem, b: LibraryItem) {
+export function sameContent(a: LibraryItem, b: LibraryItem) {
   // Dexie produces fresh objects, including blobs, for each live query.
   // Cover replacements update the item's revision even for same-size files.
   return a.id === b.id && a.updatedAt === b.updatedAt &&

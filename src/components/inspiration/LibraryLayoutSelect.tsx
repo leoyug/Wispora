@@ -1,4 +1,4 @@
-import { RiArrowDownSLine, RiCheckLine, RiFunctionLine, RiListCheck, RiListCheck2 } from "@remixicon/react";
+import { CheckIcon, ChevronDownIcon, GridIcon, ListIcon, LayoutListIcon } from "@/src/components/ui/icons";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { Button } from "@/src/components/ui/Button";
 
@@ -13,9 +13,9 @@ const layouts = [
 ] as const;
 
 const layoutIcons = {
-  cards: RiFunctionLine,
-  list: RiListCheck2,
-  "compact-list": RiListCheck,
+  cards: GridIcon,
+  list: LayoutListIcon,
+  "compact-list": ListIcon,
 } as const;
 
 function LayoutPreview({ mode }: { mode: LibraryLayoutMode }) {
@@ -55,9 +55,9 @@ export function LibraryLayoutSelect<T extends string>({
       label={t("显示")}
       trigger={
         <Button variant="secondary" size="sm" className="toolbar-trigger display-trigger">
-          <LayoutIcon size={16} aria-hidden="true" />
+          <LayoutIcon trigger="parent" size={20} aria-hidden="true" />
           {t("显示")}
-          <RiArrowDownSLine size={16} />
+          <ChevronDownIcon className="facet-filter-chevron" size={16} aria-hidden="true" />
         </Button>
       }
     >
@@ -74,7 +74,7 @@ export function LibraryLayoutSelect<T extends string>({
           </div>
           {options && (
             <>
-              <p>{t("排序方式")}</p>
+              <p>{t("排序")}</p>
               {options.map((row) => (
                 <Button
                   key={row.value}
@@ -84,7 +84,7 @@ export function LibraryLayoutSelect<T extends string>({
                   onPress={() => onSort?.(row.value)}
                 >
                   {t(row.label)}
-                  {sort === row.value && <RiCheckLine size={16} />}
+                  {sort === row.value && <CheckIcon size={18} />}
                 </Button>
               ))}
             </>

@@ -1,4 +1,4 @@
-import { RiCloseCircleFill, RiCloseLine, RiSearchLine } from "@remixicon/react";
+import { CircleCrossIcon, CloseIcon, SearchIcon } from "@/src/components/ui/icons";
 import { Button } from "./Button";
 import { t } from "@/src/i18n/ui";
 import { forwardRef, useId, useRef, type RefObject, type ComponentProps } from "react";
@@ -15,7 +15,7 @@ SearchInput.displayName = "SearchInput";
 
 export function SearchClearButton({ className, ...props }: Omit<ComponentProps<typeof Button>, "children" | "size" | "variant">) {
   return <Button {...props} variant="ghost" size="icon" className={className ? `search-clear-button ${className}` : "search-clear-button"}>
-    <RiCloseCircleFill size={18} aria-hidden="true" />
+    <CircleCrossIcon variant="fill" size={18} aria-hidden="true" />
   </Button>;
 }
 
@@ -33,8 +33,8 @@ export function CompactSearchField({ value, onChange, placeholder, clearLabel, i
   const inputId = useId();
   const resolvedInputRef = inputRef ?? localInputRef;
   return <SearchField {...props} className={className} value={value} onChange={onChange}>
-    <label className="compact-search-icon" htmlFor={inputId}><RiSearchLine size={iconSize} aria-hidden="true" /></label>
+    <label className="compact-search-icon" htmlFor={inputId}><SearchIcon size={iconSize} aria-hidden="true" /></label>
     <SearchInput id={inputId} ref={resolvedInputRef} autoFocus={autoFocus} placeholder={placeholder} />
-    {value ? <Button size="icon" variant="ghost" aria-label={clearLabel ?? t("清空搜索")} onPress={() => { onChange(""); resolvedInputRef.current?.focus(); }}><RiCloseLine size={iconSize} aria-hidden="true" /></Button> : null}
+    {value ? <Button size="icon" variant="ghost" aria-label={clearLabel ?? t("清空搜索")} onPress={() => { onChange(""); resolvedInputRef.current?.focus(); }}><CloseIcon size={iconSize} aria-hidden="true" /></Button> : null}
   </SearchField>;
 }

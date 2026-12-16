@@ -1,4 +1,5 @@
-import { RiFolder3Line, RiHistoryLine, RiSearchLine, RiFilter3Line } from "@remixicon/react";
+import { BrandLogo } from "@/src/components/brand/BrandLogo";
+import { AdjustIcon, FolderIcon, RecentIcon, SearchIcon } from "@/src/components/ui/icons";
 import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import type { InspirationCollection, LibraryItem } from "@/src/domain/inspiration";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
@@ -7,8 +8,6 @@ import { Button } from "@/src/components/ui/Button";
 import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuKeyboardHints, CommandMenuLabel, CommandMenuList, CommandMenuSearch, CommandMenuSection } from "@/src/components/ui/CommandMenu";
 import { FacetFilter } from "@/src/components/ui/FacetFilter";
 import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/ToggleGroup";
-import { KeyboardShortcut } from "@/src/components/ui/KeyboardShortcut";
-import { primaryModifier } from "@/src/lib/platform";
 import { t, tf } from "@/src/i18n/ui";
 import { selectSearchPreview, highlightSearchText } from "@/src/search/librarySearch";
 import { expandSearchFields, hasSearchResultIntent, indexedSearchFields, readSearchFields, readSearchScope, searchFieldLabels, searchScopes, searchTimeLabels, searchTimeRanges, scopeLabels, type LibraryQuery, type SearchScope, type SearchTimeRange } from "@/src/search/searchQuery";
@@ -49,7 +48,19 @@ export const collectionSearchPlaceholder = (searchingCollections: boolean) =>
 
 const kindLabels = { website: "网站", article: "文章", follow: "关注源" } as const;
 function Highlight({ text, terms }: { text: string; terms: readonly string[] }) {
-  return highlightSearchText(text, terms).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text);
+  const parts = highlightSearchText(text, terms);
+  const hit = parts.findIndex((part) => part.match);
+  const match = parts[hit];
+  if (!match) return text;
+  return (
+    <span className="search-hit">
+      {hit > 0 && <span className="search-hit-before"><bdi>{parts[0]?.text}</bdi></span>}
+      <mark>{match.text}</mark>
+      <span className="search-hit-after">
+        {parts.slice(hit + 1).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text)}
+      </span>
+    </span>
+  );
 }
 
 export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fixedScope = "all", collectionsScope = false, inCollection = false, collectionItemCount, onOpenCollection, onDraftChange, onClose, onSubmit, onPreview, search, ready, onRetry, tags, libraryEmpty = false, position, historyRepository = searchHistoryRepository }: LibrarySearchDialogProps) {
@@ -74,9 +85,10 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
   const previewItems = searchingCollections ? (collections ?? []).slice(0, 8) : selectSearchPreview(items, showResults);
   const recentSearches = !showResults && !draft.filtersOpen && !failed ? history.slice(0, 3).map((entry) => ({ ...entry, id: `history:${JSON.stringify([entry.query, entry.scope, entry.fields, entry.tagIds, entry.timeRange, entry.starred, entry.readingStatus])}` })) : [];
   const resultCount = searchingCollections ? collections?.length ?? 0 : items.length;
-  const focusId = [...recentSearches, ...previewItems].some((item) => item.id === position.current.activeId) ? position.current.activeId : recentSearches[0]?.id ?? previewItems[0]?.id;
-  const focusRequest = `${query}:${draft.immediateRevision}:${[...recentSearches, ...previewItems].map((item) => item.id).join(",")}:${draft.filtersOpen}`;
-  const modifier = primaryModifier();
+  const showAll = showResults && ready && !pending && !failed && !draft.filtersOpen && resultCount > 0;
+  const allLabel = tf("查看全部 {count} 条结果", { count: resultCount });
+  const focusId = [...recentSearches, ...previewItems].some((item) => item.id === position.current.activeId) ? position.current.activeId : showAll ? "action:all" : recentSearches[0]?.id ?? previewItems[0]?.id;
+  const focusRequest = `${showAll}:${query}:${draft.immediateRevision}:${[...recentSearches, ...previewItems].map((item) => item.id).join(",")}:${draft.filtersOpen}`;
   const onActiveChange = useCallback((id: string) => { position.current.activeId = id; }, [position]);
   const restoredScroll = useRef(false);
   const initialScroll = useRef(position.current.scrollTop);
@@ -161,13 +173,13 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
       }
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (draft.filtersOpen) showFilters(false); else onClose(); return; }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); event.stopPropagation(); inputRef.current?.focus(); return; }
-      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); event.stopPropagation(); if (draft.filtersOpen) showFilters(false, true); else submit(); return; }
+      if (draft.filtersOpen && (event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); event.stopPropagation(); showFilters(false, true); return; }
       if (event.target === inputRef.current && event.key === "Enter") {
         if (draft.filtersOpen) { event.preventDefault(); event.stopPropagation(); showFilters(false, true); }
         else if (pending || failed) { event.preventDefault(); event.stopPropagation(); }
       }
     }}>
-      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><RiFilter3Line size={16} aria-hidden="true" />{t("筛选")}</Button>} />
+      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><AdjustIcon size={18} aria-hidden="true" />{t("筛选")}</Button>} />
       <div className="command-menu-body" ref={listRef} onScroll={(event) => { if (restoredScroll.current && event.target === event.currentTarget) position.current.scrollTop = event.currentTarget.scrollTop; }} aria-busy={pending}>
         <p className="search-scope-note">{tf("搜索范围：{scope}", { scope: rangeLabel })}</p>
         {draft.filtersOpen ? <div className="search-filter-panel" id={filterId}>
@@ -191,14 +203,15 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           {!searchingCollections ? <ToggleGroup label={t("搜索字段")} labelIcon={<searchFilterIcons.field size={14} aria-hidden="true" />} aria-describedby={`${filterId}-help`} selectionMode="multiple" selectedKeys={selectedFields} onSelectionChange={(keys) => change({ fields: readSearchFields([...keys]) })}>{indexedSearchFields.map((field) => <ToggleGroupItem key={field} id={field}>{t(searchFieldLabels[field])}</ToggleGroupItem>)}</ToggleGroup> : null}
         </div> : <>
           {conditions.length ? <section className="search-condition-summary" aria-label={t("当前搜索条件")}><p>{tf("筛选条件 {count}", { count: conditions.length })}</p><div className="search-condition-chips">{conditions.map((condition) => <Badge key={condition.id} variant="choice" removable onPress={() => { condition.remove(); requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true })); }} aria-label={tf("移除条件 {name}", { name: condition.label })}>{condition.label}</Badge>)}</div></section> : null}
-          {!ready || pending || failed || showResults ? <div className="command-menu-status" role="status" aria-live="polite">{!ready ? t("正在准备本地搜索…") : pending ? t("正在更新…") : failed ? t("本地搜索暂时不可用") : tf("共 {count} 条结果 · 最多预览 8 条", { count: resultCount })}</div> : null}
+          {!ready || pending || failed || (showResults && !showAll) ? <div className="command-menu-status" role="status" aria-live="polite">{!ready ? t("正在准备本地搜索…") : pending ? t("正在更新…") : failed ? t("本地搜索暂时不可用") : tf("共 {count} 条结果 · 最多预览 8 条", { count: resultCount })}</div> : null}
           {draft.fields.length === 1 && draft.fields[0] === "snapshotText" ? <p className="search-snapshot-note">{t("仅搜索已保存的正文快照")}</p> : null}
           {failed ? <div className="command-menu-empty"><p>{t("本地搜索暂时不可用")}</p><span>{t("请重试，或返回工作台继续浏览。")}</span><Button variant="secondary" size="sm" onPress={() => { if (onRetry) onRetry(); else runNow(); }}>{t("重试")}</Button></div> : <>
             {!showResults && recentSearches.length ? <div className="search-history"><div className="search-group-heading"><h3>{t("最近搜索")}</h3><Button variant="ghost" size="sm" onPress={() => { void clearHistory(); }}>{t("清空最近搜索")}</Button></div>{historyError ? <p role="status" className="search-filter-help">{t("最近搜索未能清空，请重试。")}</p> : null}</div> : null}
-            {!pending && !previewItems.length && !recentSearches.length ? <div className="command-menu-empty"><RiSearchLine size={28} aria-hidden="true" /><p>{searchingCollections ? t("没有找到匹配的灵感集") : libraryEmpty ? t("还没有收藏项") : showResults ? t("没有找到匹配的收藏项") : t("开始查找收藏项")}</p><span>{searchingCollections ? t("换一个灵感集名称，或调整时间筛选。") : showResults ? t("换一个关键词，或调整搜索范围和字段。") : t("搜索名称、描述、域名、标签或已保存的正文。")}</span>{showResults && conditions.length ? <Button variant="secondary" size="sm" onPress={reset}>{t("清空筛选")}</Button> : null}</div> : null}
+            {!pending && !previewItems.length && !recentSearches.length ? <div className="command-menu-empty"><SearchIcon size={28} aria-hidden="true" /><p>{searchingCollections ? t("没有找到匹配的灵感集") : libraryEmpty ? t("还没有收藏项") : showResults ? t("没有找到匹配的收藏项") : t("开始查找收藏项")}</p><span>{searchingCollections ? t("换一个灵感集名称，或调整时间筛选。") : showResults ? t("换一个关键词，或调整搜索范围和字段。") : t("搜索名称、描述、域名、标签或已保存的正文。")}</span>{showResults && conditions.length ? <Button variant="secondary" size="sm" onPress={reset}>{t("清空筛选")}</Button> : null}</div> : null}
           </>}
         </>}
         <CommandMenuList style={{ display: !draft.filtersOpen && !failed && (recentSearches.length || previewItems.length) ? undefined : "none" }} aria-label={t("搜索收藏")} preferredFocusId={focusId} focusRequest={focusRequest} onActiveChange={onActiveChange} onAction={(key) => {
+          if (showAll && key === "action:all") { submit(); return; }
           const entry = recentSearches.find((item) => item.id === key);
           if (entry) { change({ query: entry.query, fields: entry.fields, scope: canChooseType ? readSearchScope(entry.scope) : "all", tagIds: entry.tagIds, timeRange: entry.timeRange ?? "all", starred: canStar && entry.starred, readingStatus: !draft.unreadArticlesOnly && (fixedScope === "article" || (canChooseType && entry.scope === "article")) ? entry.readingStatus : undefined }); inputRef.current?.focus(); return; }
           if (pending || draft.filtersOpen || !previewItems.some((item) => item.id === key)) return;
@@ -206,15 +219,18 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           if (searchingCollections) onOpenCollection?.(String(key));
           else onPreview(String(key), (showResults ? items : previewItems).map((item) => item.id), !showResults);
         }}>
+          {showAll && <CommandMenuItem id="action:all" textValue={allLabel} className="search-view-all">
+            <SearchIcon size={22} aria-hidden="true" /><CommandMenuLabel>{allLabel}</CommandMenuLabel>
+          </CommandMenuItem>}
           {recentSearches.length ? <CommandMenuSection items={recentSearches}>
-            {(entry) => <CommandMenuItem id={entry.id} textValue={entry.query || t("筛选收藏")} className="search-history-entry"><RiHistoryLine size={16} aria-hidden="true" /><span><strong>{entry.query || t("筛选收藏")}</strong><small>{[t(scopeLabels[entry.scope]), ...(entry.timeRange && entry.timeRange !== "all" ? [t(searchTimeLabels[entry.timeRange])] : []), ...entry.fields.filter((field) => field !== "all").map((field) => t(searchFieldLabels[field])), ...(entry.starred ? [t("星标")] : []), ...(entry.readingStatus ? [t(entry.readingStatus === "read" ? "已读" : "未读")] : []), ...entry.tagIds.map(tagName)].join(" · ")}</small></span></CommandMenuItem>}
+            {(entry) => <CommandMenuItem id={entry.id} textValue={entry.query || t("筛选收藏")} className="search-history-entry"><RecentIcon size={18} aria-hidden="true" /><span><strong>{entry.query || t("筛选收藏")}</strong><small>{[t(scopeLabels[entry.scope]), ...(entry.timeRange && entry.timeRange !== "all" ? [t(searchTimeLabels[entry.timeRange])] : []), ...entry.fields.filter((field) => field !== "all").map((field) => t(searchFieldLabels[field])), ...(entry.starred ? [t("星标")] : []), ...(entry.readingStatus ? [t(entry.readingStatus === "read" ? "已读" : "未读")] : []), ...entry.tagIds.map(tagName)].join(" · ")}</small></span></CommandMenuItem>}
           </CommandMenuSection> : null}
           <CommandMenuSection<LibraryItem | InspirationCollection> label={!showResults && previewItems.length ? t("最近打开") : undefined} items={draft.filtersOpen || failed ? [] : previewItems}>
           {(item) => {
             if ("name" in item) {
               const count = collectionItemCount?.(item.id);
               return <CommandMenuItem id={item.id} textValue={item.name}>
-                <RiFolder3Line size={20} aria-hidden="true" />
+                <FolderIcon size={20} aria-hidden="true" />
                 <div className="command-menu-item-copy">
                   <CommandMenuLabel>{item.name}</CommandMenuLabel>
                   {count !== undefined ? <CommandMenuDescription><span className="command-menu-host">
@@ -228,7 +244,15 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           </CommandMenuSection>
         </CommandMenuList>
       </div>
-      {draft.filtersOpen ? <CommandMenuFooter className="search-filter-footer"><Button variant="ghost" size="sm" onPress={() => showFilters(false)} aria-keyshortcuts="Escape">{t("取消")}</Button><Button variant="contrast" size="sm" onPress={() => showFilters(false, true)} isDisabled={composing}>{t("确定")}</Button></CommandMenuFooter> : <CommandMenuFooter><CommandMenuKeyboardHints action={t(searchingCollections ? "打开" : "预览")} /><Button variant="contrast" size="sm" onPress={submit} isDisabled={!ready || composing} aria-keyshortcuts="Meta+Enter Control+Enter">{pending || failed ? t("查看全部结果") : tf("查看全部 {count} 条", { count: resultCount })}<KeyboardShortcut keys={[modifier, modifier === "⌘" ? "↵" : "Enter"]} aria-hidden="true" /></Button></CommandMenuFooter>}
+      {draft.filtersOpen ? <CommandMenuFooter className="search-filter-footer"><Button variant="ghost" size="sm" onPress={() => showFilters(false)} aria-keyshortcuts="Escape">{t("取消")}</Button><Button variant="contrast" size="sm" onPress={() => showFilters(false, true)} isDisabled={composing}>{t("确定")}</Button></CommandMenuFooter> : <CommandMenuFooter><CommandMenuKeyboardHints action={t("打开")} />
+        <svg aria-hidden="true" width="0" height="0" style={{ position: "absolute" }}>
+          <filter id="search-brand-ink" colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" result="ink" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 -1.1 1.1 0" />
+            <feFlood floodColor="var(--color-border-strong)" />
+            <feComposite in2="ink" operator="in" />
+          </filter>
+        </svg>
+        <BrandLogo decorative className="search-brand" /></CommandMenuFooter>}
     </CommandMenu>
   );
 }

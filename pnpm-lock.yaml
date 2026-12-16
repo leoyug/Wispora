@@ -14,9 +14,9 @@ importers:
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
-      '@remixicon/react':
-        specifier: ^4.9.0
-        version: 4.9.0(react@19.2.8)
+      '@zip.js/zip.js':
+        specifier: ^2.27.0
+        version: 2.27.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -38,6 +38,9 @@ importers:
       figma-squircle:
         specifier: ^1.1.0
         version: 1.1.0
+      kubai-icons-react:
+        specifier: 0.24.2
+        version: 0.24.2(react@19.2.8)
       minisearch:
         specifier: ^7.2.0
         version: 7.2.0
@@ -186,11 +189,6 @@ packages:
     resolution: {integrity: sha512-AzsuD9OfxTOZMMvTRhlN3oHBwOmFN7tDh27LzqmHt4+uOgPhJT7ZM7/kVs/8/o0WxayMUIk3hBmCFRHv1FUoag==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
-
-  '@remixicon/react@4.9.0':
-    resolution: {integrity: sha512-5/jLDD4DtKxH2B4QVXTobvV1C2uL8ab9D5yAYNtFt+w80O0Ys1xFOrspqROL3fjrZi+7ElFUWE37hBfaAl6U+Q==}
-    peerDependencies:
-      react: '>=18.2.0'
 
   '@rolldown/binding-android-arm-eabi@1.2.7':
     resolution: {integrity: sha512-EypzgnYCwyVY4NDHKzGmNJT5b+XaQEBniHxsMdeIQLB/tcCzZnhqrzHpZFbX9iaxx+5RiB8caATBtfvZP7zVxQ==}
@@ -520,6 +518,10 @@ packages:
 
   '@wxt-dev/storage@1.2.9':
     resolution: {integrity: sha512-dh9TJwvLBM2x4wyy9nE7eYE3wA8pgz1TXSyz7RbdjkJxLfFfWkbeIqiU7VkGy7Vx8sJBmQjoSpk9zSUb3Bjy0Q==}
+
+  '@zip.js/zip.js@2.27.0':
+    resolution: {integrity: sha512-l+MBRJNN6a4wt2sVc/8Hl9kh/RqI2N9XZ1YxjB9o9OoJR8dTQpLITZrxYWfBe3cTYAIPhhe7rGLtcv/0A02LPg==}
+    engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
   acorn@8.18.0:
     resolution: {integrity: sha512-lGq+9yr1/GuAWaVYIHRjvvySG5/4VfKIvC8EWxStPdcDh/Ka7FG3twP6v4d5BkravUilhIAsG4Qj83t02LWUPQ==}
@@ -851,6 +853,14 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  kubai-icons-react@0.24.2:
+    resolution: {integrity: sha512-N6qasQsI8uFecGl14qcooogj/xtqsv8PB6v+2ZmGZ6raNaDJplVDvbRMFmXOJjqQEK9ucvJxsiytMycC4Vm4Pg==}
+    peerDependencies:
+      react: '>=18'
+
+  kubai-icons@0.24.2:
+    resolution: {integrity: sha512-2TwYqQF63wDX/I6A5onek9RwtPpp324N0lYy0EfYuA727mI2Bcbt+Zk/aJKh3t+oVexLhBCtzWsmo3YoHI1JFw==}
 
   lightningcss-android-arm64@1.32.0:
     resolution: {integrity: sha512-YK7/ClTt4kAK0vo6w3X+Pnm0D2cf2vPHbhOXdoNti1Ga0al1P4TBZhwjATvjNwLEBCnKvjJc2jQgHXH0NEwlAg==}
@@ -1587,10 +1597,6 @@ snapshots:
     dependencies:
       react: 19.2.8
 
-  '@remixicon/react@4.9.0(react@19.2.8)':
-    dependencies:
-      react: 19.2.8
-
   '@rolldown/binding-android-arm-eabi@1.2.7':
     optional: true
 
@@ -1844,6 +1850,8 @@ snapshots:
     dependencies:
       '@wxt-dev/browser': 0.2.8
       superlock: 1.3.5
+
+  '@zip.js/zip.js@2.27.0': {}
 
   acorn@8.18.0: {}
 
@@ -2110,6 +2118,13 @@ snapshots:
   js-tokens@10.0.0: {}
 
   json5@2.2.3: {}
+
+  kubai-icons-react@0.24.2(react@19.2.8):
+    dependencies:
+      kubai-icons: 0.24.2
+      react: 19.2.8
+
+  kubai-icons@0.24.2: {}
 
   lightningcss-android-arm64@1.32.0:
     optional: true

@@ -1,7 +1,22 @@
 import { AiPreferences, AiTasks } from "./AiPreferences";
 import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
 import { GeneralSettings } from "./GeneralSettings";
-import { RiSettings3Line, RiArchiveLine, RiArrowRightUpLine, RiBookmarkLine, RiDatabase2Line, RiLayoutGridLine, RiFolderTransferLine, RiInformationLine, RiListCheck2, RiNewspaperLine, RiPaletteLine, RiPriceTag3Line, RiSparkling2Line, RiRefreshLine, RiShieldCheckLine } from "@remixicon/react";
+import {
+  ArchiveIcon,
+  DatabaseIcon,
+  TagsIcon,
+  NewspaperIcon,
+  RecentIcon,
+  ColorPaletteIcon,
+  ExternalLinkIcon,
+  GridIcon,
+  ImportIcon,
+  InfoCircleIcon,
+  SparklesIcon,
+  RefreshIcon,
+  SettingsIcon,
+  BookmarkIcon,
+} from "@/src/components/ui/icons";
 import { rise } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -20,13 +35,12 @@ import { Button } from "@/src/components/ui/Button";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Field, Input } from "@/src/components/ui/Field";
-import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
+import { BackupSettings } from "./BackupSettings";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { RadioGroup } from "@/src/components/ui/RadioGroup";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { Switch } from "@/src/components/ui/Switch";
 import { useToast } from "@/src/components/ui/Toast";
-import { createBackup, parseBackup, restoreBackup, type Backup } from "@/src/db/backup";
 import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repository";
 import { getThemePreferenceSnapshot, setThemePreference, subscribeThemePreference, type ThemePreference } from "@/src/lib/themePreferences";
 import { setLanguagePreference, type LanguagePreference } from "@/src/i18n/language";
@@ -40,7 +54,6 @@ import { LegacyViewMigration } from "./LegacyViewMigration";
 import { displayUpdateVersion, productVersion } from "@/src/lib/extensionVersion";
 import { ChangelogSettings } from "./ChangelogSettings";
 
-const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
 const UPDATE_CHECK_CACHE_MS = 15 * 60 * 1000;
 let recentUpdateCheck: { installedVersion: string; status: "no_update" | "update_available"; availableVersion?: string; checkedAt: number } | null = null;
 const apiKeyStorageOptions = [
@@ -232,7 +245,7 @@ function AiSettings() {
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
         </SettingsRow>}
         {!local && <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />}
-        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RiRefreshLine size={15} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
+        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RefreshIcon size={18} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
       </SettingsCard>
     </section>
     <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
@@ -244,54 +257,6 @@ function AiSettings() {
     {state === "saved" ? <p className="form-success" role="status">{t("AI 设置已保存")}</p> : null}
   </div>;
 }
-
-function BackupSettings() {
-  const { showToast } = useToast();
-  const [selected, setSelected] = useState<{ name: string; backup: Backup }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState("");
-  const exportFile = async () => {
-    setBusy(true); setError(""); setResult("");
-    try {
-      const backup = await createBackup();
-      const file = new Blob([JSON.stringify(backup)], { type: "application/json" });
-      if (file.size > MAX_BACKUP_BYTES) throw new Error(t("备份超过 100 MB，当前版本无法安全处理；未下载不可恢复的文件。"));
-      const url = URL.createObjectURL(file); const link = document.createElement("a"); link.href = url; link.download = `wispora-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setResult(tf("已准备下载：{count} 个收藏项，含标签、快照、封面和灵感集。", { count: backup.savedItems.length }));
-      showToast(t("备份文件已准备下载"), { tone: "success" });
-    } catch (cause) { setError(cause instanceof Error ? t(cause.message) : t("导出失败，未生成备份文件。请检查浏览器存储空间后重试。")); } finally { setBusy(false); }
-  };
-  const chooseFile = async (file?: File) => {
-    setSelected(undefined); setError(""); setResult(""); if (!file) return;
-    if (file.size > MAX_BACKUP_BYTES) { setError(t("备份文件超过 100 MB，未读取。请先检查文件来源。")); return; }
-    setBusy(true);
-    try { setSelected({ name: file.name, backup: parseBackup(JSON.parse(await file.text()) as unknown) }); } catch (cause) { setError(cause instanceof Error ? t(cause.message) : t("无法读取备份文件。")); } finally { setBusy(false); }
-  };
-  const restore = async () => {
-    if (!selected) return;
-    setBusy(true); setError(""); setResult("");
-    try { const outcome = await restoreBackup(selected.backup); setResult(tf("恢复完成：新增 {added} 个收藏项，跳过 {skipped} 个已有项，新增 {collections} 个灵感集。", outcome)); setSelected(undefined); showToast(tf("恢复完成：新增 {count} 个收藏项", { count: outcome.added }), { tone: "success" }); } catch (cause) { setError(cause instanceof Error ? t(cause.message) : t("恢复失败；数据库事务已回滚，原有数据未删除。")); } finally { setBusy(false); }
-  };
-  return <div className="settings-form">
-    <SettingsHeader title={t("备份与恢复")} description={t("下载收藏库备份，或从备份中恢复内容。恢复时不会覆盖或删除现有收藏。")} />
-    <section className="settings-form-section">
-      <SettingsSectionHeading title={t("收藏库备份")} />
-      <SettingsCard className="backup-settings-card">
-        <SettingsRow title={t("导出备份")} description={t("包含收藏项（含归档项）、标签、正文快照、封面、灵感集和待处理任务。")} control={<Button variant="soft" isDisabled={busy} onPress={() => void exportFile()}>{t("下载备份文件")}</Button>} />
-        <SettingsRow title={t("从备份恢复")} description={t("类型和网址都相同的收藏项会跳过，但仍会加入备份中对应的灵感集。")} control={<FilePickerButton variant="soft" accept=".json,application/json" isDisabled={busy} onSelect={(file) => void chooseFile(file)}>{t("选择 JSON 备份")}</FilePickerButton>}>
-          {selected ? <div className="settings-backup-preview"><strong>{selected.name}</strong><span>{selected.backup.savedItems.length}{t(" 个收藏项 · ")}{selected.backup.snapshots.length}{t(" 份快照 · ")}{selected.backup.tags.length}{t(" 个标签")}</span><Button variant="primary" isDisabled={busy} onPress={() => void restore()}>{t("确认恢复")}</Button></div> : null}
-        </SettingsRow>
-      </SettingsCard>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}{result ? <p className="form-success" role="status">{result}</p> : null}
-    </section>
-    <section className="settings-form-section">
-      <SettingsSectionHeading title={t("隐私与设备迁移")} description={t("备份包含私人收藏和网页正文，请妥善保管。")} />
-      <SettingsCard><SettingsRow title={t("AI 设置")} description={t("备份不包含 AI 设置和密钥。恢复时会保留当前配置，换用新浏览器时需重新设置。")} control={<RiShieldCheckLine size={20} aria-hidden="true" />} /></SettingsCard>
-    </section>
-  </div>;
-}
-
 
 function ArchiveSettings() {
   const { showToast, showUndoToast } = useToast();
@@ -435,12 +400,12 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
       <p>{t("在浏览器中收藏、整理和回顾网站、文章与关注源。")}</p>
     </div>
     <SettingsCard className="about-details">
-      <SettingsRow title={t("开发者")} description="Leo" control={<a className="button button-soft" href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <RiArrowRightUpLine size={16} aria-hidden="true" /></a>} />
+      <SettingsRow title={t("开发者")} description="Leo" control={<a className="button button-soft" href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>} />
       <SettingsRow title={t("当前版本")} description={tf("Wispora v{version} · 收藏库保存在当前浏览器中。", { version })} control={<Button variant="soft" isDisabled={isCheckingUpdate} onPress={() => void checkForUpdates()}>{isCheckingUpdate ? t("正在检查…") : t("检查更新")}</Button>} />
       <SettingsRow title={t("更新与反馈")} control={<div className="about-support-links">
         <Button variant="ghost" size="sm" onPress={onChangelog}>{t("查看更新日志")}</Button>
-        <a href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <RiArrowRightUpLine size={16} aria-hidden="true" /></a>
-        <a href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <RiArrowRightUpLine size={16} aria-hidden="true" /></a>
+        <a href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <ExternalLinkIcon size={18} aria-hidden="true" /></a>
+        <a href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>
       </div>} />
     </SettingsCard>
   </div>;
@@ -448,25 +413,25 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
 
 const settingsGroups = [
   { title: "个人偏好", items: [
-    { id: "general", icon: RiSettings3Line, label: "通用" },
-    { id: "appearance", icon: RiPaletteLine, label: "外观与语言" },
+    { id: "general", icon: SettingsIcon, label: "通用" },
+    { id: "appearance", icon: ColorPaletteIcon, label: "外观与语言" },
   ] },
   { title: "收藏管理", items: [
-    { id: "tags", icon: RiPriceTag3Line, label: "管理标签" },
-    { id: "archive", icon: RiArchiveLine, label: "归档" },
-    { id: "bookmarks", icon: RiBookmarkLine, label: "导入书签" },
-    { id: "legacy-views", icon: RiFolderTransferLine, label: "迁移快捷视图" },
+    { id: "tags", icon: TagsIcon, label: "管理标签" },
+    { id: "archive", icon: ArchiveIcon, label: "归档" },
+    { id: "bookmarks", icon: BookmarkIcon, label: "导入书签" },
+    { id: "legacy-views", icon: ImportIcon, label: "迁移快捷视图" },
   ] },
   { title: "智能功能", items: [
-    { id: "ai", icon: RiSparkling2Line, label: "AI 助手" },
-    { id: "digest", icon: RiNewspaperLine, label: "内容简报" },
+    { id: "ai", icon: SparklesIcon, label: "AI 助手" },
+    { id: "digest", icon: NewspaperIcon, label: "内容简报" },
   ] },
   { title: "数据与隐私", items: [
-    { id: "backup", icon: RiDatabase2Line, label: "备份与恢复" },
+    { id: "backup", icon: DatabaseIcon, label: "存储与备份" },
   ] },
   { title: "其他", items: [
-    { id: "changelog", icon: RiListCheck2, label: "更新日志" },
-    { id: "about", icon: RiInformationLine, label: "关于 Wispora" },
+    { id: "changelog", icon: RecentIcon, label: "更新日志" },
+    { id: "about", icon: InfoCircleIcon, label: "关于 Wispora" },
   ] },
 ] as const;
 type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
@@ -501,14 +466,14 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
       <div className="nav-list">
       {items.map(({ id, label, icon: Icon }) => <SidebarNavItem
         key={id}
-        icon={<Icon size={17} aria-hidden="true" />}
+        icon={<Icon size={20} aria-hidden="true" />}
         label={t(label)}
         isActive={selectedSection === id}
         onPress={() => { onNavigate?.(); setSection(id); }}
         tooltip={compact ? t(label) : undefined}
       />)}
       {title === "其他" && import.meta.env.DEV ? <SidebarNavItem
-        icon={<RiLayoutGridLine size={17} aria-hidden="true" />}
+        icon={<GridIcon size={20} aria-hidden="true" />}
         label={t("设计系统")}
         onPress={() => { onNavigate?.(); window.location.hash = "#design-system"; }}
         tooltip={compact ? t("设计系统") : undefined}

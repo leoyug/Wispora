@@ -71,6 +71,7 @@
   --color-feedback-warning-background: var(--color-orange-50);
   --color-feedback-error-content: var(--color-red-500);
   --color-feedback-error-background: var(--color-red-50);
+  --color-feedback-error-hover-strong: color-mix(in display-p3, var(--color-red-500) 14%, transparent);
   --color-feedback-error-hover: color-mix(in display-p3, var(--color-red-500) 8%, transparent);
   --color-feedback-waiting-content: var(--color-yellow-500);
   --color-feedback-waiting-background: var(--color-yellow-50);
@@ -235,6 +236,7 @@
     --color-background-elevated-translucent: rgb(243 243 243 / 84%);
     --color-action-primary-tint-hover: rgb(255 118 14 / 10%);
     --color-border-primary-hover: rgb(255 118 14 / 20%);
+    --color-feedback-error-hover-strong: rgb(255 87 91 / 14%);
     --color-feedback-error-hover: rgb(255 87 91 / 8%);
   }
 }

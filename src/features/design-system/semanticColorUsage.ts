@@ -60,6 +60,7 @@ export const semanticColorUsage: Record<string, string> = {
   "--color-feedback-warning-background": "警告提示的底色",
   "--color-feedback-error-content": "错误提示和危险操作的文字或图标",
   "--color-feedback-error-background": "错误提示和危险操作的柔和底色",
+  "--color-feedback-error-hover-strong": "危险操作按钮悬停时的加深叠色",
   "--color-feedback-error-hover": "危险操作按钮悬停时的叠色",
   "--color-feedback-waiting-content": "等待状态的文字和图标",
   "--color-feedback-waiting-background": "等待状态的底色",

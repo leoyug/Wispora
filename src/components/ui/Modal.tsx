@@ -34,6 +34,6 @@ export function FormDialogHeader({ title, description, icon, onClose, closeLabel
   return <header className="form-dialog-header"><div className="form-dialog-icon">{icon}</div><div><DialogTitle>{title}</DialogTitle><p>{description}</p></div><CloseButton label={closeLabel} disabled={isDisabled} onClose={onClose} /></header>;
 }
 
-export function FormDialogFooter({ onCancel, submitLabel, isPending = false }: { onCancel: () => void; submitLabel: string; isPending?: boolean }) {
-  return <footer className="form-dialog-footer"><Button type="button" variant="ghost" isDisabled={isPending} onPress={onCancel}>{t("取消")}</Button><Button type="submit" variant="primary" isDisabled={isPending}>{submitLabel}</Button></footer>;
+export function FormDialogFooter({ onCancel, submitLabel, isPending = false, isSubmitDisabled = false }: { onCancel: () => void; submitLabel: string; isPending?: boolean; isSubmitDisabled?: boolean }) {
+  return <footer className="form-dialog-footer"><Button type="button" variant="ghost" isDisabled={isPending} onPress={onCancel}>{t("取消")}</Button><Button type="submit" variant="primary" isDisabled={isPending || isSubmitDisabled}>{submitLabel}</Button></footer>;
 }

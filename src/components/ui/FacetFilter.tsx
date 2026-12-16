@@ -1,6 +1,7 @@
-import { RiArrowDownSLine } from "@remixicon/react";
+import { ChevronDownIcon } from "@/src/components/ui/icons";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Checkbox, Dialog, DialogTrigger, FieldInputContext, Popover } from "react-aria-components";
+import { OptionMatch } from "./OptionMatch";
 import { Button } from "./Button";
 import { CheckboxIndicator } from "./CheckboxIndicator";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
@@ -57,12 +58,12 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
       {select ? <div className="select-menu">
         <Button variant="secondary" size="sm" className="toolbar-trigger select-menu-trigger" aria-label={label + " · " + summary}>
           <span>{summary}</span>
-          <RiArrowDownSLine className="select-menu-chevron" size={15} aria-hidden="true" />
+          <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
         </Button>
       </div> : <Button variant="secondary" size="sm" className="toolbar-trigger facet-filter-trigger">
         {icon}
         <span>{label}</span>
-        <RiArrowDownSLine className="facet-filter-chevron" size={15} aria-hidden="true" />
+        <ChevronDownIcon className="facet-filter-chevron" size={16} aria-hidden="true" />
       </Button>}
       <Popover className={select ? "popover-surface facet-filter-popover facet-select-popover" : "popover-surface facet-filter-popover"} placement={select ? "bottom end" : "bottom start"} offset={select ? 6 : 8} UNSTABLE_portalContainer={portalContainer ?? undefined}>
         <Dialog className="facet-filter-dialog" aria-label={select ? label : tf("筛选{name}", { name: label })}>
@@ -71,11 +72,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
           ) : null}
           <div className="facet-filter-options">
             {visibleOptions.map((option) => (
-              <Checkbox key={option.id} className="facet-filter-option" isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)}>
-                <CheckboxIndicator isSelected={selectedValues.includes(option.id)} />
-                <span className="facet-option-label">{option.label}</span>
-                <span className="facet-option-count">{option.count}</span>
-              </Checkbox>
+              <FacetFilterOption key={option.id} label={<OptionMatch text={option.label} query={query.trim()} />} count={option.count} isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)} />
             ))}
             {!visibleOptions.length ? <p className="facet-filter-empty">{t("没有匹配的选项")}</p> : null}
           </div>
@@ -83,5 +80,21 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
         </Dialog>
       </Popover>
     </DialogTrigger></FieldInputContext.Provider>
+  );
+}
+
+export function FacetFilterOption({ label, count, isSelected, isDisabled, onChange }: {
+  label: ReactNode;
+  count?: number;
+  isSelected: boolean;
+  isDisabled?: boolean;
+  onChange: (selected: boolean) => void;
+}) {
+  return (
+    <Checkbox className="facet-filter-option" isDisabled={isDisabled} isSelected={isSelected} onChange={onChange}>
+      <CheckboxIndicator isSelected={isSelected} />
+      <span className="facet-option-label">{label}</span>
+      {count != null && <span className="facet-option-count">{count}</span>}
+    </Checkbox>
   );
 }

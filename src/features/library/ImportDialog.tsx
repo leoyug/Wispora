@@ -1,4 +1,4 @@
-import { RiArticleLine, RiGlobalLine, RiLinksLine, RiUserFollowLine } from "@remixicon/react";
+import { FileIcon, GlobeIcon, LinkIcon, UserCheckIcon } from "@/src/components/ui/icons";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Field } from "@/src/components/ui/Field";
@@ -9,9 +9,9 @@ import type { SavedItemKind } from "@/src/domain/inspiration";
 import { t, tf } from "@/src/i18n/ui";
 
 const kindMeta = {
-  website: { label: "网站", icon: RiGlobalLine, help: "工具、组件库、灵感站或其他可能会用到的网页。" },
-  article: { label: "文章", icon: RiArticleLine, help: "稍后阅读或值得长期保留的单篇内容。" },
-  follow: { label: "关注源", icon: RiUserFollowLine, help: "值得持续关注的博主、博客首页或创作者主页。" },
+  website: { title: "添加网站", icon: GlobeIcon, help: "工具、组件库、灵感站或其他可能会用到的网页。" },
+  article: { title: "添加文章", icon: FileIcon, help: "稍后阅读或值得长期保留的单篇内容。" },
+  follow: { title: "添加关注源", icon: UserCheckIcon, help: "值得持续关注的博主、博客首页或创作者主页。" },
 } as const;
 
 interface ImportDialogProps {
@@ -111,11 +111,11 @@ export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }
       <Modal className="form-modal add-item-modal" style={modalHeight ? { height: modalHeight } : undefined}>
         <Dialog ref={dialogRef} className="form-dialog add-item-dialog">
           {({ close }) => <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <FormDialogHeader icon={<Icon size={20} />} title={<>{t("添加")} {t(meta.label)}</>} description={collectionName ? tf("保存到灵感库，并加入「{name}」。", { name: collectionName }) : t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
+            <FormDialogHeader icon={<Icon size={20} />} title={t(meta.title)} description={collectionName ? tf("保存到灵感库，并加入「{name}」。", { name: collectionName }) : t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
             <div className={`form-dialog-body ${mode === "multiple" ? "is-multiple" : ""}`}>
               <SegmentedControl label={t("添加方式")} value={mode} options={[
-                { id: "single", label: t("单个"), icon: <RiGlobalLine size={15} aria-hidden="true" /> },
-                { id: "multiple", label: t("多个"), icon: <RiLinksLine size={15} aria-hidden="true" /> },
+                { id: "single", label: t("单个"), icon: <GlobeIcon size={18} aria-hidden="true" /> },
+                { id: "multiple", label: t("多个"), icon: <LinkIcon size={18} aria-hidden="true" /> },
               ]} onChange={(next) => {
                 setMode(next);
                 if (next === "multiple") setDescription("");

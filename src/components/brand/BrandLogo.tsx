@@ -1,6 +1,6 @@
 const assets = {
-  lockup: { file: "brand-lockup.svg", width: 790, height: 200 },
-  wordmark: { file: "wordmark.svg", width: 533, height: 170 },
+  lockup: { file: "brand-lockup.svg", width: 800, height: 200 },
+  wordmark: { file: "wordmark.svg", width: 552, height: 200 },
   mark: { file: "logo.svg", width: 200, height: 200 },
 } as const;
 

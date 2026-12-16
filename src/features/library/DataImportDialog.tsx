@@ -1,4 +1,4 @@
-import { RiFileMarkedLine } from "@remixicon/react";
+import { BookmarkIcon } from "@/src/components/ui/icons";
 import { useEffect } from "react";
 import { BookmarkImportFields } from "@/src/components/import/BookmarkImportFields";
 import { useBookmarkImport } from "@/src/features/import/useBookmarkImport";
@@ -20,7 +20,7 @@ export function DataImportDialog({ isOpen, onClose, onImport }: DataImportDialog
       <Modal className="form-modal import-modal">
         <Dialog className="form-dialog">
           {({ close }) => <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <FormDialogHeader icon={<RiFileMarkedLine size={20} />} title={t("导入浏览器书签")} description={t("导入后先保存链接，描述与标签可在后台逐步补全。")} onClose={close} closeLabel={t("关闭导入")} isDisabled={isSubmitting} />
+            <FormDialogHeader icon={<BookmarkIcon size={20} />} title={t("导入浏览器书签")} description={t("导入后先保存链接，描述与标签可在后台逐步补全。")} onClose={close} closeLabel={t("关闭导入")} isDisabled={isSubmitting} />
             <div className="form-dialog-body">
               <BookmarkImportFields value={value} onChange={setValue} enrichMetadata={enrichMetadata} onEnrichChange={setEnrichMetadata} />
               {error ? <p className="form-error" role="alert">{error}</p> : null}

@@ -1,5 +1,5 @@
 import { uniqueOption } from "@/src/components/ui/uniqueOption";
-import { RiFolderAddLine } from "@remixicon/react";
+import { FolderPlusIcon } from "@/src/components/ui/icons";
 import { useState } from "react";
 import type { InspirationCollection } from "@/src/domain/inspiration";
 import { TagInput } from "@/src/components/ui/TagInput";
@@ -79,7 +79,7 @@ export function AddToCollectionDialog({
               }}
             >
               <FormDialogHeader
-                icon={<RiFolderAddLine size={20} />}
+                icon={<FolderPlusIcon size={20} />}
                 title={t("加入灵感集")}
                 description={title}
                 onClose={close}
@@ -89,7 +89,7 @@ export function AddToCollectionDialog({
               <div className="form-dialog-body">
                 <TagInput
                   collections
-                  inputName="draft"
+                  placement="inline" inputName="draft"
                   label={t("加入灵感集")}
                   tags={selected}
                   locked={counts ? initialSelection : undefined}
@@ -110,7 +110,7 @@ export function AddToCollectionDialog({
                   </p>
                 ) : null}
               </div>
-              <FormDialogFooter onCancel={close} submitLabel={t(counts ? "添加" : "完成")} isPending={pending} />
+              <FormDialogFooter onCancel={close} submitLabel={t("加入")} isPending={pending} />
             </form>
           )}
         </Dialog>

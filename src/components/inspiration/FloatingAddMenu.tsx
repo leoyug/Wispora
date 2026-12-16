@@ -1,13 +1,13 @@
-import { RiAddLine, RiArticleLine, RiUserFollowLine, RiWindowLine } from "@remixicon/react";
+import { GlobeIcon, FileIcon, UserCheckIcon, PlusIcon } from "@/src/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
 import { t } from "@/src/i18n/ui";
 
 const actions = [
-  { kind: "website", label: "网站", description: "保存网页", icon: RiWindowLine },
-  { kind: "article", label: "文章", description: "稍后阅读", icon: RiArticleLine },
-  { kind: "follow", label: "关注源", description: "持续关注", icon: RiUserFollowLine },
+  { kind: "website", label: "网站", description: "保存网页", icon: GlobeIcon },
+  { kind: "article", label: "文章", description: "稍后阅读", icon: FileIcon },
+  { kind: "follow", label: "关注源", description: "持续关注", icon: UserCheckIcon },
 ] as const;
 
 interface FloatingAddMenuProps {
@@ -37,11 +37,11 @@ export function FloatingAddMenu({ onSelect, placement = "fixed" }: FloatingAddMe
         <div className="floating-menu-heading"><span>{t("选择添加类型")}</span></div>
         {actions.map(({ kind, label, description, icon: Icon }) => (
           <button type="button" className="floating-action" key={kind} tabIndex={isOpen ? 0 : -1} onClick={(event) => { event.currentTarget.blur(); onSelect(kind); setIsOpen(false); }}>
-            <Icon size={18} aria-hidden="true" /><span>{t(label)}</span><small>{t(description)}</small>
+            <Icon trigger="parent" size={20} aria-hidden="true" /><span>{t(label)}</span><small>{t(description)}</small>
           </button>
         ))}
       </div>
-      <button type="button" className="floating-trigger" aria-label={t("添加内容")} aria-expanded={isOpen} onClick={(event) => event.detail === 0 ? setIsOpen((open) => !open) : setIsOpen(true)}><RiAddLine size={25} /></button>
+      <button type="button" className="floating-trigger" aria-label={t("添加内容")} aria-expanded={isOpen} onClick={(event) => event.detail === 0 ? setIsOpen((open) => !open) : setIsOpen(true)}><PlusIcon strokeWidth={2} size={24} /></button>
     </div>
   );
 }

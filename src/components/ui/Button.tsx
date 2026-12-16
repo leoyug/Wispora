@@ -1,4 +1,4 @@
-import { RiCloseLine } from "@remixicon/react";
+import { CloseIcon } from "@/src/components/ui/icons";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -37,6 +37,6 @@ export function NativeButton({ className, variant, size, disabled, ...props }: N
 
 export function CloseButton({ label, onClose, disabled, autoFocus }: { label: string; onClose: () => void; disabled?: boolean; autoFocus?: boolean }) {
   return <NativeButton type="button" size="icon" variant="ghost" aria-label={label} disabled={disabled} autoFocus={autoFocus} onClick={onClose}>
-    <RiCloseLine size={19} aria-hidden="true" />
+    <CloseIcon size={19} aria-hidden="true" />
   </NativeButton>;
 }

@@ -1,5 +1,5 @@
 // Adapted from https://intentui.com/r/disclosure-group.json
-import { RiArrowRightSLine } from "@remixicon/react";
+import { ChevronRightIcon } from "@/src/components/ui/icons";
 import {
   Button, Disclosure as Item, DisclosureGroup as Group, DisclosurePanel as Panel,
   Heading, composeRenderProps, type ButtonProps, type DisclosureGroupProps,
@@ -20,7 +20,7 @@ export function DisclosureTrigger({ children, className, ...props }: ButtonProps
   return <Heading level={3} className="disclosure-heading">
     <Button {...props} slot="trigger" className={composeRenderProps(className, value => cn("disclosure-trigger", value))}>
       {state => <>
-        <RiArrowRightSLine className="disclosure-indicator" aria-hidden="true" size={20} />
+        <ChevronRightIcon className="disclosure-indicator" aria-hidden="true" size={20} />
         {typeof children === "function" ? children(state) : children}
       </>}
     </Button>

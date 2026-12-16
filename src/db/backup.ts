@@ -1,3 +1,4 @@
+import Dexie from "dexie";
 import { z } from "zod";
 import DOMPurify from "dompurify";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
@@ -11,7 +12,7 @@ const digestEntrySchema = z.object({
   title: z.string(), url: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol)),
   siteHost: z.string(), description: z.string(), tags: z.array(z.string()), createdAt: z.number().finite(),
   siteIcon: z.string().optional(), siteIconAutoBackground: z.literal("dark").optional(), siteIconBackgroundOverride: z.enum(["light", "dark"]).optional(),
-  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.string().optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional() }),
+  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional() }),
 });
 const digestSchema = z.object({
   id: z.string().min(1), kind: z.enum(["daily", "weekly"]),
@@ -22,13 +23,13 @@ const digestSchema = z.object({
 const backupSchema = z.object({
   format: z.enum(["wispora-backup", "wanderland-backup"]),
   version: z.literal(1),
-  exportedAt: z.number().finite(),
+  exportedAt: z.number().int().min(0).max(8640000000000000),
   digests: z.array(digestSchema).optional(),
   savedItems: z.array(z.object({
     id: z.string().min(1), kind: z.enum(["website", "article", "follow"]),
     canonicalUrl: z.string().url(), originalUrl: z.string().url(),
     title: z.string(), siteHost: z.string(), description: z.string(),
-    tagIds: z.array(z.string()), cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), blob: z.string().optional() }).passthrough(),
+    tagIds: z.array(z.string()), cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), blob: z.union([z.string(), z.instanceof(Blob)]).optional() }).passthrough(),
     isFavorite: z.boolean(), isRead: z.boolean().optional(), snapshotStatus: z.enum(["pending", "complete", "partial", "failed"]),
     aiStatus: z.enum(["pending", "complete", "failed"]), createdAt: z.number(), updatedAt: z.number(),
     snapshotId: z.string().optional(),
@@ -61,12 +62,14 @@ async function encodeCover<T extends { cover: CoverData }>(item: T) {
 }
 
 function decodeCover(item: Backup["savedItems"][number]): SavedItem {
+  const { lastOpenedAt: _history, ...fields } = item;
   const { blob, ...cover } = normalizeCoverColors(item.cover);
-  if (!blob) return { ...item, cover } as SavedItem;
-  return { ...item, cover: { ...cover, blob: decodeCoverBlob(blob) } } as SavedItem;
+  if (!blob) return { ...fields, cover } as SavedItem;
+  return { ...fields, cover: { ...cover, blob: decodeCoverBlob(blob) } } as SavedItem;
 }
 
-function decodeCoverBlob(blob: string) {
+function decodeCoverBlob(blob: string | Blob) {
+  if (blob instanceof Blob) return blob;
   const match = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(blob);
   if (!match) throw new Error("备份中的封面图片格式无效。");
   const binary = atob(match[2]!);
@@ -83,7 +86,7 @@ function decodeDigest(digest: z.infer<typeof digestSchema>): ContentDigest {
   return { ...digest, entries: digest.entries.map(decodeDigestEntry), retrospective: digest.retrospective.map(decodeDigestEntry) };
 }
 
-export async function createBackup(database: WisporaDatabase = db) {
+export async function readLibrary(database: WisporaDatabase = db) {
   // Read every store in one readonly transaction to produce a consistent snapshot.
   const [savedItems, snapshots, tags, savedViews, tasks, digests, collections, collectionMemberships] = await database.transaction("r", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => Promise.all([
     database.savedItems.toArray(), database.snapshots.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.digests.toArray(), database.collections.toArray(), database.collectionMemberships.toArray(),
@@ -92,11 +95,20 @@ export async function createBackup(database: WisporaDatabase = db) {
     format: "wispora-backup" as const,
     version: 1 as const,
     exportedAt: Date.now(),
-    savedItems: await Promise.all(savedItems.map(encodeCover)),
-    digests: await Promise.all(digests.map(async (digest) => ({ ...digest, entries: await Promise.all(digest.entries.map(encodeCover)), retrospective: await Promise.all(digest.retrospective.map(encodeCover)) }))),
+    savedItems: savedItems.map(({ lastOpenedAt: _history, ...row }) => row), digests,
     // Older v1 readers require this empty field.
     snapshots, tags: tags.map(tag => ({ ...tag, aliases: [] })), savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
     collections, collectionMemberships,
+  };
+}
+
+// Legacy JSON encoder retained for compatibility fixtures.
+export async function createBackup(database: WisporaDatabase = db) {
+  const { savedItems, digests, ...rest } = await readLibrary(database);
+  return {
+    ...rest,
+    savedItems: await Promise.all(savedItems.map(encodeCover)),
+    digests: await Promise.all(digests.map(async (digest) => ({ ...digest, entries: await Promise.all(digest.entries.map(encodeCover)), retrospective: await Promise.all(digest.retrospective.map(encodeCover)) }))),
   };
 }
 
@@ -114,20 +126,29 @@ export function parseBackup(value: unknown): Backup {
   const snapshotIds = new Set(backup.snapshots.map((snapshot) => snapshot.id));
   const collectionIds = new Set(collections.map((collection) => collection.id));
   if (backup.savedItems.some((item) => item.tagIds.some((id) => !tagIds.has(id)) || (item.snapshotId && !snapshotIds.has(item.snapshotId)) || !/^https?:$/.test(new URL(item.canonicalUrl).protocol) || !/^https?:$/.test(new URL(item.originalUrl).protocol)) || backup.snapshots.some((snapshot) => !itemIds.has(snapshot.itemId)) || backup.tasks.some((task) => !itemIds.has(task.itemId)) || backup.savedViews.some((view) => view.tagIds.some((id) => !tagIds.has(id))) || memberships.some((membership) => !collectionIds.has(membership.collectionId) || !itemIds.has(membership.itemId))) throw new Error("备份中的网址或关联数据无效，未进行恢复。");
+  const owners = new Map(backup.snapshots.map(row => [row.id, row.itemId]));
+  if (backup.savedItems.some(row => row.snapshotId && owners.get(row.snapshotId) !== row.id))
+    throw new Error("备份中的网址或关联数据无效，未进行恢复。");
   for (const item of backup.savedItems) decodeCover(item);
   for (const digest of backup.digests ?? []) decodeDigest(digest);
   return backup;
 }
 
-export async function restoreBackup(backup: Backup, database: WisporaDatabase = db) {
+export type MergePlan = {
+  added: number; skipped: number; views: number; collections: number;
+  memberships: number; tags: number; digests: number;
+};
+export class PreviewChanged extends Error {}
+
+export async function restoreBackup(backup: Backup, database: WisporaDatabase = db, mode?: "preview" | MergePlan, beforeCommit?: () => Promise<void>) {
   // Revalidate at the write boundary, even when called without the import dialog.
   const valid = parseBackup(backup);
   const items = valid.savedItems.map(decodeCover);
-  return database.transaction("rw", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => {
+  return database.transaction(mode === "preview" ? "r" : "rw", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => {
     const [existingItems, existingTags, existingViews, existingTasks, existingSnapshots, existingCollections, existingMemberships] = await Promise.all([
-      database.savedItems.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.snapshots.toArray(), database.collections.toArray(), database.collectionMemberships.toArray(),
+      database.savedItems.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toCollection().primaryKeys(), database.snapshots.toCollection().primaryKeys(), database.collections.toArray(), database.collectionMemberships.toArray(),
     ]);
-    const usedIds = new Set([...existingItems, ...existingTags, ...existingViews, ...existingTasks, ...existingSnapshots, ...existingCollections, ...existingMemberships].map((record) => record.id));
+    const usedIds = new Set([...existingTasks, ...existingSnapshots, ...[...existingItems, ...existingTags, ...existingViews, ...existingCollections, ...existingMemberships].map(record => record.id)]);
     const nextId = (id: string) => { let result = id; while (usedIds.has(result)) result = `${id}-${crypto.randomUUID()}`; usedIds.add(result); return result; };
     const tagMap = new Map<string, string>();
     const identityFor = (name: string) => name.trim().replace(/^#/, "").normalize("NFKC");
@@ -169,6 +190,7 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       const mappedTagIds = view.tagIds.map((tagId) => tagMap.get(tagId)!);
       let name = view.name;
       if (name === "新快捷视图") {
+        if (existingViews.some(row => row.id === view.id)) continue;
         let sequence = 1;
         while (viewNames.has(`${name} ${sequence}`)) sequence += 1;
         name = `${name} ${sequence}`;
@@ -204,6 +226,18 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       membershipsToAdd.push({ position: membership.position, id: nextId(membership.id), collectionId, itemId, createdAt: membership.createdAt });
       membershipKeys.add(key);
     }
+    const existingDigestIds = new Set(await database.digests.toCollection().primaryKeys());
+    const editions = (valid.digests ?? []).filter(row => !existingDigestIds.has(row.id));
+    const newIds = new Set(itemsToAdd.map(row => row.id));
+    const plan: MergePlan = {
+      added: itemsToAdd.length, skipped: items.length - itemsToAdd.length,
+      views: viewsToAdd.length, collections: collectionsToAdd.length,
+      memberships: membershipsToAdd.filter(row => !newIds.has(row.itemId)).length,
+      tags: tagsToAdd.length, digests: editions.length,
+    };
+    if (mode === "preview") return plan;
+    if (mode && (Object.keys(plan) as (keyof MergePlan)[]).some(key => mode[key] !== plan[key]))
+      throw new PreviewChanged();
     await database.tags.bulkAdd(tagsToAdd);
     await database.savedItems.bulkAdd(itemsToAdd);
     await database.snapshots.bulkAdd(snapshotsToAdd);
@@ -211,12 +245,11 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
     await database.savedViews.bulkAdd(viewsToAdd);
     await database.collections.bulkAdd(collectionsToAdd);
     await database.collectionMemberships.bulkAdd(membershipsToAdd);
-    for (const digest of valid.digests ?? []) {
-      if (!await database.digests.get(digest.id)) await database.digests.add(decodeDigest(digest));
-    }
+    await database.digests.bulkAdd(editions.map(decodeDigest));
     const counts = new Map<string, number>();
     for (const item of [...existingItems, ...itemsToAdd]) for (const tagId of item.tagIds) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
     for (const tagId of new Set([...existingTags, ...tagsToAdd].map((tag) => tag.id))) await database.tags.update(tagId, { usageCount: counts.get(tagId) ?? 0 });
-    return { added: itemsToAdd.length, skipped: items.length - itemsToAdd.length, views: viewsToAdd.length, collections: collectionsToAdd.length };
+    if (beforeCommit) await Dexie.waitFor(beforeCommit());
+    return plan;
   });
 }

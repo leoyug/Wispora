@@ -1,4 +1,4 @@
-import { RiFolderLine } from "@remixicon/react";
+import { FolderIcon } from "@/src/components/ui/icons";
 import { useState } from "react";
 import { Field } from "@/src/components/ui/Field";
 import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
@@ -36,7 +36,7 @@ export function CollectionNameDialog({ title, description, initialName = "", sub
         <Dialog className="form-dialog" aria-label={title}>
           {({ close }) => (
             <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-              <FormDialogHeader icon={<RiFolderLine size={20} />} title={title} description={description} onClose={close} closeLabel={t("关闭")} isDisabled={pending} />
+              <FormDialogHeader icon={<FolderIcon size={20} />} title={title} description={description} onClose={close} closeLabel={t("关闭")} isDisabled={pending} />
               <div className="form-dialog-body">
                 <Field label={t("名称")} value={name} onChange={setName} autoFocus />
                 {error ? <p className="form-error" role="alert">{error}</p> : null}
