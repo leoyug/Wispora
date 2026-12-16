@@ -1,0 +1,196 @@
+.storage-breakdown {
+  padding: 20px;
+  color: var(--color-content-tertiary);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.storage-breakdown header,
+.restore-body dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.storage-breakdown header {
+  flex-wrap: wrap;
+}
+.storage-breakdown header span,
+.storage-breakdown dt,
+.storage-breakdown strong {
+  color: var(--color-content-primary);
+}
+.storage-breakdown strong {
+  font-size: var(--text-heading);
+  font-weight: 500;
+  line-height: 36px;
+}
+.storage-breakdown .storage-bar {
+  display: flex;
+  height: 14px;
+  gap: 3px;
+  margin-block: 16px 20px;
+  border: none;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.storage-bar:empty {
+  background: var(--color-background-surface-muted);
+}
+.storage-breakdown [data-storage="covers"] {
+  background: var(--color-feedback-info-content);
+}
+.storage-breakdown [data-storage="snapshots"] {
+  background: var(--color-feedback-success-content);
+}
+.storage-breakdown [data-storage="digests"] {
+  background: var(--color-feedback-warning-content);
+}
+.storage-breakdown [data-storage="other"] {
+  background: var(--color-content-tertiary);
+}
+.storage-breakdown dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  border: none;
+}
+.storage-breakdown dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.storage-breakdown dt i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.storage-breakdown dd {
+  margin: 2px 0 0;
+  padding-inline-start: 19px;
+}
+.backup-settings-card .settings-card-row {
+  padding: 16px 20px;
+  min-height: 72px;
+}
+.backup-settings-card .settings-card-row-copy strong,
+.backup-settings-card .button,
+.backup-settings-card .select-menu-trigger {
+  font-size: var(--text-body);
+}
+.backup-settings-card .settings-card-row-copy span,
+.backup-note {
+  font-size: var(--text-control);
+  line-height: 20px;
+}
+.backup-note {
+  color: var(--color-content-tertiary);
+  margin: 0;
+}
+.restore-modal .form-dialog form {
+  max-height: calc(100dvh - 40px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.restore-body {
+  gap: 20px;
+  overscroll-behavior: contain;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.restore-body h3 {
+  font-size: var(--text-body);
+  font-weight: 500;
+  margin: 0 0 8px;
+  color: var(--color-content-primary);
+}
+.restore-body dl,
+.restore-body dd,
+.restore-body p {
+  margin: 0;
+}
+.restore-file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+.restore-file svg {
+  grid-row: span 2;
+}
+.restore-file span {
+  font-weight: 500;
+  color: var(--color-content-primary);
+}
+.restore-file p {
+  font-size: var(--text-label);
+  line-height: 18px;
+}
+.restore-body dl {
+  overflow: hidden;
+  border-radius: 10px;
+}
+.restore-body dl > div {
+  min-height: 37px;
+  padding: 6px 12px;
+}
+.restore-body dl > div:nth-child(odd) {
+  background: color-mix(in srgb, var(--color-background-field-hover) 39%, transparent);
+}
+.restore-body dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-content-secondary);
+}
+.restore-body dt svg {
+  flex: none;
+}
+.restore-body svg,
+.restore-body p:not(.form-error) {
+  color: var(--color-content-tertiary);
+}
+.restore-body section:first-of-type dt svg {
+  color: var(--color-warning);
+}
+.restore-body dd {
+  flex: none;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-content-primary);
+}
+.restore-zero dd {
+  color: var(--color-content-tertiary);
+  font-weight: 400;
+}
+.restore-body .restore-added svg,
+.restore-body .restore-added .badge {
+  color: var(--color-success);
+}
+.restore-body .restore-added .badge {
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+  margin-inline-end: -7px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: inherit;
+}
+@container (max-width: 680px) {
+  .storage-breakdown dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .storage-breakdown,
+  .backup-settings-card .settings-card-row {
+    padding: 16px;
+  }
+  .backup-settings-card .settings-card-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .backup-settings-card .settings-card-row-control :is(.select-menu, .button) {
+    width: 100%;
+  }
+}

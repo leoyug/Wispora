@@ -1,3 +1,4 @@
+import { useBackupReminder } from "@/src/features/settings/useBackupReminder";
 import { BatchToolbar, links, usePageOpener } from "./BatchToolbar";
 import { useStatusPreview } from "./useStatusPreview";
 import { useBatchSelection } from "./useBatchSelection";
@@ -115,6 +116,7 @@ function collectionCovers(collectionId: string, memberships: CollectionMembershi
 
 export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; hasNewDigest?: boolean }) {
   const libraryPanelActive = Boolean(digests);
+  const { remind } = useBackupReminder();
   const { showToast, showUndoToast } = useToast();
   const prefs = useGeneralPreferences();
   const initialState = useMemo(readInitialState, []);
@@ -769,6 +771,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         </span>)}
       </div></section>:null}
       hasNewDigest={hasNewDigest}
+      backupDue={remind}
       onScopeChange={(scope) => { batch.exit(); leaveLibraryPanel(); changeScope(scope); }}
       onOpenReadLater={() => { batch.exit(); leaveLibraryPanel(); openReadLater(); }}
       onOpenCollections={() => { batch.exit(); leaveLibraryPanel(); openCollections(); }}

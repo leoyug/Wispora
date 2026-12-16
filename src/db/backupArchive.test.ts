@@ -1,0 +1,169 @@
+vi.mock("dompurify", () => ({ default: { sanitize: (html: string) => html } }));
+import "fake-indexeddb/auto";
+import { afterEach, expect, it, vi } from "vitest";
+import { BlobReader, ZipReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js/index-native.js";
+import { WisporaDatabase } from "./database";
+import { InspirationRepository } from "./repository";
+import { createBackup, readLibrary, restoreBackup, PreviewChanged } from "./backup";
+import { createArchive, openArchive, backupFilename } from "./backupArchive";
+import { librarySignature, libraryUsage } from "./libraryUsage";
+import { canRestorePreferences, readPreferences, reminderDue, applyPreferences } from "@/src/lib/backupPreferences";
+
+const source = new WisporaDatabase("source");
+const target = new WisporaDatabase("target");
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  for (const database of [source, target]) await database.delete({ disableAutoOpen: false });
+});
+
+it("round trips binary covers once, with legacy JSON support and a read-only preview", async () => {
+  const repo = new InspirationRepository(source);
+  const cover = new Blob(["binary"], { type: "image/png" });
+  for (const id of ["one", "two"]) {
+    const { item } = await repo.createSavedItem({
+      kind: "website",
+      url: "https://example.org/" + id,
+      title: "示例" + id,
+    });
+    await source.savedItems.update(item.id, { lastOpenedAt: 1234, "cover.blob": cover, "cover.isUserSelected": true });
+  }
+  const original = await readLibrary(source);
+  const file = await createArchive(original, {});
+  const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
+  expect((await reader.getEntries()).filter((e) => e.filename.startsWith("covers/"))).toHaveLength(1);
+  await reader.close();
+  const { backup } = await openArchive(new File([file], "我的收藏.zip"));
+  const plan = await restoreBackup(backup, target, "preview");
+  expect(plan.added).toBe(2);
+  expect(await target.savedItems.count()).toBe(0);
+  expect(await restoreBackup(backup, target, plan)).toEqual(plan);
+  const restored = await target.savedItems.toArray();
+  expect(await restored[0]?.cover.blob?.text()).toBe("binary");
+  expect(restored[0]?.lastOpenedAt).toBeUndefined();
+  expect(restored[0]?.cover.isUserSelected).toBe(true);
+  const old = await openArchive(new Blob([JSON.stringify(await createBackup(source))]));
+  expect(await restoreBackup(old.backup, target, "preview")).toMatchObject({ added: 0, skipped: 2 });
+  expect((await libraryUsage(0, target)).sizes.covers).toBe(12);
+  expect(await librarySignature(original)).not.toBe("empty");
+  expect(backupFilename(new Date(2026, 1, 3, 4, 5, 6))).toBe("Wispora-Backup-2026-02-03-040506.zip");
+});
+
+it("checks new links, rejects stale previews, and rolls back failed imports", async () => {
+  const repo = new InspirationRepository(source);
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.org/" });
+  const group = await repo.createCollection("设计");
+  await repo.addToCollection(group.id, item.id);
+  const { backup } = await openArchive(await createArchive(await readLibrary(source), {}));
+  const initial = await restoreBackup(backup, target, "preview");
+  await new InspirationRepository(target).createSavedItem({ kind: "website", url: item.originalUrl });
+  await expect(restoreBackup(backup, target, initial)).rejects.toThrow(PreviewChanged);
+  const plan = await restoreBackup(backup, target, "preview");
+  expect(plan).toMatchObject({ added: 0, skipped: 1, memberships: 1 });
+  await expect(
+    restoreBackup(backup, target, plan, async () => {
+      throw new Error("storage");
+    }),
+  ).rejects.toThrow("storage");
+  expect(await target.collections.count()).toBe(0);
+  await restoreBackup(backup, target, plan);
+  expect(await restoreBackup(backup, target, "preview")).toMatchObject({ memberships: 0, collections: 0 });
+});
+
+it("rejects damaged, incomplete and future archives", async () => {
+  await expect(openArchive(new Blob(["PK bad"]))).rejects.toThrow("损坏");
+  for (const version of [1, 2]) {
+    const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
+    await writer.add("manifest.json", new TextReader(JSON.stringify({ format: "wispora-archive", version })));
+    await expect(openArchive(await writer.close())).rejects.toThrow(version === 1 ? "损坏" : "更新");
+  }
+});
+
+it("keeps private configuration out and honors local preferences", async () => {
+  const data: Record<string, unknown> = {
+    "wispora.general": { sort: "oldest", private: "secret" },
+    "wanderland.ai.apiKey": "secret",
+    "wispora.browse": "secret",
+  };
+  vi.stubGlobal("browser", {
+    runtime: { id: "test" },
+    storage: {
+      local: {
+        get: async (keys: string[]) => Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]])),
+        set: async (values: object) => Object.assign(data, values),
+      },
+    },
+  });
+  const prefs = await readPreferences();
+  expect(JSON.stringify(prefs)).not.toContain("secret");
+  expect(await canRestorePreferences(prefs)).toBe(false);
+  delete data["wispora.general"];
+  expect(await canRestorePreferences(prefs)).toBe(true);
+  await applyPreferences(prefs);
+  expect(data["wispora.general"]).toMatchObject({ sort: "oldest" });
+});
+
+it("uses calendar months, acknowledgement and the last download", () => {
+  const started = new Date(2026, 0, 31).getTime();
+  const feb = new Date(2026, 1, 28).getTime();
+  expect(reminderDue("monthly", { started }, feb - 1)).toBe(false);
+  expect(reminderDue("monthly", { started }, feb)).toBe(true);
+  expect(reminderDue("off", { started }, feb)).toBe(false);
+  expect(reminderDue("weekly", { started, seen: feb }, feb)).toBe(false);
+  expect(reminderDue("fortnightly", { started, last: feb }, feb)).toBe(false);
+});
+
+it("counts archived items and detects edits, deletions and empty libraries", async () => {
+  const repo = new InspirationRepository(source);
+  expect(await librarySignature(await readLibrary(source))).toBe("empty");
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.org/archive" });
+  const before = await librarySignature(await readLibrary(source));
+  await source.savedItems.update(item.id, { archivedAt: Date.now() });
+  expect(await librarySignature(await readLibrary(source))).not.toBe(before);
+  expect(await libraryUsage(item.createdAt, source)).toMatchObject({ count: 1, added: 0 });
+  await source.savedItems.delete(item.id);
+  expect(await librarySignature(await readLibrary(source))).toBe("empty");
+});
+
+it("preserves pinned order, snapshots and independent editions across ZIP restores", async () => {
+  const { DigestRepository } = await import("./digestRepository");
+  const repo = new InspirationRepository(source);
+  const url = "https://example.org/book";
+  const { item } = await repo.createSavedItem({ kind: "article", url, title: "页", tags: ["设计"] });
+  await repo.completeCapture(item.id, {
+    url,
+    canonicalUrl: url,
+    title: "页",
+    cleanHtml: "<p>正文</p>",
+    cleanText: "正文",
+    description: "内容",
+    completeness: "complete",
+  });
+  const group = await repo.createCollection("中文");
+  await repo.addToCollection(group.id, item.id);
+  await source.collections.update(group.id, { pinPosition: 2, position: 1, manualItems: true });
+  await source.collectionMemberships.toCollection().modify({ position: 7 });
+  const { id } = await new DigestRepository(source).generate("daily");
+  const { backup } = await openArchive(await createArchive(await readLibrary(source), {}));
+  await restoreBackup(backup, target);
+  expect(await target.collections.get(group.id)).toMatchObject({ pinPosition: 2, position: 1, manualItems: true });
+  expect(await target.collectionMemberships.toArray()).toMatchObject([{ position: 7 }]);
+  expect((await target.snapshots.toArray())[0]?.cleanText).toBe("正文");
+  await target.digests.delete(id);
+  expect(await restoreBackup(backup, target, "preview")).toMatchObject({ added: 0, digests: 1, memberships: 0 });
+  await restoreBackup(backup, target);
+  expect((await target.digests.get(id))?.entries[0]?.title).toBe("页");
+});
+
+it("rejects a corrupted attachment before preview", async () => {
+  const { item } = await new InspirationRepository(source).createSavedItem({
+    kind: "website",
+    url: "https://example.org/test",
+  });
+  await source.savedItems.update(item.id, { "cover.blob": new Blob(["unique-test-bytes"]) });
+  const file = await createArchive(await readLibrary(source), {});
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const index = Buffer.from(bytes).indexOf("unique-test-bytes");
+  expect(index).toBeGreaterThan(0);
+  bytes[index] = 0;
+  await expect(openArchive(new Blob([bytes]))).rejects.toThrow("损坏");
+});

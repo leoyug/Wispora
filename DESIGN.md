@@ -160,7 +160,7 @@ components:
 | [搜索面板](docs/design/search.md) | 入口与范围、筛选与结果、排版与键盘操作、筛选控件、筛选确认流程 |
 | [收藏项与详情](docs/design/library.md) | 排列与卡片布局、圆角与封面、浏览与编辑、空状态 |
 | [添加与快速收藏](docs/design/capture.md) | 添加入口与表单、网页内收藏 |
-| [弹窗与设置](docs/design/settings.md) | 设置布局与操作、备份与恢复、AI 提供商与模型 |
+| [弹窗与设置](docs/design/settings.md) | 设置布局与操作、[0.8.6 存储与备份](docs/design/storage-backup.md)、AI 提供商与模型 |
 | [共享控件](docs/design/controls.md) | 按钮、输入与标签、选择与反馈、弹窗与菜单 |
 | [设计系统预览](docs/design/preview.md) | 预览范围、主题与章节导航 |
 

@@ -27,6 +27,7 @@ interface AppShellProps {
   pinActive?: boolean;
   collectionCount?: number;
   hasNewDigest?: boolean;
+  backupDue?: boolean;
   onScopeChange?: (scope: LibraryScope) => void;
   onOpenReadLater?: () => void;
   onOpenCollections?: () => void;
@@ -41,7 +42,7 @@ const kindItems: Array<{ id: SavedItemKind; label: string; icon: ReactNode }> = 
   { id: "article", label: "文章", icon: <RiArticleLine size={17} aria-hidden="true" /> },
   { id: "follow", label: "关注源", icon: <RiUserFollowLine size={17} aria-hidden="true" /> },
 ];
-export function AppShell({ items, activeScope, destination = "library", pinnedNavigation, pinActive, collectionCount = 0, hasNewDigest, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
+export function AppShell({ items, activeScope, destination = "library", pinnedNavigation, pinActive, collectionCount = 0, hasNewDigest, backupDue, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
   const [isViewportNarrow, setIsViewportNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
   const [isMobileNavigation, setIsMobileNavigation] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 520px)").matches);
   const [{ width: sidebarWidth, collapsed: isSidebarCollapsed }, setSidebarPreferences] = useState(getSidebarPreferencesSnapshot);
@@ -200,7 +201,7 @@ export function AppShell({ items, activeScope, destination = "library", pinnedNa
   };
   const renderBottom = (compact: boolean, close?: () => void) => settingsNavigation
     ? <SidebarNavItem icon={<RiArrowLeftLine size={17} aria-hidden="true" />} label={t("返回")} onPress={() => { close?.(); window.location.hash = ""; }} tooltip={compact ? t("返回") : undefined} />
-    : <SidebarNavItem icon={<RiSettingsLine size={17} aria-hidden="true" />} label={t("设置")} onPress={() => { close?.(); onOpenSettings?.(); }} tooltip={compact ? t("设置") : undefined} />;
+    : <SidebarNavItem icon={<RiSettingsLine size={17} aria-hidden="true" />} label={t("设置")} status={backupDue ? t("收藏库有变化，建议备份。") : undefined} onPress={() => { close?.(); onOpenSettings?.(); }} tooltip={compact ? t("设置") : undefined} />;
 
   return (
     <div className={`app-shell ${settingsNavigation ? "is-settings" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""} ${isSidebarResizing ? "is-sidebar-resizing" : ""}`} style={{ ...sidebarCssVariables, "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>

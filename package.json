@@ -8,7 +8,7 @@
   "bugs": {
     "url": "https://github.com/leoyug/Wispora/issues"
   },
-  "version": "0.8.5",
+  "version": "0.8.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -26,6 +26,7 @@
     "@lisse/react": "^0.7.2",
     "@mozilla/readability": "^0.6.0",
     "@remixicon/react": "^4.9.0",
+    "@zip.js/zip.js": "^2.27.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cube-motion": "^0.1.0",
