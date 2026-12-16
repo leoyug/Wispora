@@ -8,7 +8,7 @@
   "bugs": {
     "url": "https://github.com/leoyug/Wispora/issues"
   },
-  "version": "0.8.4",
+  "version": "0.8.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,7 @@
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "check": "pnpm typecheck && pnpm test && WISPORA_CHECK_BUILD=1 pnpm build",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
@@ -46,6 +46,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@types/mozilla__readability": "^0.4.2",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@wxt-dev/module-react": "^1.2.2",

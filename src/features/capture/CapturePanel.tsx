@@ -1,12 +1,13 @@
 import {
   RiArticleLine,
-  RiCloseLine,
   RiGlobalLine,
   RiRefreshLine,
   RiUserFollowLine,
 } from "@remixicon/react";
 import { useEffect, useState } from "react";
 import { Field } from "@/src/components/ui/Field";
+import { CloseButton, NativeButton } from "@/src/components/ui/Button";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { TagInput } from "@/src/components/ui/TagInput";
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
@@ -116,8 +117,8 @@ export function CapturePanel({ page, onClose }: CapturePanelProps) {
           <BrandLogo assetBaseUrl={browser.runtime.getURL("/")} />
         </div>
         <div className="capture-header-actions">
-          <button type="button" className="capture-library-link" onClick={() => void openDashboard()}>{t("打开收藏库")}</button>
-          <button type="button" className="capture-close" onClick={onClose} aria-label={t("关闭收藏面板")} autoFocus><RiCloseLine size={19} /></button>
+          <NativeButton type="button" variant="ghost" className="capture-library-link" onClick={() => void openDashboard()}>{t("打开收藏库")}</NativeButton>
+          <CloseButton label={t("关闭收藏面板")} onClose={onClose} autoFocus />
         </div>
       </header>
 
@@ -141,19 +142,18 @@ export function CapturePanel({ page, onClose }: CapturePanelProps) {
         </section>
       ) : (
         <>
-          <div className="capture-kinds" role="group" aria-label={t("内容类型")}>
-            {kindOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}><Icon size={16} /><span>{t(label)}</span></button>)}
-          </div>
+          <SegmentedControl label={t("内容类型")} value={kind} onChange={setKind} fullWidth
+            options={kindOptions.map(({ id, label, icon: Icon }) => ({ id, label: t(label), icon: <Icon size={16} aria-hidden="true" /> }))} />
           <Field className="capture-description" label={t("描述（可选）")} value={description} onChange={setDescription} placeholder={t("不填写时，优先使用网页描述")} multiline rows={3} />
           <TagInput label={t("标签（可选）")} tags={selectedTags} options={availableTags} onChange={setSelectedTags} placement="bottom" />
-          {state === "error" ? <div className="capture-error" role="alert"><p>{statusText}</p>{result && !result.ok && result.itemId ? <button type="button" className="button button-secondary button-sm" onClick={() => void retry()}><RiRefreshLine size={15} />{t("重试采集")}</button> : null}</div> : null}
+          {state === "error" ? <div className="capture-error" role="alert"><p>{statusText}</p>{result && !result.ok && result.itemId ? <NativeButton type="button" size="sm" onClick={() => void retry()}><RiRefreshLine size={15} aria-hidden="true" />{t("重试采集")}</NativeButton> : null}</div> : null}
         </>
       )}
 
       <footer className="capture-footer">
         {state === "success"
-          ? <button type="button" className="button button-primary button-md" onClick={() => void openDashboard()}>{t("查看收藏项")}</button>
-          : <button type="button" className="button button-primary button-md" disabled={state === "saving"} onClick={() => void submit()}>{state === "saving" ? t("正在保存与采集…") : t("添加当前页")}</button>}
+          ? <NativeButton type="button" variant="primary" onClick={() => void openDashboard()}>{t("查看收藏项")}</NativeButton>
+          : <NativeButton type="button" variant="primary" disabled={state === "saving"} onClick={() => void submit()}>{state === "saving" ? t("正在保存与采集…") : t("添加当前页")}</NativeButton>}
       </footer>
     </section>
   );

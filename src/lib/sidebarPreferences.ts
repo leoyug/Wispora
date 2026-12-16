@@ -19,6 +19,12 @@ export const defaultSidebarPreferences: SidebarPreferences = {
   collapsed: false,
 };
 
+let sidebarPreferences = defaultSidebarPreferences;
+
+export function getSidebarPreferencesSnapshot() {
+  return sidebarPreferences;
+}
+
 function clampExpandedWidth(width: number) {
   return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(width)));
 }
@@ -34,7 +40,7 @@ export function normalizeSidebarPreferences(value: Partial<SidebarPreferences> |
   return { width: normalizeSidebarWidth(value?.width ?? SIDEBAR_WIDTH_DEFAULT), collapsed: false };
 }
 
-export async function getSidebarPreferences(): Promise<SidebarPreferences> {
+async function readSidebarPreferences(): Promise<SidebarPreferences> {
   try {
     if (typeof browser !== "undefined") {
       try {
@@ -51,8 +57,13 @@ export async function getSidebarPreferences(): Promise<SidebarPreferences> {
   }
 }
 
+export async function initializeSidebarPreferences() {
+  sidebarPreferences = await readSidebarPreferences();
+}
+
 export async function saveSidebarPreferences(preferences: SidebarPreferences): Promise<void> {
   const normalized = normalizeSidebarPreferences(preferences);
+  sidebarPreferences = normalized;
   if (typeof browser !== "undefined") {
     try {
       await browser.storage.local.set({ [SIDEBAR_PREFERENCES_KEY]: normalized });

@@ -4,7 +4,9 @@ import { createFallbackTitle, formatUrlIdentity, isSprrrintHomepage, normalizeUr
 import type { PageCapture } from "@/src/capture/types";
 import type { AiAnalysisInput, AiTaskSummary, PageAnalysis } from "@/src/ai/types";
 import type {
+  CollectionMembership,
   CreateSavedItemInput,
+  InspirationCollection,
   LibraryItem,
   LibrarySavedView,
   PersistentTask,
@@ -14,7 +16,7 @@ import type {
   Tag,
   UpdateSavedItemInput,
 } from "@/src/domain/inspiration";
-import { readLaterViewId, resolveDescription } from "@/src/domain/inspiration";
+import { resolveDescription } from "@/src/domain/inspiration";
 import { db, type WisporaDatabase } from "./database";
 
 const kindLabels = { website: "网站", article: "文章", follow: "关注源" } as const;
@@ -23,10 +25,11 @@ function createId(prefix: string) {
   return `${prefix}-${globalThis.crypto.randomUUID()}`;
 }
 
+const savedDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" });
 function formatSavedAt(timestamp: number) {
   const elapsed = Date.now() - timestamp;
   if (elapsed >= 0 && elapsed < 60_000) return "刚刚";
-  return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(timestamp);
+  return savedDate.format(timestamp);
 }
 
 function normalizeTagName(name: string) {
@@ -36,18 +39,21 @@ function normalizeTagName(name: string) {
 export interface CreateSavedItemResult {
   created: boolean;
   item: SavedItem;
+  joinedCollection?: boolean;
 }
 
 export interface ImportSavedItemsResult {
   added: number;
   skipped: number;
   addedItems: Array<{ id: string; url: string }>;
+  joinedExistingIds?: string[];
 }
 
 export interface DeletedSavedItem {
   item: SavedItem;
   snapshots: Snapshot[];
   tasks: PersistentTask[];
+  memberships: CollectionMembership[];
 }
 
 export interface DemoSeedItem {
@@ -65,23 +71,31 @@ export interface DemoSeedItem {
   siteIcon?: string;
 }
 
+function hasReadableFields(snapshot: Snapshot) {
+  return typeof snapshot.cleanHtml === "string"
+    && (snapshot.completeness === "failed" || !!snapshot.cleanHtml.trim())
+    && Number.isFinite(snapshot.capturedAt)
+    && [snapshot.title, snapshot.byline, snapshot.sourceUrl, snapshot.baseUrl].every(
+      value => value == null || typeof value === "string",
+    );
+}
+
+export type BatchAction =
+  | { kind: "join"; collections: string[]; name: string }
+  | { kind: "remove"; collectionId: string }
+  | { kind: "tags"; names: string[] }
+  | { kind: "star" | "read"; value: boolean }
+  | { kind: "archive" | "delete" };
+
+export function comparePosition(a: {position?: number; createdAt: number}, b: {position?: number; createdAt: number}) {
+  return (a.position ?? -1) - (b.position ?? -1) || b.createdAt - a.createdAt;
+}
+
 export class InspirationRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
 
   async initialize() {
-    const existing = await this.database.savedViews.get(readLaterViewId);
-    if (existing) return;
-    const now = Date.now();
-    await this.database.savedViews.put({
-      id: readLaterViewId,
-      name: "稍后阅读",
-      isSystem: true,
-      scope: "article",
-      tagIds: [],
-      sortOrder: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
+    // Read later is a fixed library entry, not a saved-view record.
   }
 
   async listLibraryItems(): Promise<LibraryItem[]> {
@@ -111,7 +125,21 @@ export class InspirationRepository {
   }
 
   async getSnapshot(itemId: string) {
-    return this.database.snapshots.where("itemId").equals(itemId).first();
+    const snapshot = await this.database.snapshots.where("itemId").equals(itemId).first();
+    if (snapshot && !hasReadableFields(snapshot)) {
+      throw new Error("无法读取本地快照");
+    }
+    return snapshot;
+  }
+
+  // A swipe sequence should invalidate the live library and search index only once.
+  async recordDetailVisits(visits: ReadonlyMap<string, number>) {
+    if (!visits.size) return;
+    await this.database.savedItems.where("id").anyOf([...visits.keys()]).modify(item => {
+      const time = visits.get(item.id)!;
+      if (time <= (item.lastOpenedAt ?? 0)) return false;
+      item.lastOpenedAt = time;
+    });
   }
 
   async markOpened(itemId: string) {
@@ -122,7 +150,6 @@ export class InspirationRepository {
     const title = input.title?.trim();
     if (title === "") throw new Error("标题不能为空");
     const description = input.description?.trim();
-    const normalizedNames = [...new Set(input.tags?.map(normalizeTagName).filter(Boolean))];
     const now = Date.now();
     return this.database.transaction("rw", this.database.savedItems, this.database.tags, this.database.tasks, async () => {
       const item = await this.database.savedItems.get(itemId);
@@ -133,18 +160,7 @@ export class InspirationRepository {
         const collision = await this.findSavedItem(nextKind, normalizeUrl(item.canonicalUrl));
         if (collision) throw new Error("该链接已收藏为所选类型，请选择其他类型。");
       }
-      const existingTags = normalizedNames.length
-        ? await this.database.tags.where("normalizedName").anyOf(normalizedNames).toArray()
-        : [];
-      const existingByName = new Map(existingTags.map((tag) => [tag.normalizedName, tag]));
-      const createdTags: Tag[] = normalizedNames.filter((name) => !existingByName.has(name)).map((name) => ({
-        id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now,
-      }));
-      if (createdTags.length) await this.database.tags.bulkAdd(createdTags);
-      createdTags.forEach((tag) => existingByName.set(tag.normalizedName, tag));
-      const requestedTagIds = input.tags === undefined
-        ? item.tagIds
-        : normalizedNames.flatMap((name) => existingByName.get(name)?.id ?? []);
+      const requestedTagIds = input.tags === undefined ? item.tagIds : await this.resolveTagIds(input.tags, now);
       const tagsChanged = item.tagIds.length !== requestedTagIds.length || item.tagIds.some((tagId) => !requestedTagIds.includes(tagId));
       const nextTagIds = kindChanged && !item.tagsEditedAt && !tagsChanged ? [] : requestedTagIds;
       const affectedIds = new Set([...item.tagIds, ...nextTagIds]);
@@ -189,28 +205,30 @@ export class InspirationRepository {
   }
 
   async deleteSavedItem(itemId: string): Promise<DeletedSavedItem | null> {
-    return this.database.transaction("rw", this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, async () => {
+    return this.database.transaction("rw", this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, this.database.collectionMemberships, async () => {
       const item = await this.database.savedItems.get(itemId);
       if (!item) return null;
-      const [snapshots, tasks] = await Promise.all([
+      const [snapshots, tasks, memberships] = await Promise.all([
         this.database.snapshots.where("itemId").equals(itemId).toArray(),
         this.database.tasks.where("itemId").equals(itemId).toArray(),
+        this.database.collectionMemberships.where("itemId").equals(itemId).toArray(),
       ]);
       await this.database.savedItems.delete(itemId);
       await this.database.snapshots.where("itemId").equals(itemId).delete();
       await this.database.tasks.where("itemId").equals(itemId).delete();
+      await this.database.collectionMemberships.where("itemId").equals(itemId).delete();
       for (const tagId of item.tagIds) {
         const usageCount = await this.database.savedItems.where("tagIds").equals(tagId).count();
         await this.database.tags.update(tagId, { usageCount, updatedAt: Date.now() });
       }
-      return { item, snapshots, tasks };
+      return { item, snapshots, tasks, memberships };
     });
   }
 
   async deleteSavedItems(itemIds: string[]): Promise<number> {
     const ids = [...new Set(itemIds)];
     if (ids.length === 0) return 0;
-    return this.database.transaction("rw", this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, async () => {
+    return this.database.transaction("rw", this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, this.database.collectionMemberships, async () => {
       const items = (await this.database.savedItems.bulkGet(ids)).filter((item): item is SavedItem => Boolean(item));
       if (items.length === 0) return 0;
       const existingIds = items.map((item) => item.id);
@@ -218,6 +236,7 @@ export class InspirationRepository {
         this.database.savedItems.bulkDelete(existingIds),
         this.database.snapshots.where("itemId").anyOf(existingIds).delete(),
         this.database.tasks.where("itemId").anyOf(existingIds).delete(),
+        this.database.collectionMemberships.where("itemId").anyOf(existingIds).delete(),
       ]);
       const now = Date.now();
       for (const tagId of new Set(items.flatMap((item) => item.tagIds))) {
@@ -229,7 +248,7 @@ export class InspirationRepository {
   }
 
   async restoreSavedItem(deleted: DeletedSavedItem) {
-    return this.database.transaction("rw", this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, async () => {
+    return this.database.transaction("rw", [this.database.savedItems, this.database.snapshots, this.database.tasks, this.database.tags, this.database.collections, this.database.collectionMemberships], async () => {
       const existing = await this.database.savedItems.get(deleted.item.id);
       if (existing) return true;
       const collision = await this.database.savedItems.where("[kind+canonicalUrl]").equals([deleted.item.kind, deleted.item.canonicalUrl]).first();
@@ -237,6 +256,9 @@ export class InspirationRepository {
       await this.database.savedItems.add(deleted.item);
       if (deleted.snapshots.length) await this.database.snapshots.bulkAdd(deleted.snapshots);
       if (deleted.tasks.length) await this.database.tasks.bulkAdd(deleted.tasks);
+      const liveCollectionIds = new Set((await this.database.collections.bulkGet(deleted.memberships.map((membership) => membership.collectionId))).flatMap((collection) => collection ? [collection.id] : []));
+      const memberships = deleted.memberships.filter((membership) => liveCollectionIds.has(membership.collectionId));
+      if (memberships.length) await this.database.collectionMemberships.bulkAdd(memberships);
       const now = Date.now();
       for (const tagId of deleted.item.tagIds) {
         const usageCount = await this.database.savedItems.where("tagIds").equals(tagId).count();
@@ -244,6 +266,54 @@ export class InspirationRepository {
       }
       return true;
     });
+  }
+
+  // Called inside the caller's write transaction so resolution and creation are atomic.
+  private async resolveTagIds(values: readonly string[], now: number) {
+    const names = [...new Set(values.map(normalizeTagName).filter(Boolean))];
+    if (!names.length) return [];
+    const tags = await this.database.tags.where("normalizedName").anyOf(names).toArray();
+    const ids = new Map(tags.map(tag => [tag.normalizedName, tag.id]));
+    const created: Tag[] = [];
+    const resolved: string[] = [];
+    for (const name of names) {
+      const existing = ids.get(name);
+      const id = existing ?? createId("tag");
+      if (!existing) created.push({ id, name, normalizedName: name, usageCount: 0, createdAt: now, updatedAt: now });
+      resolved.push(id);
+    }
+    if (created.length) await this.database.tags.bulkAdd(created);
+    return resolved;
+  }
+
+  async removeItemTag(itemId: string, tagId: string) {
+    const db = this.database;
+    const write = async (tagIds: string[]) => {
+      const now = Date.now();
+      await db.savedItems.update(itemId, { tagIds, tagsEditedAt: now, updatedAt: now });
+      const usageCount = await db.savedItems.where("tagIds").equals(tagId).count();
+      await db.tags.update(tagId, { usageCount, updatedAt: now });
+    };
+    const position = await db.transaction("rw", db.savedItems, db.tags, async () => {
+      const item = await db.savedItems.get(itemId);
+      if (!item) throw new Error("收藏项不存在");
+      const index = item.tagIds.indexOf(tagId);
+      if (index >= 0) await write(item.tagIds.filter(id => id !== tagId));
+      return index;
+    });
+    return {
+      changed: position >= 0,
+      undo: () => db.transaction("rw", db.savedItems, db.tags, async () => {
+        if (position < 0) return;
+        const item = await db.savedItems.get(itemId);
+        if (!item) throw new Error("收藏项不存在");
+        if (item.tagIds.includes(tagId)) return;
+        if (!await db.tags.get(tagId)) throw new Error("标签不存在");
+        // Insert into the latest list so unrelated edits survive undo.
+        item.tagIds.splice(position, 0, tagId);
+        await write(item.tagIds);
+      }),
+    };
   }
 
   async renameTag(tagId: string, name: string) {
@@ -272,7 +342,6 @@ export class InspirationRepository {
         view.tagIds = [...new Set(view.tagIds.map((id) => id === sourceId ? targetId : id))];
       });
       await this.database.tags.update(targetId, {
-        aliases: [...new Set([...target.aliases, source.name, ...source.aliases])],
         usageCount: await this.database.savedItems.where("tagIds").equals(targetId).count(),
         updatedAt: Date.now(),
       });
@@ -301,12 +370,19 @@ export class InspirationRepository {
     return views.map((view) => ({ ...view, tags: view.tagIds.flatMap((id) => tagsById.get(id) ?? []) }));
   }
 
-  async createSavedItem(input: CreateSavedItemInput): Promise<CreateSavedItemResult> {
+  async createSavedItem(input: CreateSavedItemInput, collectionId?: string): Promise<CreateSavedItemResult> {
     const canonicalUrl = normalizeUrl(input.url);
+    const joinExisting = async (item: SavedItem): Promise<CreateSavedItemResult> => {
+      if (!collectionId || item.archivedAt) return { created: false, item };
+      return { created: false, item, joinedCollection: await this.addToCollection(collectionId, item.id) };
+    };
+    const tables = collectionId
+      ? [this.database.savedItems, this.database.tasks, this.database.collections, this.database.collectionMemberships]
+      : [this.database.savedItems, this.database.tasks];
     try {
-      const result = await this.database.transaction("rw", this.database.savedItems, this.database.tasks, async () => {
+      const result = await this.database.transaction("rw", tables, async () => {
         const existing = await this.findSavedItem(input.kind, canonicalUrl);
-        if (existing) return { created: false, item: existing };
+        if (existing) return joinExisting(existing);
 
         const parsed = new URL(canonicalUrl);
         const now = Date.now();
@@ -320,8 +396,8 @@ export class InspirationRepository {
           description,
           descriptionSource: description ? "user" : undefined,
           cover: {
-            background: "var(--color-tag-surface)",
-            foreground: "var(--color-brand)",
+            background: "var(--color-background-label-emphasis)",
+            foreground: "var(--color-action-primary)",
             label: kindLabels[input.kind],
             motif: input.kind === "follow" ? "orb" : "type",
           },
@@ -354,8 +430,10 @@ export class InspirationRepository {
         };
         await this.database.savedItems.add(item);
         await this.database.tasks.bulkAdd([captureTask, aiTask]);
+        if (collectionId) await this.addToCollection(collectionId, item.id);
         return { created: true, item };
       });
+      if (collectionId && !result.created) return result;
       if (!input.description?.trim() && !input.tags?.length) return result;
       const readModel = (await this.listLibraryItems()).find((item) => item.id === result.item.id);
       await this.updateSavedItem(result.item.id, {
@@ -369,7 +447,7 @@ export class InspirationRepository {
       if (!(error instanceof Dexie.ConstraintError)) throw error;
       const existing = await this.findSavedItem(input.kind, canonicalUrl);
       if (!existing) throw error;
-      return { created: false, item: existing };
+      return joinExisting(existing);
     }
   }
 
@@ -431,6 +509,7 @@ export class InspirationRepository {
       this.database.savedItems,
       this.database.snapshots,
       this.database.tasks,
+      this.database.collectionMemberships,
       async () => {
         const sourceItem = await this.database.savedItems.get(itemId);
         if (!sourceItem) throw new Error("收藏项不存在");
@@ -466,9 +545,9 @@ export class InspirationRepository {
         const previousSnapshot = targetItem.snapshotId
           ? await this.database.snapshots.get(targetItem.snapshotId)
           : undefined;
-        const snapshot = previousSnapshot
+        const snapshot = previousSnapshot && hasReadableFields(previousSnapshot)
           && ((previousSnapshot.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim())
-            || (previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
+            || (typeof previousSnapshot.cleanText === "string" && previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
             || (previousSnapshot.completeness === "complete" && incomingSnapshot.completeness !== "complete"))
           ? previousSnapshot
           : incomingSnapshot;
@@ -500,6 +579,7 @@ export class InspirationRepository {
           snapshotStatus: snapshot.completeness,
           updatedAt: now,
         });
+        const joinedCollectionIds = duplicate ? await this.reassignMemberships(sourceItem.id, targetItem.id) : [];
         if (duplicate) {
           await this.database.snapshots.where("itemId").equals(sourceItem.id).delete();
           await this.database.tasks.where("itemId").equals(sourceItem.id).delete();
@@ -520,7 +600,7 @@ export class InspirationRepository {
             lastError: snapshot.error,
           });
         }
-        return { itemId: targetItem.id, mergedDuplicate: Boolean(duplicate) };
+        return { itemId: targetItem.id, mergedDuplicate: Boolean(duplicate), ...(joinedCollectionIds.length ? { joinedCollectionIds } : {}) };
       },
     );
   }
@@ -569,6 +649,17 @@ export class InspirationRepository {
       .sort((a, b) => a.updatedAt - b.updatedAt);
   }
 
+  async listAiTaskDetails() {
+    return this.database.transaction("r", this.database.tasks, this.database.savedItems, async () => {
+      const tasks = (await this.database.tasks.where("type").equals("ai").toArray()).sort((a, b) => b.updatedAt - a.updatedAt);
+      const items = await this.database.savedItems.bulkGet(tasks.map((task) => task.itemId));
+      return tasks.flatMap((task, index) => {
+        const item = items[index];
+        return item ? [{ ...task, title: item.title, url: item.canonicalUrl, originalUrl: item.originalUrl, kind: item.kind }] : [];
+      });
+    });
+  }
+
   async getAiAnalysisInput(itemId: string): Promise<AiAnalysisInput | undefined> {
     const [item, snapshot, tags] = await Promise.all([
       this.database.savedItems.get(itemId),
@@ -578,12 +669,13 @@ export class InspirationRepository {
     if (!item) return undefined;
     return {
       url: item.canonicalUrl,
+      originalUrl: item.originalUrl,
       kind: item.kind,
       title: item.title,
       currentDescription: item.description,
       pageExcerpt: snapshot?.excerpt ?? "",
       pageText: snapshot?.cleanText ?? "",
-      existingTags: tags.map(({ name, aliases }) => ({ name, aliases })),
+      existingTags: tags.map(tag => tag.name),
     };
   }
 
@@ -622,20 +714,9 @@ export class InspirationRepository {
       const now = Date.now();
       const nextDescription = resolveDescription(item, { description: analysis.description, source: "ai" });
       let nextTagIds = item.tagIds;
-      if (!item.tagsEditedAt) {
-        const allTags = await this.database.tags.toArray();
-        const tagByIdentity = new Map<string, Tag>();
-        for (const tag of allTags) {
-          tagByIdentity.set(tag.normalizedName, tag);
-          tag.aliases.forEach((alias) => tagByIdentity.set(normalizeTagName(alias), tag));
-        }
-        const generatedNames = [...new Set(analysis.tags.map(normalizeTagName).filter(Boolean))].slice(0, 5);
-        const createdTags: Tag[] = generatedNames.filter((name) => !tagByIdentity.has(name)).map((name) => ({
-          id: createId("tag"), name, normalizedName: name, aliases: [], usageCount: 0, createdAt: now, updatedAt: now,
-        }));
-        if (createdTags.length) await this.database.tags.bulkAdd(createdTags);
-        createdTags.forEach((tag) => tagByIdentity.set(tag.normalizedName, tag));
-        nextTagIds = [...new Set([...item.tagIds, ...generatedNames.flatMap((name) => tagByIdentity.get(name)?.id ?? [])])];
+      if (!item.tagsEditedAt && analysis.tags.length) {
+        const generated = await this.resolveTagIds(analysis.tags, now);
+        nextTagIds = [...new Set([...item.tagIds, ...generated])];
       }
 
       await this.database.savedItems.update(item.id, {
@@ -680,6 +761,7 @@ export class InspirationRepository {
       const item = await this.database.savedItems.get(itemId);
       if (!item) throw new Error("收藏项不存在");
       const task = await this.database.tasks.where("itemId").equals(itemId).and((candidate) => candidate.type === "ai").first();
+      if (task?.status === "running") return;
       if (task) {
         await this.database.tasks.update(task.id, { status: "pending", attempts: 0, lastError: undefined, nextAttemptAt: undefined, updatedAt: now });
       } else {
@@ -687,12 +769,6 @@ export class InspirationRepository {
       }
       await this.database.savedItems.update(itemId, { aiStatus: "pending", updatedAt: now });
     });
-  }
-
-  async retryFailedAiTasks() {
-    const failed = await this.database.tasks.where("type").equals("ai").and((task) => task.status === "failed").toArray();
-    await Promise.all(failed.map((task) => this.retryAiTask(task.itemId)));
-    return failed.length;
   }
 
   async recoverInterruptedAiTasks() {
@@ -708,19 +784,21 @@ export class InspirationRepository {
     }, { pending: 0, running: 0, failed: 0, complete: 0 });
   }
 
-  async importUrls(kind: SavedItem["kind"], urls: string[]): Promise<ImportSavedItemsResult> {
+  async importUrls(kind: SavedItem["kind"], urls: string[], collectionId?: string): Promise<ImportSavedItemsResult> {
     let added = 0;
     let skipped = 0;
     const addedItems: ImportSavedItemsResult["addedItems"] = [];
+    const joinedExistingIds: string[] = [];
     for (const url of urls) {
-      const result = await this.createSavedItem({ kind, url, captureMethod: "import" });
+      const result = await this.createSavedItem({ kind, url, captureMethod: "import" }, collectionId);
       if (result.created) {
         added += 1;
         addedItems.push({ id: result.item.id, url: result.item.originalUrl });
       }
+      else if (result.joinedCollection) joinedExistingIds.push(result.item.id);
       else skipped += 1;
     }
-    return { added, skipped, addedItems };
+    return { added, skipped, addedItems, ...(joinedExistingIds.length ? { joinedExistingIds } : {}) };
   }
 
   async importWebsiteUrls(urls: string[]): Promise<ImportSavedItemsResult> {
@@ -811,6 +889,221 @@ export class InspirationRepository {
     await Promise.all(views.map((view, sortOrder) => table.update(view.id, { sortOrder, updatedAt: now })));
   }
 
+  async setPinned(id: string, pinned: boolean) {
+    const { collections } = this.database;
+    await this.database.transaction("rw", collections, async () => {
+      const rows = await collections.toArray();
+      const pinPosition = pinned ? rows.reduce((max, row) => Math.max(max, row.pinPosition ?? -1), -1) + 1 : undefined;
+      await collections.update(id, { pinPosition });
+    });
+  }
+
+  async saveOrder(scope: "overview" | "pins" | { collectionId: string }, ids: string[]) {
+    const { collections, collectionMemberships } = this.database;
+    await this.database.transaction("rw", collections, collectionMemberships, async () => {
+      if (typeof scope === "object") {
+        const rows = await collectionMemberships.where("collectionId").equals(scope.collectionId).toArray();
+        const byItem = new Map(rows.map(row => [row.itemId, row]));
+        // Preserve hidden (archived) slots while reordering visible members.
+        const visible = new Set(ids);
+        const ordered = rows.sort(comparePosition);
+        let index = 0;
+        const next = ordered.map((row, position) => {
+          const target = visible.has(row.itemId) ? byItem.get(ids[index++]!) : row;
+          if (!target) throw new Error("收藏项不存在");
+          return { ...target, position };
+        });
+        if (index !== ids.length) throw new Error("收藏项不存在");
+        await collectionMemberships.bulkPut(next);
+        await collections.update(scope.collectionId, { manualItems: true });
+      } else {
+        const rows = await collections.bulkGet(ids);
+        await collections.bulkPut(rows.map((row, position) => {
+          if (!row || (scope === "pins" && row.pinPosition === undefined)) throw new Error("灵感集不存在");
+          return scope === "pins" ? { ...row, pinPosition: position } : { ...row, position };
+        }));
+      }
+    });
+  }
+
+  async setManualItems(id: string, manualItems: boolean) {
+    await this.database.collections.update(id, { manualItems });
+  }
+
+  async batch(ids: string[], action: BatchAction) {
+    const db = this.database;
+    const stores = [db.savedItems, db.snapshots, db.tasks, db.tags, db.collections, db.collectionMemberships];
+    const undo: Array<() => Promise<unknown>> = [];
+    return db.transaction("rw", stores, async () => {
+      const items = await db.savedItems.bulkGet([...new Set(ids)]);
+      if (!items.length || items.some(item => !item)) throw new Error("收藏项不存在");
+      let skipped = 0;
+      const now = Date.now();
+      const targets = new Set(action.kind === "join" ? action.collections : []);
+      if (action.kind === "join" && action.name.trim()) targets.add((await this.createCollection(action.name)).id);
+      const tags = action.kind === "tags" ? await this.resolveTagIds(action.names, now) : [];
+      const recount = async () => {
+        for (const id of tags) await db.tags.update(id, { usageCount: await db.savedItems.where("tagIds").equals(id).count(), updatedAt: Date.now() });
+      };
+      for (const item of items) {
+        if (!item) continue;
+        const id = item.id;
+        if (action.kind === "join") {
+          for (const collectionId of targets) {
+            if (!await this.addToCollection(collectionId, id)) { skipped++; continue; }
+            const row = await db.collectionMemberships.where("[collectionId+itemId]").equals([collectionId, id]).first();
+            if (row) undo.push(() => db.collectionMemberships.delete(row.id));
+          }
+        } else if (action.kind === "remove") {
+          const row = await db.collectionMemberships.where("[collectionId+itemId]").equals([action.collectionId, id]).first();
+          if (!row) continue;
+          await db.collectionMemberships.delete(row.id);
+          undo.push(async () => {
+            if (!await db.collections.get(row.collectionId) || !await db.savedItems.get(id)) return;
+            const exists = await db.collectionMemberships.where("[collectionId+itemId]").equals([row.collectionId, id]).count();
+            if (!exists) await db.collectionMemberships.add(row);
+          });
+        } else if (action.kind === "delete") {
+          const deleted = await this.deleteSavedItem(id);
+          if (deleted) undo.push(async () => {
+            if (!await this.restoreSavedItem(deleted)) throw new Error("该链接已收藏为所选类型，请选择其他类型。");
+          });
+        } else if (action.kind === "tags") {
+          const added = tags.filter(tag => !item.tagIds.includes(tag));
+          if (!added.length) continue;
+          await db.savedItems.update(id, { tagIds: item.tagIds.concat(added), tagsEditedAt: now, updatedAt: now });
+          undo.push(() => db.savedItems.where("id").equals(id).modify(row => {
+            row.tagIds = row.tagIds.filter(tag => !added.includes(tag));
+            if (row.tagsEditedAt === now) row.tagsEditedAt = item.tagsEditedAt;
+            row.updatedAt = Date.now();
+          }));
+        } else {
+          if (action.kind === "read" && item.kind !== "article") continue;
+          const field = action.kind === "read" ? "isRead" : action.kind === "star" ? "isFavorite" : "archivedAt";
+          const before = item[field];
+          const after = "value" in action ? action.value : now;
+          if (Boolean(before) === Boolean(after)) continue;
+          await db.savedItems.update(id, { [field]: after, updatedAt: now } as Partial<SavedItem>);
+          undo.push(() => db.savedItems.where("id").equals(id).and(row => row[field] === after).modify(row => { Object.assign(row, { [field]: before, updatedAt: Date.now() }); }));
+        }
+      }
+      await recount();
+      return { changed: undo.length, skipped, undo: () => db.transaction("rw", stores, async () => {
+        for (const reverse of undo) await reverse();
+        await recount();
+      }) };
+    });
+  }
+
+  async listCollections() {
+    return this.database.collections.orderBy("createdAt").toArray();
+  }
+
+  async listMemberships() {
+    return this.database.collectionMemberships.toArray();
+  }
+
+  async createCollection(name: string) {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("灵感集名称不能为空");
+    const collections = await this.database.collections.toArray();
+    let resolved = trimmed.slice(0, 80);
+    if (trimmed === "新灵感集") {
+      const names = new Set(collections.map((collection) => collection.name));
+      let sequence = 1;
+      while (names.has(`新灵感集 ${sequence}`)) sequence += 1;
+      resolved = `新灵感集 ${sequence}`;
+    }
+    const now = Date.now();
+    const collection: InspirationCollection = { id: createId("collection"), name: resolved, createdAt: now, updatedAt: now };
+    await this.database.collections.add(collection);
+    return collection;
+  }
+
+  async renameCollection(id: string, name: string) {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) throw new Error("灵感集名称不能为空");
+    const updated = await this.database.collections.update(id, { name: trimmed, updatedAt: Date.now() });
+    if (!updated) throw new Error("灵感集不存在");
+  }
+
+  async deleteCollection(id: string) {
+    await this.database.transaction("rw", this.database.collections, this.database.collectionMemberships, async () => {
+      await this.database.collectionMemberships.where("collectionId").equals(id).delete();
+      await this.database.collections.delete(id);
+    });
+  }
+
+  async addToCollection(collectionId: string, itemId: string) {
+    return this.database.transaction("rw", this.database.collections, this.database.savedItems, this.database.collectionMemberships, async () => {
+      const [collection, item, existing] = await Promise.all([
+        this.database.collections.get(collectionId),
+        this.database.savedItems.get(itemId),
+        this.database.collectionMemberships.where("[collectionId+itemId]").equals([collectionId, itemId]).first(),
+      ]);
+      if (!collection) throw new Error("灵感集不存在");
+      if (!item) throw new Error("收藏项不存在");
+      if (existing) return false;
+      await this.database.collectionMemberships.add({ id: createId("membership"), collectionId, itemId, createdAt: Date.now() });
+      return true;
+    });
+  }
+
+  async removeFromCollection(collectionId: string, itemId: string) {
+    await this.database.collectionMemberships.where("[collectionId+itemId]").equals([collectionId, itemId]).delete();
+  }
+
+  async updateItemCollections(itemId: string, { addIds, removeIds, newName }: { addIds: string[]; removeIds: string[]; newName: string }) {
+    const name = newName.trim();
+    if (!addIds.length && !removeIds.length && !name) return;
+    await this.database.transaction("rw", this.database.collections, this.database.savedItems, this.database.collectionMemberships, async () => {
+      const item = await this.database.savedItems.get(itemId);
+      if (!item) throw new Error("收藏项不存在");
+      const requested = new Set(addIds);
+      const collections = await this.database.collections.bulkGet([...requested]);
+      if (collections.some((collection) => !collection)) throw new Error("灵感集不存在");
+      if (name) requested.add((await this.createCollection(name)).id);
+      const current = await this.database.collectionMemberships.where("itemId").equals(itemId).toArray();
+      const currentIds = new Set(current.map((membership) => membership.collectionId));
+      const removed = current.filter((membership) => removeIds.includes(membership.collectionId));
+      if (removed.length) await this.database.collectionMemberships.bulkDelete(removed.map((membership) => membership.id));
+      const now = Date.now();
+      const added = [...requested].filter((id) => !currentIds.has(id)).map((collectionId) => ({ id: createId("membership"), collectionId, itemId, createdAt: now }));
+      if (added.length) await this.database.collectionMemberships.bulkAdd(added);
+    });
+  }
+
+  async migrateSavedViewToCollection(viewId: string, itemIds: string[]) {
+    const requested = [...new Set(itemIds)];
+    return this.database.transaction("rw", this.database.savedViews, this.database.savedItems, this.database.collections, this.database.collectionMemberships, async () => {
+      const view = await this.database.savedViews.get(viewId);
+      if (!view || view.isSystem) throw new Error("快捷视图不存在");
+      const items = (await this.database.savedItems.bulkGet(requested)).filter((item): item is SavedItem => Boolean(item));
+      const now = Date.now();
+      const collection: InspirationCollection = { id: createId("collection"), name: view.name.trim().slice(0, 80) || "新灵感集", createdAt: now, updatedAt: now };
+      await this.database.collections.add(collection);
+      if (items.length) {
+        await this.database.collectionMemberships.bulkAdd(items.map((item) => ({ id: createId("membership"), collectionId: collection.id, itemId: item.id, createdAt: now })));
+      }
+      await this.database.savedViews.delete(view.id);
+      return collection;
+    });
+  }
+
+  private async reassignMemberships(fromItemId: string, toItemId: string) {
+    const memberships = await this.database.collectionMemberships.where("itemId").equals(fromItemId).toArray();
+    const joined: string[] = [];
+    for (const membership of memberships) {
+      const existing = await this.database.collectionMemberships.where("[collectionId+itemId]").equals([membership.collectionId, toItemId]).first();
+      if (existing) await this.database.collectionMemberships.delete(membership.id);
+      else {
+        await this.database.collectionMemberships.update(membership.id, { itemId: toItemId });
+        joined.push(membership.collectionId);
+      }
+    }
+    return joined;
+  }
+
   async seedDemoData(items: DemoSeedItem[]) {
     if (await this.database.savedItems.count()) return;
     const now = Date.now();
@@ -820,7 +1113,6 @@ export class InspirationRepository {
         id: `demo-tag-${index}`,
         name,
         normalizedName: normalizeTagName(name),
-        aliases: [],
         usageCount: items.filter((item) => item.tags.includes(name)).length,
         createdAt: now,
         updatedAt: now,

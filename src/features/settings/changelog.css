@@ -1,0 +1,25 @@
+.release-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.release-summary strong { font-weight: 500; }
+.release-summary time { font-size: var(--text-control); color: var(--color-content-tertiary); }
+.release-summary .badge-neutral { background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-elevated); }
+.release-changes {
+  margin: 0;
+  list-style: disc;
+  padding-inline-start: 18px;
+  color: var(--color-content-primary);
+  font-size: var(--text-body);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.release-changes li + li { margin-top: 10px; }
+.release-changes li::marker { color: var(--color-content-tertiary); font-size: var(--text-label); }
+.release-changes strong { font-weight: 400; margin-inline-end: 8px; }
+@container (width < 420px) {
+  .release-summary { column-gap: 8px; }
+}

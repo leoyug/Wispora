@@ -7,11 +7,11 @@ import { ScrollArea } from "./ScrollArea";
 // Preserve controlled Group → Item, selection mode/orientation context and native states.
 const ToggleContext = createContext({ selectionMode: "single" as "single" | "multiple", orientation: "horizontal" as "horizontal" | "vertical" });
 
-export function ToggleGroup({ label, description, scrollable = false, className, selectionMode = "single", orientation = "horizontal", children, ...props }: ComponentProps<typeof ToggleButtonGroup> & { label: string; description?: ReactNode; scrollable?: boolean }) {
+export function ToggleGroup({ label, labelIcon, description, scrollable = false, className, selectionMode = "single", orientation = "horizontal", children, ...props }: ComponentProps<typeof ToggleButtonGroup> & { label: string; labelIcon?: ReactNode; description?: ReactNode; scrollable?: boolean }) {
   const id = useId();
   const describedBy = [props["aria-describedby"], description ? `${id}-help` : undefined].filter(Boolean).join(" ") || undefined;
   const group = <ToggleButtonGroup {...props} selectionMode={selectionMode} orientation={orientation} aria-labelledby={id} aria-describedby={describedBy} data-slot="control" className={composeRenderProps(className, (value) => cn("toggle-group", scrollable && "toggle-group-scroll", value))}>{children}</ToggleButtonGroup>;
-  return <div className="toggle-field"><span id={id} className="toggle-field-label">{label}</span>{description ? <span id={`${id}-help`} className="toggle-field-help">{description}</span> : null}<ToggleContext.Provider value={{ selectionMode, orientation }}>{scrollable ? <ScrollArea orientation="horizontal" className="toggle-group-scroll-area">{group}</ScrollArea> : group}</ToggleContext.Provider></div>;
+  return <div className="toggle-field"><span id={id} className="toggle-field-label">{labelIcon}{label}</span>{description ? <span id={`${id}-help`} className="toggle-field-help">{description}</span> : null}<ToggleContext.Provider value={{ selectionMode, orientation }}>{scrollable ? <ScrollArea orientation="horizontal" className="toggle-group-scroll-area">{group}</ScrollArea> : group}</ToggleContext.Provider></div>;
 }
 
 export function ToggleGroupItem({ className, ...props }: ComponentProps<typeof ToggleButton>) {

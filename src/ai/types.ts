@@ -1,9 +1,10 @@
+import type { Preferences } from "./preferences";
 import { z } from "zod";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 
 export const pageAnalysisSchema = z.object({
   description: z.string().trim().max(320),
-  tags: z.array(z.string().trim().min(1).max(32)).min(3).max(5).refine(
+  tags: z.array(z.string().trim().min(1).max(32)).refine(
     (tags) => new Set(tags.map((tag) => tag.trim().replace(/^#/, "").normalize("NFKC"))).size === tags.length,
     "标签不能重复",
   ),
@@ -12,13 +13,14 @@ export const pageAnalysisSchema = z.object({
 export type PageAnalysis = z.infer<typeof pageAnalysisSchema>;
 
 export interface AiAnalysisInput {
+  originalUrl?: string;
   url: string;
   kind: SavedItemKind;
   title: string;
   currentDescription: string;
   pageExcerpt: string;
   pageText: string;
-  existingTags: Array<{ name: string; aliases: string[] }>;
+  existingTags: string[];
 }
 
 export interface AiProvider {
@@ -26,9 +28,10 @@ export interface AiProvider {
 }
 
 export type ApiKeyStorage = "local" | "session";
-export type AiProviderId = "openai" | "deepseek" | "gemini" | "qwen" | "moonshot" | "openrouter" | "custom";
+export type AiProviderId = "openai" | "deepseek" | "gemini" | "qwen" | "moonshot" | "openrouter" | "claude" | "glm" | "siliconflow" | "doubao" | "minimax" | "ollama" | "custom";
 
 export interface AiSettings {
+  preferences?: Preferences;
   enabled: boolean;
   provider: AiProviderId;
   endpoint: string;

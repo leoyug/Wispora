@@ -1,0 +1,26 @@
+.disclosure-group > .disclosure + .disclosure { border-top: 1px solid var(--color-border-elevated); }
+.disclosure-heading { margin: 0; }
+.disclosure-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  min-height: 56px;
+  background: transparent;
+  border: 0;
+  color: var(--color-content-primary);
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: start;
+  cursor: pointer;
+}
+.disclosure-trigger[data-hovered] { background: var(--color-background-ghost-hover); }
+.disclosure-trigger[data-focus-visible] { outline: 2px solid var(--color-border-focus); outline-offset: -3px; }
+.disclosure-trigger[data-disabled] { opacity: .5; cursor: default; }
+.disclosure-indicator { flex: none; color: var(--color-content-tertiary); }
+.disclosure-trigger[aria-expanded="true"] .disclosure-indicator { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-indicator { transition: transform var(--duration-fast) var(--ease-out); }
+}
+.disclosure-panel:not([hidden]) { padding: 0 20px 18px 46px; }

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MenuSurface, MenuItem } from "./Menu";
+import { RiArrowRightSLine } from "@remixicon/react";
+import { Menu, MenuContent, MenuSubMenu, SubMenuContent, MenuSurface, MenuItem } from "./Menu";
 
 export interface ContextMenuAction {
   id: string;
@@ -11,6 +12,46 @@ export interface ContextMenuAction {
   separatorBefore?: boolean;
   danger?: boolean;
   disabled?: boolean;
+}
+
+type AnchoredAction = ContextMenuAction | (Omit<ContextMenuAction, "onAction"> & { children: ContextMenuAction[] });
+
+function actionRow(action: AnchoredAction) {
+  return (
+    <MenuItem key={action.id} id={action.id} textValue={action.label} isDisabled={action.disabled}
+      separatorBefore={action.separatorBefore} danger={action.danger}>
+      {action.icon}<span>{action.label}</span>
+      {"children" in action && <RiArrowRightSLine size={16} aria-hidden="true" />}
+    </MenuItem>
+  );
+}
+
+/** Same action rows as the pointer menu, anchored to a keyboard-accessible trigger. */
+export function AnchoredContextMenu({ label, trigger, actions }: {
+  label: string;
+  trigger: ReactNode;
+  actions: AnchoredAction[];
+}) {
+  return (
+    <Menu>
+      {trigger}
+      <MenuContent placement="bottom end" className="item-context-menu" aria-label={label}
+        onAction={(id) => {
+          const action = actions.find((entry) => entry.id === id);
+          if (action && "onAction" in action) void action.onAction();
+        }}>
+        {actions.map((action) => "children" in action ? (
+          <MenuSubMenu key={action.id} delay={150}>
+            {actionRow(action)}
+            <SubMenuContent className="item-context-menu" aria-label={action.label}
+              onAction={(id) => void action.children.find((entry) => entry.id === id)?.onAction()}>
+              {action.children.map(actionRow)}
+            </SubMenuContent>
+          </MenuSubMenu>
+        ) : actionRow(action))}
+      </MenuContent>
+    </Menu>
+  );
 }
 
 interface ContextMenuProps {
@@ -77,7 +118,6 @@ export function ContextMenu({ label, position, actions, onClose }: ContextMenuPr
       style={{
         left: resolvedPosition?.x ?? position.x,
         top: resolvedPosition?.y ?? position.y,
-        visibility: resolvedPosition ? "visible" : "hidden",
       }}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -92,17 +132,7 @@ export function ContextMenu({ label, position, actions, onClose }: ContextMenuPr
           onClose();
         }}
       >
-        {actions.map((action) => (
-          <MenuItem
-            key={action.id}
-            id={action.id}
-            isDisabled={action.disabled}
-            separatorBefore={action.separatorBefore}
-            danger={action.danger}
-          >
-            {action.icon}<span>{action.label}</span>
-          </MenuItem>
-        ))}
+        {actions.map(actionRow)}
       </MenuSurface>
     </div>,
     document.body,

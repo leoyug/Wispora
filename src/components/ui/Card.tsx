@@ -1,6 +1,8 @@
-import type { HTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { cn } from "@/src/lib/cn";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("card", className)} {...props} />;
+type CardProps = ComponentProps<"div"> & { interactive?: boolean };
+
+export function Card({ className, interactive, ...props }: CardProps) {
+  return <div className={cn("card", interactive && "card-interactive", className)} {...props} />;
 }

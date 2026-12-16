@@ -9,7 +9,7 @@ const input = {
   currentDescription: "",
   pageExcerpt: "Excerpt",
   pageText: "Text",
-  existingTags: [{ name: "设计", aliases: ["design"] }],
+  existingTags: ["设计"],
 };
 
 afterEach(() => vi.unstubAllGlobals());

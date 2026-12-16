@@ -1,5 +1,16 @@
 # AI 提供商预设
 
+## 0.8.3 新增服务 · 2026-12-13
+
+预设值见 [presets.ts](../../src/ai/presets.ts)。请按账户地区和已开通模型选择，连接测试只验证最小请求，使用「预览效果」验证生成格式。
+
+- [Anthropic Claude](https://platform.claude.com/docs/en/api/openai-sdk) 使用严格 JSON Schema。
+- [智谱 GLM](https://docs.bigmodel.cn/cn/guide/develop/openai/introduction)、[硅基流动](https://docs.siliconflow.cn/cn/api-reference/chat-completions/chat-completions)和[火山引擎豆包](https://docs.volcengine.com/docs/ark/model-list)使用兼容接口。豆包也可手动填写已开通的接入点 ID。
+- [MiniMax](https://platform.minimax.io/docs/api-reference/text-openai-api) 默认国际站，提示模型生成 JSON 后在本地校验。
+- [Ollama](https://docs.ollama.com/api/openai-compatibility) 先启动本机服务并安装模型，选择 Ollama 后获取已安装模型，默认使用 http://127.0.0.1:11434/v1。若出现 403，按[官方来源配置说明](https://docs.ollama.com/faq)核对当前扩展的来源。仅允许本机回环地址，不向该接口发送密钥。
+
+## 原有预设
+
 核对日期：2026-11-01。设置只保存当前提供商配置，切换提供商不会复用上一家的 Key。模型 ID 允许自定义，预设不保证账户权限或地域可用性。
 
 - [Gemini OpenAI 兼容接口](https://ai.google.dev/gemini-api/docs/openai)：兼容地址、推理强度与 JSON 输出。

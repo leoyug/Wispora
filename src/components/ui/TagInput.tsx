@@ -1,5 +1,6 @@
+import { uniqueOption } from "./uniqueOption";
 import { Badge } from "./Badge";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Tag } from "@/src/domain/inspiration";
@@ -8,18 +9,36 @@ import { t, tf } from "@/src/i18n/ui";
 interface TagInputProps {
   label: string;
   tags: string[];
-  options: Tag[];
+  options: (Pick<Tag, "id" | "name" | "updatedAt"> & { hint?: string })[];
+  inputName?: string;
+  collections?: boolean;
+  locked?: string[];
   onChange: (tags: string[]) => void;
   placement?: "auto" | "bottom";
   revealBelowOnOpen?: boolean;
   autoFocus?: boolean;
 }
 
-const normalize = (value: string) => value.trim().replace(/^#/, "").normalize("NFKC");
+const normalizeTag = (value: string) => value.trim().replace(/^#/, "").normalize("NFKC");
 const revealSpaceProperty = "--tag-input-reveal-space";
 const detailRevealRoom = 200;
 
-export function TagInput({ label, tags, options, onChange, placement = "auto", revealBelowOnOpen = false, autoFocus = false }: TagInputProps) {
+export function TagInput({
+  label,
+  tags,
+  options,
+  onChange,
+  placement = "auto",
+  revealBelowOnOpen = false,
+  autoFocus = false,
+  inputName,
+  collections = false,
+  locked,
+}: TagInputProps) {
+  const listId = useId();
+  const normalize = collections ? (value: string) => value.trim() : normalizeTag;
+  const keyOf = (row: { id: string; name: string }) => (collections ? row.id : row.name);
+  const labelOf = (key: string) => (collections ? (options.find((row) => row.id === key)?.name ?? key.slice(4)) : key);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -27,18 +46,33 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [hoveredIndex, setHoveredIndex] = useState(-1);
-  const [popoverStyle, setPopoverStyle] = useState<{ left: number; top: number; width: number; maxHeight: number }>();
-  const available = useMemo(() => options.filter((option) => !tags.some((tag) => normalize(tag) === option.name)), [options, tags]);
-  const recent = useMemo(() => [...available].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4), [available]);
+  const [popoverStyle, setPopoverStyle] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    width: number;
+    maxHeight: number;
+  }>();
+  const available = useMemo(() => options.filter((option) => !tags.includes(keyOf(option))), [options, tags, collections]);
+  const recent = useMemo(
+    () => (collections ? [] : [...available].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4)),
+    [available, collections],
+  );
   const matches = useMemo(() => {
     const needle = normalize(query).toLocaleLowerCase("zh-CN");
     return needle ? available.filter((option) => option.name.toLocaleLowerCase("zh-CN").includes(needle)) : [];
   }, [available, query]);
-  const canCreate = Boolean(normalize(query)) && !options.some((option) => normalize(option.name) === normalize(query));
-  const actionable = query.trim() ? [...(canCreate ? [normalize(query)] : []), ...matches.map((tag) => tag.name)] : [...recent.map((tag) => tag.name), ...available.map((tag) => tag.name)];
-  const portalHost = rootRef.current?.closest(".detail-modal")
-    ?? rootRef.current?.closest(".capture-overlay-root")
-    ?? document.body;
+  const draft = collections ? "new:" + normalize(query) : normalize(query);
+  const canCreate =
+    Boolean(normalize(query)) &&
+    !tags.includes(draft) &&
+    !(collections && tags.some((key) => key.startsWith("new:"))) &&
+    !options.some((option) => normalize(option.name) === normalize(query));
+  const actionable = query.trim()
+    ? [...(canCreate ? [draft] : []), ...matches.map(keyOf)]
+    : [...recent.map(keyOf), ...available.map(keyOf)];
+  const portalHost =
+    rootRef.current?.closest(".detail-modal, .form-modal") ?? rootRef.current?.closest(".capture-overlay-root") ?? document.body;
 
   useEffect(() => {
     if (!open) return;
@@ -52,9 +86,14 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
       const optionCount = query.trim() ? matches.length + (canCreate ? 1 : 0) : recent.length + available.length;
       const sectionHeight = query.trim() ? 16 : (recent.length ? 32 : 0) + (available.length ? 32 : 0);
       const desiredHeight = Math.min(320, Math.max(54, optionCount * 38 + sectionHeight + 16));
-      const placeAbove = placement === "auto" && roomBelow < desiredHeight && roomAbove > roomBelow;
+      const placeAbove = placement === "auto" && (inputName ? roomAbove >= 60 : roomBelow < desiredHeight && roomAbove > roomBelow);
       const maxHeight = Math.min(320, Math.max(54, placeAbove ? roomAbove - gap : roomBelow - gap));
-      setPopoverStyle({ left: rect.left, top: placeAbove ? Math.max(viewportPadding, rect.top - maxHeight - gap) : rect.bottom + gap, width: rect.width, maxHeight });
+      setPopoverStyle({
+        left: rect.left,
+        ...(placeAbove ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }),
+        width: rect.width,
+        maxHeight,
+      });
     };
     position();
     window.addEventListener("resize", position);
@@ -63,7 +102,7 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [available.length, canCreate, matches.length, open, placement, query, recent.length]);
+  }, [available.length, canCreate, matches.length, open, placement, query, recent.length, inputName, tags.length]);
 
   useEffect(() => {
     const popover = popoverRef.current;
@@ -77,9 +116,12 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
     return () => popover.removeEventListener("wheel", containWheel, { capture: true });
   }, [open, popoverStyle]);
 
-  useEffect(() => () => {
-    if (revealBelowOnOpen) rootRef.current?.closest<HTMLElement>(".detail-scroll")?.style.removeProperty(revealSpaceProperty);
-  }, [revealBelowOnOpen]);
+  useEffect(
+    () => () => {
+      if (revealBelowOnOpen) rootRef.current?.closest<HTMLElement>(".detail-scroll")?.style.removeProperty(revealSpaceProperty);
+    },
+    [revealBelowOnOpen],
+  );
 
   const closeMenu = () => {
     if (revealBelowOnOpen) rootRef.current?.closest<HTMLElement>(".detail-scroll")?.style.removeProperty(revealSpaceProperty);
@@ -88,13 +130,13 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
 
   const add = (name: string) => {
     const next = normalize(name);
-    if (!next) return;
+    if (!next || tags.includes(next)) return;
     onChange([...tags, next]);
     setQuery("");
     setActiveIndex(-1);
     setHoveredIndex(-1);
-    setOpen(true);
-    requestAnimationFrame(() => inputRef.current?.focus());
+    inputRef.current?.focus();
+    setOpen(!inputName);
   };
   const openMenu = () => {
     if (revealBelowOnOpen) {
@@ -110,50 +152,172 @@ export function TagInput({ label, tags, options, onChange, placement = "auto", r
         const availableScrollTop = scroller.scrollHeight - scroller.clientHeight;
         const requiredSpace = Math.max(0, Math.ceil(targetScrollTop - availableScrollTop));
         if (requiredSpace > 0) scroller.style.setProperty(revealSpaceProperty, `${requiredSpace}px`);
-        if (requiredShift > 0) requestAnimationFrame(() => { scroller.scrollTop = targetScrollTop; });
+        if (requiredShift > 0)
+          requestAnimationFrame(() => {
+            scroller.scrollTop = targetScrollTop;
+          });
       }
     }
     setActiveIndex(-1);
     setOpen(true);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((current) => event.key === "ArrowDown"
-        ? Math.min(actionable.length - 1, current + 1)
-        : current < 0 ? actionable.length - 1 : Math.max(0, current - 1));
-    } else if (event.key === "Enter" && query.trim()) {
-      const selected = actionable[activeIndex < 0 ? 0 : activeIndex];
-      if (!selected) return;
+      setActiveIndex((current) =>
+        event.key === "ArrowDown"
+          ? Math.min(actionable.length - 1, current + 1)
+          : current < 0
+            ? actionable.length - 1
+            : Math.max(0, current - 1),
+      );
+    } else if (event.key === "Enter" && (query.trim() || activeIndex >= 0)) {
       event.preventDefault();
+      const exact = collections && activeIndex < 0 ? uniqueOption(options, query) : undefined;
+      if (exact === null) {
+        setOpen(true);
+        return;
+      }
+      const selected = exact ?? actionable[activeIndex < 0 ? 0 : activeIndex];
+      if (!selected) return;
       add(selected);
-    } else if (event.key === "Backspace" && !query && tags.length) {
+    } else if (event.key === "Backspace" && !query && tags.length && !locked?.includes(tags[tags.length - 1]!)) {
       onChange(tags.slice(0, -1));
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && open) {
       event.stopPropagation();
       closeMenu();
     }
   };
 
-  return <div className="tag-input" ref={rootRef} onBlur={(event) => { if (!rootRef.current?.contains(event.relatedTarget as Node)) closeMenu(); }}>
-    <span className="tag-input-label">{label}</span>
-    <div className="tag-input-control" onClick={() => inputRef.current?.focus()}>
-      {tags.map((tag) => <Badge key={tag} className="tag-input-chip" removable aria-label={tf("移除标签 {name}", { name: tag })} onPress={(event) => { event.stopPropagation(); onChange(tags.filter((item) => item !== tag)); }}>{tag}</Badge>)}
-      <input ref={inputRef} autoFocus={autoFocus} value={query} onFocus={openMenu} onChange={(event) => { setQuery(event.target.value); setActiveIndex(-1); setOpen(true); }} onKeyDown={onKeyDown} placeholder={tags.length ? t("继续添加") : t("添加标签")} aria-label={label} aria-expanded={open} aria-controls="tag-input-listbox" role="combobox" />
+  useEffect(() => {
+    if (open && activeIndex >= 0) popoverRef.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex]);
+
+  const option = (key: string, index: number, text: string, hint?: string) => (
+    <button
+      key={key}
+      type="button"
+      role="option"
+      tabIndex={-1}
+      id={listId + "-" + index}
+      aria-selected={activeIndex === index}
+      className={activeIndex === index ? "is-active" : hoveredIndex === index ? "is-hovered" : undefined}
+      onMouseEnter={() => setHoveredIndex(index)}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => add(key)}
+    >
+      {text}
+      {hint && <small> · {hint}</small>}
+    </button>
+  );
+
+  return (
+    <div
+      className="tag-input"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node)) closeMenu();
+      }}
+    >
+      <span className="tag-input-label">{label}</span>
+      <div
+        className="tag-input-control"
+        onClick={() => {
+          if (document.activeElement === inputRef.current) openMenu();
+          else inputRef.current?.focus();
+        }}
+      >
+        {tags.map((tag) => (
+          <Badge
+            key={tag}
+            className="tag-input-chip"
+            removable={!locked?.includes(tag)}
+            aria-label={tf(collections ? "移除灵感集 {name}" : "移除标签 {name}", { name: labelOf(tag) })}
+            onPress={
+              locked?.includes(tag)
+                ? undefined
+                : (event) => {
+                    event.stopPropagation();
+                    onChange(tags.filter((item) => item !== tag));
+                  }
+            }
+          >
+            {labelOf(tag)}
+          </Badge>
+        ))}
+        <input
+          name={inputName}
+          ref={inputRef}
+          autoFocus={autoFocus}
+          value={query}
+          onFocus={openMenu}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActiveIndex(-1);
+            setOpen(true);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={tags.length ? t("继续添加") : t(collections ? "搜索灵感集" : "添加标签")}
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={open && activeIndex >= 0 ? listId + "-" + activeIndex : undefined}
+          role="combobox"
+        />
+      </div>
+      {open && popoverStyle
+        ? createPortal(
+            <div
+              ref={popoverRef}
+              className="tag-input-popover"
+              id={listId}
+              role="listbox"
+              style={popoverStyle}
+              onMouseLeave={() => setHoveredIndex(-1)}
+            >
+              {query.trim() ? (
+                <>
+                  {canCreate &&
+                    option(
+                      draft,
+                      0,
+                      collections ? tf("新建并加入「{name}」", { name: normalize(query) }) : t("创建新标签“") + normalize(query) + "”",
+                    )}
+                  {matches.map((row, index) => option(keyOf(row), index + Number(canCreate), row.name, row.hint))}
+                  {!matches.length && !canCreate ? <p>{t(collections ? "没有可添加的灵感集" : "没有可添加的标签")}</p> : null}
+                </>
+              ) : (
+                <>
+                  {recent.length ? (
+                    <>
+                      <span>{t("最近使用")}</span>
+                      {recent.map((row, index) => option(keyOf(row), index, row.name, row.hint))}
+                    </>
+                  ) : null}
+                  {available.length ? (
+                    <>
+                      <span>{t(collections ? "所有灵感集" : "所有标签")}</span>
+                      {available.map((row, index) => option(keyOf(row), recent.length + index, row.name, row.hint))}
+                    </>
+                  ) : (
+                    <p>
+                      {t(
+                        collections
+                          ? options.length
+                            ? "没有可添加的灵感集"
+                            : "暂无灵感集，输入名称即可创建"
+                          : "暂无已有标签，输入文字即可创建",
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>,
+            portalHost,
+          )
+        : null}
     </div>
-    {open && popoverStyle ? createPortal(<div ref={popoverRef} className="tag-input-popover" id="tag-input-listbox" role="listbox" style={popoverStyle} onMouseLeave={() => setHoveredIndex(-1)}>
-      {query.trim() ? <>
-        {canCreate ? <button type="button" role="option" aria-selected={activeIndex === 0} className={activeIndex === 0 ? "is-active" : hoveredIndex === 0 ? "is-hovered" : undefined} onMouseEnter={() => setHoveredIndex(0)} onMouseDown={(event) => event.preventDefault()} onClick={() => add(query)}>{t("创建新标签“")}{normalize(query)}”</button> : null}
-        {matches.map((tag, index) => {
-          const optionIndex = index + (canCreate ? 1 : 0);
-          return <button key={tag.id} type="button" role="option" aria-selected={activeIndex === optionIndex} className={activeIndex === optionIndex ? "is-active" : hoveredIndex === optionIndex ? "is-hovered" : undefined} onMouseEnter={() => setHoveredIndex(optionIndex)} onMouseDown={(event) => event.preventDefault()} onClick={() => add(tag.name)}>{tag.name}</button>;
-        })}
-        {!matches.length && !canCreate ? <p>{t("没有可添加的标签")}</p> : null}
-      </> : <>
-        {recent.length ? <><span>{t("最近使用")}</span>{recent.map((tag, index) => <button key={`recent-${tag.id}`} type="button" role="option" aria-selected={activeIndex === index} className={activeIndex === index ? "is-active" : hoveredIndex === index ? "is-hovered" : undefined} onMouseEnter={() => setHoveredIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => add(tag.name)}>{tag.name}</button>)}</> : null}
-        {available.length ? <><span>{t("所有标签")}</span>{available.map((tag, index) => { const optionIndex = recent.length + index; return <button key={`all-${tag.id}`} type="button" role="option" aria-selected={activeIndex === optionIndex} className={activeIndex === optionIndex ? "is-active" : hoveredIndex === optionIndex ? "is-hovered" : undefined} onMouseEnter={() => setHoveredIndex(optionIndex)} onMouseDown={(event) => event.preventDefault()} onClick={() => add(tag.name)}>{tag.name}</button>; })}</> : <p>{t("暂无已有标签，输入文字即可创建")}</p>}
-      </>}
-    </div>, portalHost) : null}
-  </div>;
+  );
 }

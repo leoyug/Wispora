@@ -11,10 +11,10 @@ export function normalizeRecentSearches(value: unknown): RecentSearch[] {
     if (!entry || typeof entry !== "object" || typeof entry.query !== "string" || !scopes.has(entry.scope)
       || !Array.isArray(entry.tagIds) || !entry.tagIds.every((id: unknown) => typeof id === "string")
       || typeof entry.usedAt !== "number" || !Number.isFinite(entry.usedAt)) return [];
-    return [{ query: entry.query.trim().replace(/\s+/g, " "), scope: entry.scope, tagIds: [...new Set<string>(entry.tagIds)].sort(), timeRange: readSearchTimeRange(entry.timeRange), fields: readSearchFields(entry.fields ?? entry.field), usedAt: entry.usedAt }];
+    return [{ query: entry.query.trim().replace(/\s+/g, " "), scope: entry.scope, tagIds: [...new Set<string>(entry.tagIds)].sort(), timeRange: readSearchTimeRange(entry.timeRange), fields: readSearchFields(entry.fields ?? entry.field), ...(entry.starred === true ? { starred: true } : {}), ...(entry.readingStatus === "read" || entry.readingStatus === "unread" ? { readingStatus: entry.readingStatus } : {}), usedAt: entry.usedAt }];
   }).sort((a, b) => b.usedAt - a.usedAt).filter((entry) => {
-    if (!hasSearchResultIntent(entry)) return false;
-    const key = JSON.stringify([entry.query.toLocaleLowerCase(), entry.scope, expandSearchFields(entry.fields) ?? "all", entry.tagIds, entry.timeRange]);
+    if (!hasSearchResultIntent(entry) && !entry.starred && !entry.readingStatus) return false;
+    const key = JSON.stringify([entry.query.toLocaleLowerCase(), entry.scope, expandSearchFields(entry.fields) ?? "all", entry.tagIds, entry.timeRange, entry.starred, entry.readingStatus]);
     if (seen.has(key)) return false;
     seen.add(key); return true;
   }).slice(0, 6);

@@ -4,7 +4,11 @@ import { InspirationRepository } from "./repository";
 
 export class DigestRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
-  list(kind: DigestKind) { return this.database.digests.where("kind").equals(kind).reverse().sortBy("periodStart"); }
+  list(kind?: DigestKind) {
+    const editions = kind ? this.database.digests.where("kind").equals(kind) : this.database.digests.toCollection();
+    return editions.reverse().sortBy("periodEnd");
+  }
+  latest() { return this.database.digests.orderBy("createdAt").last(); }
   get(id: string) { return this.database.digests.get(id); }
   async markRead(id: string) {
     await this.database.transaction("rw", this.database.digests, async () => {
@@ -27,15 +31,19 @@ export class DigestRepository {
       return digest;
     });
   }
-  async ensureWeeklyDigests(now = Date.now()) {
-    const currentWeek = digestPeriod("weekly", now).start;
+  ensureWeeklyDigests(now = Date.now()) { return this.ensureScheduledDigests("weekly", now); }
+
+  async ensureScheduledDigests(kind: DigestKind, now = Date.now(), since?: number) {
+    const currentStart = digestPeriod(kind, now).start;
+    const firstStart = since === undefined ? -Infinity : digestPeriod(kind, since).start;
     const items = (await new InspirationRepository(this.database).listLibraryItems()).filter((item) => !item.archivedAt);
-    const completedStarts = new Set(items.filter((item) => item.createdAt < currentWeek).map((item) => digestPeriod("weekly", item.createdAt).start));
-    if (completedStarts.size) completedStarts.add(digestPeriod("weekly", currentWeek - 1).start);
-    const existing = new Set((await this.list("weekly")).map((digest) => digest.id));
+    const completedStarts = new Set(items.filter((item) => item.createdAt >= firstStart && item.createdAt < currentStart).map((item) => digestPeriod(kind, item.createdAt).start));
+    const previousStart = digestPeriod(kind, currentStart - 1).start;
+    if (kind === "weekly" && previousStart >= firstStart && items.some((item) => item.createdAt < currentStart)) completedStarts.add(previousStart);
+    const existing = new Set((await this.list(kind)).map((digest) => digest.id));
     for (const start of [...completedStarts].sort((a, b) => b - a)) {
-      if (existing.has(digestId("weekly", start))) continue;
-      const digest = buildDigest("weekly", start, items, now);
+      if (existing.has(digestId(kind, start))) continue;
+      const digest = buildDigest(kind, start, items, now, true);
       await this.database.transaction("rw", this.database.digests, async () => {
         if (!await this.get(digest.id)) await this.database.digests.add(digest);
       });

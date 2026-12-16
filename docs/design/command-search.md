@@ -26,14 +26,14 @@
 
 ## 搜索入口与面板
 
-工作台入口继续复用按钮语义的 `SearchTrigger`，桌面参考 `560px × 52px`，点击或 `⌘K / Ctrl+K` 打开搜索并聚焦输入。有关键词时显示关键词；同时存在筛选时显示非交互的“筛选 N”。N 计精确标签数、非全部字段选项数和一个非默认时间条件，不计关键词或侧栏范围。窄屏优先省略关键词、隐藏快捷键，保留条件数；入口只反映已提交条件。
+工作台入口继续复用按钮语义的 `SearchTrigger`，桌面参考 `560px × 52px`，点击或 `⌘K / Ctrl+K` 打开搜索并聚焦输入。有关键词时显示关键词，已提交的筛选条件在工作台标题下方展示，标签使用 `#` 前缀并单独成行。窄屏省略超长关键词并隐藏快捷键。
 
 面板复用 Intent UI Command Menu 适配层的 Modal、Dialog、Autocomplete、SearchField 与 Menu。桌面宽 `708px`，灰色外框为 `1px border-subtle`；顶部距离 `clamp(64px, 12dvh, 128px)`，最大高度为 `min(80dvh, 100dvh - 80px)`。默认记录页与筛选页通过共享 `CommandMenu heightMode="stable"` 固定为同一 `480px` 默认高度，超出内容只在中间滚动；短窗口按视口上限收缩，两态仍保持相同高度。实际搜索结果使用 `heightMode="content"`，从 `480px` 下限按内容长至原最大高度。内部 Dialog 扣除上下共 `2px` 边框，输入栏与底栏固定；空态填充并居中。
 
 - 输入栏固定高 `56px`、左右留白 `20px`，同一行放搜索图标、输入框、只清词的 X 与筛选按钮。输入为 `16px / 20px / 500`，沿用界面混排字体。
 - 中间是唯一纵向滚动区域。筛选页或默认／结果内容互斥，不创建第二层 Modal。
 - 默认与结果页固定底栏最小高 `64px`，左侧为选择、预览和可点击的 Esc 关闭，右侧为“查看全部 N 条”及平台提交快捷键。“查看全部”恢复共享 sm 的 `32px` 高、`0 11px` 内边距和 `12px` 内容间距，文字 `14px / 400`；关闭操作保持 `36px`。提交内快捷键使用共享 `24px` 高、`12px` 字号、`6px` 按键间距和 `0 8px` 内边距。更新或失败时不显示旧数字。
-- 筛选页不渲染结果及计数，固定底栏提供取消与确定，沿用结果底栏高度。取消使用共享 secondary，确定使用 contrast；按用户截图中的“取消”统一为 sm：最小宽 `64px`、高 `32px`、文字 `14px / 500`、左右内边距 `11px`，按钮间距 `12px`（窄屏至少 `44px`）。顶部筛选入口再次点击等同取消。
+- 筛选页不渲染结果及计数，固定底栏提供取消与确定，沿用结果底栏高度。取消使用共享 `ghost`，确定使用 `contrast`；按用户截图中的“取消”统一为 sm：最小宽 `64px`、高 `32px`、文字 `14px / 500`、左右内边距 `11px`，按钮间距 `12px`（窄屏至少 `44px`）。顶部筛选入口再次点击等同取消。
 
   最新批注要求文字稍加重，两枚按钮从 400 调至 medium 500，其余几何与流程不变。13 项浏览器检查、`pnpm check`（类型检查、111 项测试、生产构建）及独立界面复核通过（ship）。三张最新截图在忽略的 `.impeccable/review/search-filter-button-medium-2026-10-29/`；测试会话与开发服务已关闭并复查退出。
 
@@ -64,7 +64,7 @@
 
 本轮主流程 31 项浏览器检查通过，补充 6 项检查覆盖最近搜索记录、清空后的标题位置及矮窗口的键盘焦点。窄／矮视口的标题行按钮使用 `0px` 焦点外偏移，保留原宽度和颜色，完整焦点框落在滚动视口内。默认与筛选页在桌面、窄屏均为 `480px`，`1440×360` 视口下均收至 `336px`；大量结果保留原 `720px` 桌面上限。最终 `pnpm check` 通过类型检查、111 项测试及生产构建，独立界面复核为 ship。13 张本轮截图位于忽略的 `.impeccable/review/search-heading-height-2026-10-29/`；测试浏览器、控制进程及开发服务已关闭并复查退出。
 
-选项与可移除条件共用同一 choice-chip 规则：`13px / 20px / 400`、`4px 12px` 内边距、选项及条件横纵间距 `12px`、桌面最小高 `28px`、窄屏至少 `44px`。类型、时间、字段复用 `ToggleGroup`，标签复用 `FacetFilter inline`，条件复用共享 `Badge choice`。默认使用 `surface-secondary / muted` 与 `0.5px border-default` 内描边，未选悬停为 `surface-subtle / text`；筛选面板编辑控件在深浅主题选中时使用 `accent-soft / accent-ink`，匹配页头当前“筛选”按钮，去除默认描边、边框和阴影，选中悬停为 `tag-surface-hover / accent-ink`。这组控件选中 token 与卡片标签的 `accent-primary-bg` 悬停 token 分开。键盘焦点保留 `2px accent-ink` 外框及 `2px` 偏移；胶囊显式使用 `corner-shape: round` 保留半圆端部。组件保留键盘、禁用及高对比状态。
+选项与可移除条件共用同一 choice-chip 规则：`13px / 20px / 400`、`4px 12px` 内边距、选项及条件横纵间距 `12px`、桌面最小高 `28px`、窄屏至少 `44px`。类型、时间、字段复用 `ToggleGroup`，标签复用 `FacetFilter inline`，条件复用共享 `Badge choice`。默认使用 `surface-secondary / muted` 与 `0.5px border-default` 内描边，未选悬停为 `surface-subtle / text`；筛选面板编辑控件在深浅主题选中时使用 `accent-soft / accent-ink`，与页头当前“筛选”按钮共用底色。页头展开态文字与图标使用 `search-filter-text`，浅色复用与标签文字相同的 `brand`，深色复用 `accent-ink`。胶囊去除默认描边、边框和阴影，选中悬停为 `tag-surface-hover / accent-ink`。这组控件选中 token 与卡片标签的 `accent-primary-bg` 悬停 token 分开。键盘焦点保留 `2px accent-ink` 外框及 `2px` 偏移；胶囊显式使用 `corner-shape: round` 保留半圆端部。组件保留键盘、禁用及高对比状态。
 
 | 组 | 选择规则 | 查询含义 |
 | --- | --- | --- |

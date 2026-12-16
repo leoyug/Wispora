@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LibraryItem } from "@/src/domain/inspiration";
+import type { InspirationCollection, LibraryItem } from "@/src/domain/inspiration";
 import type { SearchPresentation } from "@/src/search/librarySearch";
 
-export interface SearchBatch { items: LibraryItem[]; presentations: ReadonlyMap<string, SearchPresentation> }
+export interface SearchBatch { items: LibraryItem[]; collections?: InspirationCollection[]; presentations: ReadonlyMap<string, SearchPresentation> }
 export type SearchItems = (query: string) => SearchBatch;
 
 interface SearchSnapshot {
@@ -44,5 +44,5 @@ export function useDebouncedSearch(query: string, search: SearchItems, ready: bo
   }, [query, search, ready, composing, runNow, immediateKey]);
 
   const pending = !ready || composing || !snapshot || snapshot.query !== query || snapshot.search !== search;
-  return { items: snapshot?.result.items ?? [], presentations: snapshot?.result.presentations ?? new Map<string, SearchPresentation>(), pending, failed: !pending && Boolean(snapshot?.failed), runNow };
+  return { items: snapshot?.result.items ?? [], collections: snapshot?.result.collections, presentations: snapshot?.result.presentations ?? new Map<string, SearchPresentation>(), pending, failed: !pending && Boolean(snapshot?.failed), runNow };
 }

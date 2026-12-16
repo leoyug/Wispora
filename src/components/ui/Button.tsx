@@ -1,3 +1,4 @@
+import { RiCloseLine } from "@remixicon/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -9,6 +10,8 @@ const buttonStyles = cva("button", {
       primary: "button-primary",
       contrast: "button-contrast",
       secondary: "button-secondary",
+      soft: "button-soft",
+      quiet: "button-quiet",
       ghost: "button-ghost",
       preset: "button-preset",
       choice: "choice-chip",
@@ -24,4 +27,16 @@ type ButtonProps = ComponentProps<typeof AriaButton> & VariantProps<typeof butto
 
 export function Button({ className, variant, size, ...props }: ButtonProps) {
   return <AriaButton className={cn(buttonStyles({ variant, size }), className)} {...props} />;
+}
+
+type NativeButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonStyles>;
+
+export function NativeButton({ className, variant, size, disabled, ...props }: NativeButtonProps) {
+  return <button {...props} disabled={disabled} data-disabled={disabled || undefined} className={cn(buttonStyles({ variant, size }), "button-native", className)} />;
+}
+
+export function CloseButton({ label, onClose, disabled, autoFocus }: { label: string; onClose: () => void; disabled?: boolean; autoFocus?: boolean }) {
+  return <NativeButton type="button" size="icon" variant="ghost" aria-label={label} disabled={disabled} autoFocus={autoFocus} onClick={onClose}>
+    <RiCloseLine size={19} aria-hidden="true" />
+  </NativeButton>;
 }

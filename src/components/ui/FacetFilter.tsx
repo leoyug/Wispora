@@ -1,7 +1,6 @@
 import { RiArrowDownSLine } from "@remixicon/react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Checkbox, Dialog, DialogTrigger, FieldInputContext, Popover } from "react-aria-components";
-import { cn } from "@/src/lib/cn";
 import { Button } from "./Button";
 import { CheckboxIndicator } from "./CheckboxIndicator";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
@@ -24,10 +23,11 @@ interface FacetFilterProps {
   searchable?: boolean;
   searchPlaceholder?: string;
   portalContainer?: Element | null;
-  presentation?: "popover" | "inline";
+  presentation?: "popover" | "inline" | "select";
+  disallowEmptySelection?: boolean;
 }
 
-export function FacetFilter({ label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover" }: FacetFilterProps) {
+export function FacetFilter({ label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover", disallowEmptySelection = false }: FacetFilterProps) {
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const visibleOptions = useMemo(() => {
@@ -37,6 +37,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
 
   const toggleOption = (id: string) => {
     const removing = selectedValues.includes(id);
+    if (disallowEmptySelection && removing && selectedValues.length === 1) return;
     onChange(removing ? selectedValues.filter((value) => value !== id) : [...selectedValues, id]);
     // A selected zero-count option remains removable. Move focus before it
     // becomes disabled, so Escape still belongs to the open popover.
@@ -45,24 +46,32 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
     }
   };
 
-  if (presentation === "inline") return <ToggleGroup label={label} selectionMode="multiple" selectedKeys={selectedValues} onSelectionChange={(keys) => onChange([...keys].map(String))} scrollable>{options.map((option) => <ToggleGroupItem key={option.id} id={option.id} isDisabled={option.disabled && !selectedValues.includes(option.id)}>{option.label}</ToggleGroupItem>)}</ToggleGroup>;
+  if (presentation === "inline") return <ToggleGroup label={label} labelIcon={icon} selectionMode="multiple" disallowEmptySelection={disallowEmptySelection} selectedKeys={selectedValues} onSelectionChange={(keys) => onChange([...keys].map(String))} scrollable>{options.map((option) => <ToggleGroupItem key={option.id} id={option.id} isDisabled={option.disabled && !selectedValues.includes(option.id)}>{option.label}</ToggleGroupItem>)}</ToggleGroup>;
 
+  const select = presentation === "select";
+  const selected = options.filter((option) => selectedValues.includes(option.id));
+  const summary = !selected.length ? t("请选择") : selected.length === options.length
+    ? t("全部类型") : selected.map((option) => option.label).join(" / ");
   return (
     <FieldInputContext.Provider value={null}><DialogTrigger>
-      <Button variant="secondary" size="sm" className={cn("toolbar-trigger facet-filter-trigger", selectedValues.length > 0 && "is-active")}>
+      {select ? <div className="select-menu">
+        <Button variant="secondary" size="sm" className="toolbar-trigger select-menu-trigger" aria-label={label + " · " + summary}>
+          <span>{summary}</span>
+          <RiArrowDownSLine className="select-menu-chevron" size={15} aria-hidden="true" />
+        </Button>
+      </div> : <Button variant="secondary" size="sm" className="toolbar-trigger facet-filter-trigger">
         {icon}
         <span>{label}</span>
-        {selectedValues.length ? <span className="facet-filter-count">{selectedValues.length}</span> : null}
         <RiArrowDownSLine className="facet-filter-chevron" size={15} aria-hidden="true" />
-      </Button>
-      <Popover className="popover-surface facet-filter-popover" placement="bottom start" offset={8} UNSTABLE_portalContainer={portalContainer ?? undefined}>
-        <Dialog className="facet-filter-dialog" aria-label={tf("筛选{name}", { name: label })}>
+      </Button>}
+      <Popover className={select ? "popover-surface facet-filter-popover facet-select-popover" : "popover-surface facet-filter-popover"} placement={select ? "bottom end" : "bottom start"} offset={select ? 6 : 8} UNSTABLE_portalContainer={portalContainer ?? undefined}>
+        <Dialog className="facet-filter-dialog" aria-label={select ? label : tf("筛选{name}", { name: label })}>
           {searchable ? (
             <CompactSearchField className="facet-filter-search" value={query} onChange={setQuery} aria-label={tf("搜索{name}", { name: label })} placeholder={t(searchPlaceholder)} clearLabel={tf("清除{name}搜索", { name: label })} inputRef={searchInputRef} iconSize={15} />
           ) : null}
           <div className="facet-filter-options">
             {visibleOptions.map((option) => (
-              <Checkbox key={option.id} className="facet-filter-option" isDisabled={option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)}>
+              <Checkbox key={option.id} className="facet-filter-option" isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)}>
                 <CheckboxIndicator isSelected={selectedValues.includes(option.id)} />
                 <span className="facet-option-label">{option.label}</span>
                 <span className="facet-option-count">{option.count}</span>
@@ -70,7 +79,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
             ))}
             {!visibleOptions.length ? <p className="facet-filter-empty">{t("没有匹配的选项")}</p> : null}
           </div>
-          {selectedValues.length ? <button type="button" className="facet-filter-clear" onClick={() => onChange([])}>{t("清除此项筛选")}</button> : null}
+          {!select && !disallowEmptySelection && selectedValues.length ? <button type="button" className="facet-filter-clear" onClick={() => onChange([])}>{t("清除此项筛选")}</button> : null}
         </Dialog>
       </Popover>
     </DialogTrigger></FieldInputContext.Provider>

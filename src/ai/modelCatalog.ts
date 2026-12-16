@@ -15,12 +15,12 @@ export async function fetchModelCatalog(endpoint: string, apiKey: string, timeou
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(modelCatalogUrl(endpoint), {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
       signal: controller.signal,
       redirect: "error",
     });
     if (!response.ok) {
-      const detail = (await response.text()).replaceAll(apiKey, "[REDACTED]").slice(0, 240);
+      const detail = apiKey ? (await response.text()).replaceAll(apiKey, "[REDACTED]").slice(0, 240) : "";
       throw new Error(`获取模型失败（${response.status}）${detail ? `：${detail}` : ""}`);
     }
     const body: unknown = await response.json();

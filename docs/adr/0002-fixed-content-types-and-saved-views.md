@@ -4,7 +4,7 @@ Date: 2026-09-06
 
 ## Status
 
-Accepted
+Accepted（部分已由 [ADR 0007](0007-collections-replace-saved-views.md) 取代）。固定内容类型仍有效，快捷视图仅用于旧数据迁移。
 
 ## Context
 

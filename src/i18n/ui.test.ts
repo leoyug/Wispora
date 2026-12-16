@@ -39,15 +39,18 @@ describe("interface translations", () => {
     expect(formatUiDate(date)).toContain("2020年");
   });
 
-  it("translates fixed cover placeholders while preserving titles and custom cover text", () => {
+  it("uses the current saved title on the same fallback artwork across languages and edits", () => {
+    const item = { id: "cover-test", title: "我的网站", cover: { label: "网站", background: "", foreground: "", motif: "type" as const } };
+    const original = renderToStaticMarkup(createElement(CoverArt, { item }));
+    const artwork = original.match(/\/assets\/covers\/gradient-wall\/\d{2}\.webp/)?.[0];
+    expect(artwork).toBeDefined();
+    expect(original).toContain("我的网站 的封面占位预览");
+
     applyLanguagePreference("en-US");
-    const item = { title: "我的网站", cover: { label: "网站", background: "", foreground: "", motif: "type" as const } };
-    const markup = renderToStaticMarkup(createElement(CoverArt, { item }));
-    expect(markup).toContain("<span>Website</span>");
-    expect(markup).toContain("Cover placeholder for 我的网站");
-    expect(item.cover.label).toBe("网站");
-    item.cover.label = "我的封面文字";
-    expect(renderToStaticMarkup(createElement(CoverArt, { item }))).toContain("<span>我的封面文字</span>");
+    const markup = renderToStaticMarkup(createElement(CoverArt, { item: { ...item, title: "我的网站改名" } }));
+    expect(markup).toContain(artwork);
+    expect(markup).toContain('dir="auto">我的网站改名</span>');
+    expect(markup).toContain("Cover placeholder for 我的网站改名");
   });
 
   it("keeps interpolation parameters intact in every translation", () => {

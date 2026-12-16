@@ -1,238 +1,877 @@
-import { SmoothCorners } from "@lisse/react";
-import { RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiImageLine, RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
-import { reveal } from "cube-motion";
+import {
+  RiBookLine,
+  RiBookOpenLine,
+  RiImageLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiArrowRightUpLine,
+  RiCloseLine,
+  RiFileCopyLine,
+  RiSideBarLine,
+} from "@remixicon/react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useDeferredValue, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { CoverArt } from "@/src/components/inspiration/CoverArt";
 import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
-import { ReadStatusButton } from "@/src/components/inspiration/ReadStatusButton";
-import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
-import { Badge } from "@/src/components/ui/Badge";
-import { Button } from "@/src/components/ui/Button";
-import { Field } from "@/src/components/ui/Field";
-import { Dialog, DialogTitle, Modal, ModalOverlay } from "@/src/components/ui/Modal";
-import { RadioGroup } from "@/src/components/ui/RadioGroup";
+import { Tooltip } from "@/src/components/ui/Tooltip";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
-import { TagInput } from "@/src/components/ui/TagInput";
-import { inspirationRepository } from "@/src/db/repository";
+import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
+import { useToast } from "@/src/components/ui/Toast";
+import { Button } from "@/src/components/ui/Button";
+import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
+import { Field } from "@/src/components/ui/Field";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
+import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
+import { inspirationRepository as repo } from "@/src/db/repository";
 import type { ExtensionRequest } from "@/src/capture/types";
-import { normalizeUrl } from "@/src/capture/normalizeUrl";
 import type { LibraryItem, SavedItemKind, UpdateSavedItemInput } from "@/src/domain/inspiration";
-import { cn } from "@/src/lib/cn";
+import { onOriginalLink } from "@/src/lib/generalPreferences";
 import { t, tf } from "@/src/i18n/ui";
 import { formatUiDate } from "@/src/i18n/date";
-import { SnapshotReader } from "./SnapshotReader";
+import { DetailImage } from "./DetailImage";
+import { DetailMore } from "./DetailMore";
+import { DetailReader } from "./DetailReader";
+import { DetailRelations, type DetailCatalog } from "./DetailRelations";
+import { enterDetail, openDetailMotion, closeDetailMotion, switchDetail } from "./detailMotion";
+import { trackpadSwipe } from "./detailGeometry";
+import "./detail.css";
 
-interface DetailDialogProps {
+interface Props {
+  catalog: DetailCatalog;
   item: LibraryItem | null;
   onClose: () => void;
   onToggleFavorite: (id: string) => void;
-  onToggleRead: (id: string) => void;
+  onToggleRead: (id: string) => Promise<boolean>;
   onNavigate: (direction: -1 | 1) => void;
   onUpdate: (input: UpdateSavedItemInput) => Promise<void>;
-  onDelete: () => Promise<void>;
+  onRemove: (archive: boolean) => Promise<void>;
+  previous: boolean;
+  following: boolean;
+  onCopy: (url: string) => void;
   siteItemCount: number;
   onShowSite?: () => void;
   returnToSearch?: boolean;
-  initialMode?: DetailMode;
+  initialMode?: "details" | "snapshot";
   initialEditing?: boolean;
   initialEditFocus?: "tags";
 }
-
-type DetailMode = "details" | "snapshot" | "image";
-const kindOptions = [
-  { value: "website", label: "网站" },
-  { value: "article", label: "文章" },
-  { value: "follow", label: "关注源" },
-] as const;
-const iconBackgroundOptions = [
-  { value: "auto", label: "自动" },
-  { value: "light", label: "浅底" },
-  { value: "dark", label: "深底" },
-] as const;
-
-export function DetailDialog({ item, onClose, onToggleFavorite, onToggleRead, onNavigate, onUpdate, onDelete, siteItemCount, onShowSite, returnToSearch = false, initialMode = "details", initialEditing = false, initialEditFocus }: DetailDialogProps) {
-  const snapshot = useLiveQuery(() => item ? inspirationRepository.getSnapshot(item.id) : undefined, [item?.id]);
-  const tagOptions = useLiveQuery(() => inspirationRepository.listTags(), []) ?? [];
-  const [mode, setMode] = useState<DetailMode>("details");
-  const [isEditing, setIsEditing] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<SavedItemKind>("website");
-  const [iconBackground, setIconBackground] = useState<"auto" | "light" | "dark">("auto");
-  const [tags, setTags] = useState<string[]>([]);
-  const [saveError, setSaveError] = useState("");
-  const [coverBlob, setCoverBlob] = useState<File>();
-  const [coverPasteError, setCoverPasteError] = useState("");
-  const [aiRetrying, setAiRetrying] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const editBaseline = useRef<LibraryItem | null>(null);
-
-  useEffect(() => {
-    if (item?.id) void inspirationRepository.markOpened(item.id).catch(() => undefined);
-  }, [item?.id]);
-
-  const resetDraft = (item: LibraryItem) => {
-    editBaseline.current = item;
-    setTitle(item.title);
-    setDescription(item.description);
-    setKind(item.kind);
-    setIconBackground(item.siteIconBackgroundOverride ?? "auto");
-    setTags(item.tags);
-    setSaveError("");
-    setCoverBlob(undefined);
-    setCoverPasteError("");
-  };
-
-  const initializeDetail = useEffectEvent(() => {
-    if (!item) return;
-    setMode(initialMode);
-    setIsEditing(initialEditing);
-    resetDraft(item);
-    setAiRetrying(false);
-  });
-
-  useEffect(() => {
-    initializeDetail();
-  }, [initialEditing, initialMode, initialEditFocus, item?.id]);
-
-  useEffect(() => {
-    if (!item || mode !== "details" || isEditing) return;
-    const navigate = (event: KeyboardEvent) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      onNavigate(event.key === "ArrowLeft" ? -1 : 1);
-    };
-    window.addEventListener("keydown", navigate);
-    return () => window.removeEventListener("keydown", navigate);
-  }, [isEditing, item, mode, onNavigate]);
-
-  useLayoutEffect(() => {
-    const scroll = scrollRef.current;
-    if (!item || !scroll || isEditing) return;
-    const targets = scroll.querySelectorAll<HTMLElement>("[data-detail-reveal]");
-    if (!targets.length) return;
-    return reveal(targets, { root: scroll });
-  }, [item?.id, mode, isEditing]);
-
-  if (!item) return null;
-  const sourceLinkLabel = tf("在新标签页打开 {url}", { url: item.sourceLabel });
-  const kindLabel = { website: t("网站"), article: t("文章"), follow: t("关注源") }[item.kind];
-  const snapshotLabel = item.snapshotStatus === "complete" ? t("完整") : item.snapshotStatus === "partial" ? t("部分内容") : item.snapshotStatus === "pending" ? t("等待采集") : t("采集失败");
-  const aiLabel = item.aiStatus === "complete" ? t("已完成") : item.aiStatus === "failed" ? t("处理失败") : t("等待处理");
-  const retryAi = async () => {
-    setAiRetrying(true);
-    try {
-      await browser.runtime.sendMessage({ type: "ai:retry", itemId: item.id } satisfies ExtensionRequest);
-    } finally {
-      setAiRetrying(false);
-    }
-  };
-  const save = async () => {
-    const baseline = editBaseline.current;
-    if (!baseline || baseline.id !== item.id) return;
-    const changes: UpdateSavedItemInput = {};
-    if (kind !== baseline.kind) changes.kind = kind;
-    if (title.trim() !== baseline.title.trim()) changes.title = title;
-    if (description.trim() !== baseline.description.trim()) changes.description = description;
-    if (tags.length !== baseline.tags.length || tags.some((tag, index) => tag !== baseline.tags[index])) changes.tags = tags;
-    if (coverBlob) changes.coverBlob = coverBlob;
-    if (iconBackground !== (baseline.siteIconBackgroundOverride ?? "auto")) changes.siteIconBackground = iconBackground;
-    try {
-      if (Object.keys(changes).length) await onUpdate(changes);
-      setSaveError("");
-      setIsEditing(false);
-    } catch (error) {
-      setSaveError(error instanceof Error ? t(error.message) : t("保存失败，请稍后重试。"));
-    }
-  };
-  const startEdit = () => {
-    resetDraft(item);
-    setIsEditing(true);
-  };
-  const pasteCover = (event: React.ClipboardEvent<HTMLDivElement>) => {
-    const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/"));
-    event.preventDefault();
-    if (!image) {
-      setCoverPasteError(t("剪贴板中没有图片。请先复制图片，再粘贴到这里。"));
-      return;
-    }
-    setCoverBlob(image);
-    setCoverPasteError("");
-  };
-
+type Active = Props & { item: LibraryItem };
+const narrow = "(max-width: 767px)";
+export function DetailDialog(props: Props) {
+  // Commit the backdrop on the input frame. Defer only the initial mount
+  // of the focus scope, never the selected item during navigation.
+  const ready = useDeferredValue(!!props.item);
+  if (!props.item) return null;
   return (
-    <ModalOverlay className="detail-overlay" isOpen onOpenChange={(open) => !open && onClose()} isDismissable>
-      <Modal className="detail-modal">
-        <SmoothCorners className="detail-smooth-surface" corners={{ radius: 16, smoothing: 0.6 }} autoEffects={false}>
-        <Dialog className={cn("detail-dialog", `kind-${item.kind}`, isEditing && "is-editing")} aria-label={mode === "snapshot" ? t("正文快照") : t("收藏项详情")}>
-          <header className={cn("detail-header", returnToSearch && mode === "details" && "has-search-return")}>
-            {returnToSearch && mode === "details" ? <Button size="sm" variant="ghost" className="detail-return" aria-label={t("返回搜索")} onPress={onClose}><RiArrowLeftLine size={15} aria-hidden="true" /><span className="detail-return-label">{t("返回搜索")}</span></Button> : <Button size="icon" variant="ghost" aria-label={mode === "details" ? t("关闭详情") : t("返回详情")} onPress={() => mode === "details" ? onClose() : setMode("details")}><RiCloseLine size={19} /></Button>}
-            {mode === "details" && !isEditing ? (
-              <a className="button button-ghost button-sm detail-host" href={item.url} target="_blank" rel="noreferrer" aria-label={sourceLinkLabel} title={sourceLinkLabel}>
-                <span>{item.sourceLabel}</span>
-                <RiArrowRightUpLine size={14} aria-hidden="true" />
-              </a>
-            ) : <span className="detail-host" title={item.sourceLabel}>{mode === "snapshot" ? t("本地正文快照") : item.sourceLabel}</span>}
-            {mode === "details" ? isEditing ? <div className="detail-edit-controls"><Button variant="ghost" size="sm" onPress={() => setIsEditing(false)}>{t("取消")}</Button><Button variant="primary" size="sm" onPress={() => void save()}>{t("保存修改")}</Button></div> : (
-              <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} showLabel />
-            ) : <Button variant="primary" size="sm" onPress={() => setMode("details")}>{t("返回详情")}</Button>}
-          </header>
-          <div ref={scrollRef} className="detail-scroll">
-            {mode === "snapshot" ? (
-              <SnapshotReader
-                url={snapshot?.sourceUrl ?? item.canonicalUrl}
-                baseUrl={snapshot?.baseUrl ?? snapshot?.sourceUrl ?? (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl) ? item.originalUrl : item.canonicalUrl)}
-                title={snapshot?.title || item.title}
-                source={snapshot?.byline || item.siteHost}
-                status={snapshotLabel}
-                html={snapshot?.cleanHtml ?? ""}
-                isArticle={item.kind === "article"}
-              />
-            ) : mode === "image" ? (
-              <div className="image-viewer" data-detail-reveal><CoverArt item={item} large fit="contain" /><p>{item.title}</p></div>
-            ) : (
-              <>
-                {item.kind !== "article" || item.cover.image || item.cover.blob ? <div className="detail-cover-wrap" data-detail-reveal><CoverArt item={item} large />{(item.cover.image || item.cover.blob) ? <Button variant="secondary" size="sm" className="detail-image-action" onPress={() => setMode("image")}><RiImageLine size={15} />{t("查看封面")}</Button> : null}</div> : null}
-                <div className="detail-copy" data-detail-reveal>
-                  {isEditing ? <form className="detail-inline-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-                    <Field label={t("标题")} value={title} onChange={setTitle} />
-                    <div className="field detail-kind-field"><label>{t("内容类型")}</label><SelectMenu<SavedItemKind> label={t("内容类型")} value={kind} options={kindOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={(nextKind) => { setKind(nextKind); setSaveError(""); }} /><small>{t("保存后会按新类型重新进行 AI 整理；人工描述和手动调整的标签保持优先。")}</small></div>
-                    <Field label={t("描述")} value={description} onChange={setDescription} multiline />
-                    <TagInput label={t("标签")} tags={tags} options={tagOptions} onChange={setTags} placement="bottom" revealBelowOnOpen autoFocus={initialEditFocus === "tags"} />
-                    <div className="icon-appearance-editor">
-                      <span className="icon-appearance-title" aria-hidden="true">{t("图标底色")}</span>
-                      <div className="icon-appearance-content">
-                        <div className="icon-appearance-preview"><SiteIcon item={item} variant={kind === "follow" ? "avatar" : "mark"} backgroundOverride={iconBackground} /></div>
-                        <div className="icon-appearance-details"><RadioGroup label={t("图标底色")} value={iconBackground} options={iconBackgroundOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={setIconBackground} className="icon-appearance-options" orientation="horizontal" /><small>{t("自动模式仅在能够读取图像时识别浅色透明标志；浅底或深底会覆盖自动结果。")}</small></div>
-                      </div>
-                    </div>
-                    {saveError ? <p className="form-error" role="alert">{saveError}</p> : null}
-                    <div className="cover-picker"><span>{t("封面")}</span><div><label className="button button-secondary button-sm" htmlFor="detail-cover-input">{t("更换封面")}</label><small>{coverBlob ? tf("已选择：{name}", { name: coverBlob.name }) : t("保存后将锁定封面，不再被自动采集覆盖。")}</small></div><div className="cover-paste-target" tabIndex={0} role="textbox" aria-label={t("粘贴封面图片")} aria-multiline="false" onPaste={pasteCover}>{t("点击这里，然后按 ⌘V / Ctrl+V 粘贴图片")}</div>{coverPasteError ? <small role="alert">{coverPasteError}</small> : null}<input id="detail-cover-input" type="file" accept="image/*" onChange={(event) => { setCoverBlob(event.target.files?.[0]); setCoverPasteError(""); }} /></div>
-                  </form> : <>
-                    <div className="detail-title-row"><div><DialogTitle>{item.title}</DialogTitle><p>{item.description || t("暂无描述")}</p></div></div>
-                    <section className="detail-section"><div className="detail-taxonomy"><span className="kind-chip">{kindLabel}</span><div className="tag-list">{item.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></div></section>
-                  </>}
-                  {siteItemCount > 1 && onShowSite ? <Button variant="ghost" size="sm" onPress={onShowSite}>{tf("查看来自 {host} 的 {count} 个收藏项", { host: item.siteHost, count: siteItemCount })}</Button> : null}
-                  <div className="snapshot-row"><div><strong>{t("正文快照")}</strong><span>{tf("{status} · 添加于 {date}", { status: snapshotLabel, date: formatUiDate(item.createdAt) })}</span></div>{item.snapshotStatus === "failed" ? <a className="button button-secondary button-sm" href={item.url} target="_blank" rel="noreferrer" title={t("打开来源页面后，可通过扩展 Popup 重试采集")}>{t("打开来源重试")}</a> : <Button variant="secondary" size="sm" isDisabled={!snapshot?.cleanHtml} onPress={() => setMode("snapshot")}>{item.snapshotStatus === "pending" ? t("等待采集") : t("阅读快照")}</Button>}</div>
-                  <div className="snapshot-row ai-status-row"><div><strong><RiSparkling2Line size={15} />{t("AI 整理")}</strong><span>{item.aiError ? t(item.aiError) : tf("{status}。人工描述和标签始终优先。", { status: aiLabel })}</span></div>{item.aiStatus === "failed" ? <Button variant="secondary" size="sm" isDisabled={aiRetrying} onPress={() => void retryAi()}><RiRefreshLine size={15} />{aiRetrying ? t("重试中…") : t("重试 AI")}</Button> : null}</div>
-                  {!isEditing ? (
-                    <div className="detail-actions">
-                      <div className="detail-edit-actions">
-                        <Button variant="secondary" onPress={startEdit}><RiEditLine size={16} aria-hidden="true" />{t("编辑")}</Button>
-                        {item.kind === "article" && <ReadStatusButton isRead={item.isRead} onToggle={() => onToggleRead(item.id)} />}
-                      </div>
-                      <Button variant="danger" onPress={() => void onDelete()}><RiDeleteBinLine size={16} aria-hidden="true" />{t("删除")}</Button>
-                    </div>
-                  ) : null}
-                </div>
-              </>
-            )}
+    <>
+      {createPortal(<div className="wd-backdrop" aria-hidden="true" />, document.body)}
+      {ready && <Session {...props} item={props.item} />}
+    </>
+  );
+}
+function Session(props: Active) {
+  const { item } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const [small, setSmall] = useState(() => matchMedia(narrow).matches);
+  const [panels, setPanels] = useState({ wide: true, narrow: small && !!props.initialEditing });
+  const panel = small ? "narrow" : "wide";
+  const positions = useRef(new Map<string, number>());
+  const motion = useRef({ direction: 0, time: 0, quick: false });
+  const closing = useRef(false);
+  const [swipe] = useState(trackpadSwipe);
+  const visits = useRef(new Map<string, number>());
+  const flushVisits = useCallback(() => {
+    const batch = visits.current;
+    visits.current = new Map();
+    void repo.recordDetailVisits(batch).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", flushVisits);
+    return () => {
+      window.removeEventListener("pagehide", flushVisits);
+      // Strict Mode replays effects while the dialog is still mounted.
+      queueMicrotask(() => { if (!root.current) flushVisits(); });
+    };
+  }, [flushVisits]);
+  useEffect(() => {
+    visits.current.set(item.id, Date.now());
+    const idle = window.setTimeout(flushVisits, 520);
+    return () => clearTimeout(idle);
+  }, [item.id, flushVisits]);
+  const beforeResize = useRef<{ stage: DOMRect; photo?: DOMRect } | null>(null);
+  function expand(open: boolean) {
+    root.current?.setAttribute("data-toggled", "");
+    if (!small && open !== panels[panel] && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const stage = root.current?.querySelector(".wd-stage:not(.wd-out)");
+      if (stage) beforeResize.current = {
+        stage: stage.getBoundingClientRect(),
+        photo: stage.querySelector('.wd-photo[aria-pressed="false"]')?.getBoundingClientRect(),
+      };
+    }
+    setPanels((last) => ({ ...last, [panel]: open }));
+  }
+  useLayoutEffect(() => {
+    const before = beforeResize.current;
+    beforeResize.current = null;
+    const stage = root.current?.querySelector<HTMLElement>(".wd-stage:not(.wd-out)");
+    if (!before || !stage) return;
+    const after = stage.getBoundingClientRect();
+    const dx = before.stage.left + before.stage.width / 2 - after.left - after.width / 2;
+    const timing = { duration: 280, easing: "cubic-bezier(.2,.75,.22,1)" };
+    const photo = stage.querySelector<HTMLElement>(".wd-photo");
+    const width = photo?.offsetWidth;
+    const scale = before.photo && width ? before.photo.width / width : 1;
+    const slide = stage.animate([{ translate: dx + "px 0" }, { translate: "0 0" }], timing);
+    const resize = scale !== 1 ? photo?.animate([{ scale: String(scale) }, { scale: "1" }], timing) : undefined;
+    return () => { slide.cancel(); resize?.cancel(); };
+  }, [panels, item.id]);
+  useLayoutEffect(() => {
+    const media = matchMedia(narrow);
+    function resize() {
+      if (root.current?.querySelector(".wd-edit")) setPanels((last) => ({ ...last, [media.matches ? "narrow" : "wide"]: true }));
+      setSmall(media.matches);
+    }
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  useLayoutEffect(() => {
+    const node = root.current!;
+    const { direction, quick } = motion.current;
+    if (direction) {
+      node.removeAttribute("data-toggled");
+      enterDetail(node, direction, quick);
+      // A browsing shortcut moves the document, not the toolbar selection.
+      node.focus({ preventScroll: true });
+    } else {
+      // Measure only once, after the overlay has locked scrolling and mounted
+      // its focus scope. Strict Mode cancels the first scheduled pass.
+      node.style.opacity = "0";
+      const frame = requestAnimationFrame(() => {
+        node.style.removeProperty("opacity");
+        if (!closing.current) openDetailMotion(node, item.id, !!props.returnToSearch);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        node.style.removeProperty("opacity");
+      };
+    }
+  }, [item.id]);
+  function close() {
+    if (closing.current) return;
+    closing.current = true;
+    const node = root.current!;
+    closeDetailMotion(node, item.id, !!props.returnToSearch, props.onClose);
+  }
+  function navigate(dir: -1 | 1) {
+    if (closing.current || !(dir === 1 ? props.following : props.previous)) return;
+    const time = performance.now(),
+      quick = motion.current.time > 0 && time - motion.current.time < 180;
+    motion.current = { time, quick, direction: dir };
+    switchDetail(root.current!, dir, quick);
+    props.onNavigate(dir);
+  }
+  return (
+    <ModalOverlay isOpen isKeyboardDismissDisabled className="wd-overlay">
+      <Modal className="wd-modal">
+        <Dialog aria-label={t("收藏项详情")} className="wd-dialog">
+          <div
+            className="wd-root"
+            tabIndex={-1}
+            ref={root}
+            data-panel={panels[panel]}
+            onWheel={(e) => {
+              const target = e.target as Element;
+              if (
+                e.ctrlKey ||
+                e.metaKey ||
+                e.shiftKey ||
+                e.deltaMode !== 0 ||
+                e.defaultPrevented ||
+                !target.closest(".wd-stage:not([inert])") ||
+                target.closest("pre,.snapshot-table-scroll,table,input,textarea") ||
+                root.current?.querySelector('.wd-edit,.wd-photo[aria-pressed="true"],.wd-lightbox,.confirm-modal')
+              )
+                return;
+              const direction = swipe(e.deltaX, e.deltaY, e.timeStamp);
+              if (direction) navigate(direction);
+            }}
+          >
+            <Detail
+              key={item.id}
+              {...props}
+              small={small}
+              expanded={panels[panel]}
+              expand={expand}
+              positions={positions.current}
+              onClose={close}
+              onNavigate={navigate}
+            />
           </div>
-          <footer className="detail-footer">{mode === "details" && !isEditing ? <><Button size="icon" variant="ghost" aria-label={t("上一个收藏项")} onPress={() => onNavigate(-1)}><RiArrowLeftLine size={18} /></Button><span>{t("使用方向键切换")}</span><Button size="icon" variant="ghost" aria-label={t("下一个收藏项")} onPress={() => onNavigate(1)}><RiArrowRightLine size={18} /></Button></> : <span>{isEditing ? t("在当前详情中编辑，保存后立即更新") : mode === "snapshot" ? t("快照保存在本地，原网页变化不会影响此内容") : t("封面预览")}</span>}</footer>
         </Dialog>
-        </SmoothCorners>
       </Modal>
     </ModalOverlay>
+  );
+}
+function Detail({
+  catalog,
+  item: record,
+  onClose,
+  onToggleFavorite,
+  onToggleRead,
+  onUpdate,
+  onRemove,
+  onNavigate,
+  onCopy,
+  previous,
+  following,
+  initialMode,
+  initialEditing,
+  initialEditFocus,
+  positions,
+  small,
+  expanded,
+  expand,
+  siteItemCount,
+  onShowSite,
+  returnToSearch,
+}: Active & { positions: Map<string, number>; small: boolean; expanded: boolean; expand: (open: boolean) => void }) {
+  // Bridge the interval between a committed edit and the library live query.
+  const [saved, setSaved] = useState<Partial<Pick<LibraryItem, "title" | "description">>>({});
+  useEffect(() => {
+    if (saved.title === undefined && saved.description === undefined) return;
+    setSaved((pending) => {
+      const next = { ...pending };
+      if (next.title === record.title) delete next.title;
+      if (next.description === record.description) delete next.description;
+      if (next.title === pending.title && next.description === pending.description) return pending;
+      return next;
+    });
+  }, [record.title, record.description, saved.title, saved.description]);
+  const item = saved.title !== undefined || saved.description !== undefined ? { ...record, ...saved } : record;
+  const snapshot = useLiveQuery(async () => {
+    try {
+      return (await repo.getSnapshot(item.id)) ?? false;
+    } catch {
+      return null;
+    }
+  }, [item.id]);
+  const [reading, read] = useState(initialMode === "snapshot" && item.kind !== "article");
+  const [image, show] = useState<HTMLImageElement | null>(null);
+  const [zoomed, zoom] = useState(false);
+  useEffect(() => zoom(false), [item.kind]);
+  const [pending, preview] = useState<File | null>(null);
+  const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [failed, fail] = useState(false);
+  const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing && !initialEditFocus ? "title" : null);
+  const [draft, write] = useState(item.title);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [error, report] = useState("");
+  const [full, unfold] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const description = useRef<HTMLButtonElement>(null);
+  const saving = useRef<Promise<boolean> | null>(null);
+  const start = useRef<{ x: number; y: number; touch: boolean; time: number } | null>(null);
+  const blockClick = useRef(false);
+  const { showToast } = useToast();
+  const [pendingRead, setPendingRead] = useState<boolean>();
+  const readPending = useRef(false);
+  const isRead = pendingRead ?? !!item.isRead;
+  useEffect(() => {
+    if (pendingRead === undefined || pendingRead !== !!item.isRead) return;
+    readPending.current = false;
+    setPendingRead(undefined);
+  }, [item.isRead, pendingRead]);
+  async function toggleReading() {
+    if (readPending.current) return;
+    readPending.current = true;
+    setPendingRead(!isRead);
+    if (!(await onToggleRead(item.id))) {
+      readPending.current = false;
+      setPendingRead(undefined);
+    }
+  }
+  const article = item.kind === "article";
+  const follow = item.kind === "follow";
+  const sheet = article || reading;
+  const cover = !!(item.cover.image || item.cover.blob) && !failed;
+  const blocked = !!image || !!pending || !!confirm;
+
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => fail(false), [item.cover.blob, item.cover.image]);
+  useLayoutEffect(() => {
+    const node = description.current;
+    if (!node || full) return;
+    const measure = () => setOverflow(node.scrollHeight > node.clientHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [full, edit, item.description, expanded]);
+  useLayoutEffect(() => {
+    if (blocked) return;
+    if (edit) panel.current?.querySelector<HTMLElement>(".wd-edit input,.wd-edit textarea")?.focus();
+  }, [edit, blocked]);
+  async function update(input: UpdateSavedItemInput) {
+    try {
+      await onUpdate(input);
+      report("");
+      return true;
+    } catch (e) {
+      const message = e instanceof Error ? t(e.message) : t("保存失败，请稍后重试。");
+      report(message);
+      if (!edit) showToast(message, { tone: "danger" });
+      return false;
+    }
+  }
+  function save(): Promise<boolean> {
+    if (saving.current) return saving.current;
+    if (!edit) return Promise.resolve(true);
+    if (edit === "title" && !draft.trim()) {
+      report(t("标题不能为空"));
+      panel.current?.querySelector<HTMLInputElement>(".wd-edit input")?.focus();
+      return Promise.resolve(false);
+    }
+    setSavingDraft(true);
+    const field = edit;
+    const promise = (draft.trim() === item[field].trim() ? Promise.resolve(true) : update({ [field]: draft.trim() }))
+      .then((ok) => {
+        if (ok) {
+          if (draft.trim() !== item[field]) setSaved((prev) => ({ ...prev, [field]: draft.trim() }));
+          setEdit(null);
+          report("");
+        } else panel.current?.querySelector<HTMLElement>(".wd-edit input,.wd-edit textarea")?.focus();
+        return ok;
+      })
+      .finally(() => {
+        saving.current = null;
+        setSavingDraft(false);
+      });
+    saving.current = promise;
+    return promise;
+  }
+  async function begin(field: "title" | "description") {
+    if (!(await save())) return;
+    write(item[field]);
+    setEdit(field);
+  }
+  function cancel() {
+    if (!saving.current) {
+      setEdit(null);
+      report("");
+    }
+  }
+  function back() {
+    if (image) {
+      show(null);
+      zoom(false);
+      requestAnimationFrame(() => image.focus({ preventScroll: true }));
+      return;
+    }
+    if (zoomed) {
+      zoom(false);
+      return;
+    }
+    if (reading) {
+      read(false);
+      return;
+    }
+    if (small && expanded) {
+      expand(false);
+      return;
+    }
+    onClose();
+  }
+  function escape() {
+    if (busy) return;
+    if (confirm) {
+      ask(null);
+      return;
+    }
+    if (pending) {
+      preview(null);
+      return;
+    }
+    if (edit) {
+      cancel();
+      return;
+    }
+    back();
+  }
+  function background() {
+    if (blockClick.current || blocked || busy) return;
+    if (edit || saving.current) {
+      void save();
+      return;
+    }
+    if (small && expanded) {
+      expand(false);
+      return;
+    }
+    back();
+  }
+  async function step(dir: -1 | 1) {
+    if (blocked || busy || zoomed || !(dir === 1 ? following : previous)) return;
+    if (await save()) onNavigate(dir);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector(".popover-surface,[role=listbox]")
+      )
+        return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        escape();
+        return;
+      }
+      if (
+        edit ||
+        blocked ||
+        zoomed ||
+        (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],pre,.snapshot-table-scroll")
+      )
+        return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        void step(e.key === "ArrowLeft" ? -1 : 1);
+      }
+    }
+    function paste(e: ClipboardEvent) {
+      if (edit || blocked || busy || document.querySelector(".popover-surface")) return;
+      const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith("image/"));
+      if (file) {
+        e.preventDefault();
+        addCover(file);
+      }
+    }
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("paste", paste);
+    };
+  });
+  async function addCover(file: File) {
+    if (blocked || busy || !(await save())) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(t("请选择图片文件"), { tone: "danger" });
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+      preview(file);
+    } catch {
+      showToast(t("图片加载失败"), { tone: "danger" });
+    }
+  }
+  async function commit() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (pending) {
+        if (await update({ coverBlob: pending })) {
+          preview(null);
+          zoom(false);
+          fail(false);
+        }
+      } else if (confirm === "delete") await onRemove(false);
+      else if (confirm && (await update({ kind: confirm }))) {
+        ask(null);
+        read(false);
+        zoom(false);
+      }
+    } catch {
+      showToast(t("保存失败，请稍后重试。"), { tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function more(action: string) {
+    if (busy || !(await save())) return;
+    if (action === "delete") ask("delete");
+    if (action === "snapshot") {
+      read(true);
+      zoom(false);
+      if (small) expand(false);
+    }
+    if (action === "archive") {
+      setBusy(true);
+      try {
+        await onRemove(true);
+      } catch {
+        showToast(t("保存失败，请稍后重试。"), { tone: "danger" });
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (action === "ai" && !aiBusy) {
+      setAiBusy(true);
+      try {
+        await browser.runtime.sendMessage({ type: "ai:retry", itemId: item.id } satisfies ExtensionRequest);
+        showToast(t("已提交 AI 整理"), { tone: "success" });
+      } catch {
+        showToast(t("重试 AI 任务失败"), { tone: "danger" });
+      } finally {
+        setAiBusy(false);
+      }
+    }
+  }
+  function down(e: PointerEvent) {
+    blockClick.current = !!edit;
+    if (!e.isPrimary) {
+      start.current = null;
+      blockClick.current = true;
+      return;
+    }
+    const target = e.target as HTMLElement;
+    start.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: performance.now(),
+      touch:
+        e.pointerType === "touch" &&
+        !!target.closest(".wd-stage") &&
+        !target.closest("pre,.snapshot-table-scroll,table,input,textarea,a") &&
+        !zoomed &&
+        !blocked,
+    };
+  }
+  function up(e: PointerEvent) {
+    const p = start.current;
+    start.current = null;
+    if (!p) return;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    if (Math.hypot(dx, dy) > 6) blockClick.current = true;
+    if (p.touch && Math.abs(dx) > Math.max(64, Math.abs(dy) * 1.6) && performance.now() - p.time < 750)
+      void step(dx < 0 ? 1 : -1);
+  }
+  const nav = (previous || following) && (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="wd-previous"
+        aria-label={t("上一条")}
+        isDisabled={!previous || zoomed}
+        onPress={() => void step(-1)}
+      >
+        <RiArrowLeftSLine size={18} />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="wd-next"
+        aria-label={t("下一条")}
+        isDisabled={!following || zoomed}
+        onPress={() => void step(1)}
+      >
+        <RiArrowRightSLine size={18} />
+      </Button>
+    </>
+  );
+  const exit = (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={small && expanded ? t("收起面板") : returnToSearch ? t("返回搜索") : t("关闭")}
+      onPress={async () => {
+        if (await save()) {
+          if (small && expanded) expand(false);
+          else onClose();
+        }
+      }}
+    >
+      <RiCloseLine size={18} />
+    </Button>
+  );
+  const picker = (
+    <Tooltip content={t("点击选择图片，或在详情中按 ⌘V / Ctrl+V 粘贴图片")} placement="top">
+      <FilePickerButton accept="image/*" variant="ghost" className="toolbar-trigger select-menu-trigger" onSelect={addCover}>
+        <RiImageLine size={14} />{cover ? t("更换封面") : t("添加封面")}
+      </FilePickerButton>
+    </Tooltip>
+  );
+  function editor(field: "title" | "description") {
+    const title = field === "title";
+    return (
+      <div
+        className="wd-edit"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node) && !document.querySelector(".wd-content .confirm-modal"))
+            void save();
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+          if (e.key === "Enter" && (title || !e.shiftKey)) {
+            e.preventDefault();
+            void save();
+          }
+        }}
+      >
+        <Field
+          label={title ? t("标题") : t("描述")}
+          hideLabel
+          isReadOnly={savingDraft}
+          value={draft}
+          onChange={write}
+          multiline={!title}
+          rows={5}
+        />
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="wd-content"
+      onPointerDownCapture={down}
+      onPointerUpCapture={up}
+      onPointerCancel={() => {
+        start.current = null;
+        blockClick.current = true;
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length) {
+          e.preventDefault();
+          void addCover(e.dataTransfer.files[0]!);
+        }
+      }}
+    >
+      <div
+        className="wd-stage"
+        inert={blocked || (small && expanded)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) background();
+        }}
+      >
+        {sheet ? (
+          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} background={background} />
+        ) : follow ? (
+          <div className="wd-profile">
+            <div className="wd-banner">
+              <CoverArt item={item} eager onUnavailable={() => fail(true)} />
+            </div>
+            <div className="wd-bio">
+              <div className="wd-avatar">
+                <SiteIcon item={item} variant="avatar" />
+                <span>{Array.from(item.title)[0]}</span>
+              </div>
+              <div className="wd-profile-text">
+                <h2>{item.title}</h2>
+                <span>{item.siteHost}</span>
+                <p>{item.description}</p>
+              </div>
+              <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
+                {t("访问主页")}
+                <RiArrowRightUpLine size={16} />
+              </a>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div
+              className="wd-web"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) background();
+              }}
+            >
+              <DetailImage zoomed={zoomed} onZoom={zoom}>
+                <CoverArt item={item} large fit="contain" onUnavailable={() => fail(true)} />
+              </DetailImage>
+            </div>
+            {!zoomed && (
+              <>
+                <div className="wd-note">
+                  {!cover && (
+                    <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
+                  )}
+                  <div className="wd-identity">
+                    <div><SiteIcon item={item} /><span>{item.siteHost}</span></div>
+                  </div>
+                </div>
+                <div className="wd-edges">{nav}</div>
+              </>
+            )}
+          </>
+        )}
+        {reading && (
+          <Button className="wd-back" size="sm" onPress={() => read(false)}>
+            {t("返回详情")}
+          </Button>
+        )}
+      </div>
+      {!expanded && (
+        <div inert={blocked} className="wd-controls">
+          {exit}
+          <Button size="icon" variant="ghost" aria-label={t("展开信息")} onPress={() => expand(true)}>
+            <RiSideBarLine size={18} />
+          </Button>
+          {nav}
+        </div>
+      )}
+      {small && expanded && <div className="wd-shield" onClick={background} />}
+      <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
+        <header>
+          {exit}
+          {!small && (
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={t("收起信息")}
+              onPress={async () => {
+                if (await save()) expand(false);
+              }}
+            >
+              <RiSideBarLine size={18} />
+            </Button>
+          )}
+          {nav}
+        </header>
+        <div className="wd-info">
+          <div className="wd-domain">
+            <SiteIcon item={item} />
+            <span>{item.siteHost}</span>
+            <DetailMore
+              item={item}
+              hasSnapshot={!article && !!snapshot && !!snapshot.cleanHtml && !reading}
+              aiBusy={aiBusy}
+              action={more}
+              update={update}
+              showSite={siteItemCount > 1 ? onShowSite : undefined}
+            />
+          </div>
+          {edit === "title" ? (
+            editor("title")
+          ) : (
+            <button
+              className="wd-title"
+              aria-label={tf("编辑标题：{title}", { title: item.title })}
+              onClick={() => void begin("title")}
+            >
+              {item.title}
+            </button>
+          )}
+          {edit === "description" ? (
+            editor("description")
+          ) : (
+            <>
+              <button
+                ref={description}
+                className="wd-desc"
+                data-full={full}
+                aria-label={t("编辑描述")}
+                onClick={() => void begin("description")}
+              >
+                {item.description || t("暂无描述")}
+              </button>
+              {overflow && (
+                <Button className="wd-expand" aria-expanded={full} size="sm" variant="ghost" onPress={() => unfold(!full)}>
+                  {full ? t("收起") : t("展开")}
+                </Button>
+              )}
+            </>
+          )}
+          <div className="wd-actions">
+            <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
+              {article ? t("打开原文") : follow ? t("访问主页") : t("打开网页")}
+              <RiArrowRightUpLine size={16} />
+            </a>
+            <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} />
+            <Button variant="ghost" size="icon" aria-label={t("复制链接")} onPress={() => onCopy(item.url)}>
+              <RiFileCopyLine size={16} />
+            </Button>
+          </div>
+          <DetailRelations catalog={catalog} item={item} open={initialEditFocus === "tags"} />
+          <DetailRelations catalog={catalog} item={item} folders />
+          <div className="wd-meta">
+            <div>
+              {t("内容类型")}
+              <SelectMenu<SavedItemKind>
+                label={t("内容类型")}
+                value={item.kind}
+                options={[
+                  { value: "website", label: t("网站") },
+                  { value: "article", label: t("文章") },
+                  { value: "follow", label: t("关注源") },
+                ]}
+                onChange={(kind) => { if (kind !== item.kind) ask(kind); }}
+              />
+            </div>
+            {article && (
+              <div>
+                {t("阅读状态")}
+                <Button variant="ghost" className="toolbar-trigger select-menu-trigger wd-read"
+                  aria-label={isRead ? t("标为未读") : t("标为已读")}
+                  onPress={() => void toggleReading()}
+                >
+                  {isRead ? <RiBookLine size={14} /> : <RiBookOpenLine size={14} />}
+                  {isRead ? t("已读") : t("未读")}
+                </Button>
+              </div>
+            )}
+            <div>
+              {t("封面")}
+              {picker}
+            </div>
+            <div>
+              {t("收藏时间")}
+              <span>{formatUiDate(item.createdAt)}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+      {image && (
+        <div
+          className="wd-lightbox"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !blockClick.current) back();
+          }}
+        >
+          <DetailImage zoomed={zoomed} onZoom={zoom} focus>
+            <img alt={image.alt} src={image.currentSrc || image.src} />
+          </DetailImage>
+          <Button size="icon" aria-label={t("关闭大图")} onPress={back}>
+            <RiCloseLine size={18} />
+          </Button>
+        </div>
+      )}
+      {(confirm || pending) && (
+        <ConfirmDialog
+          isOpen
+          embedded
+          variant={confirm === "delete" ? "danger" : "primary"}
+          title={pending ? t("预览封面") : confirm === "delete" ? t("删除收藏项") : t("切换类型")}
+          description={
+            pending ? (
+              <CoverArt item={{ ...item, cover: { ...item.cover, image: undefined, blob: pending } }} fit="contain" large />
+            ) : confirm === "delete" ? (
+              tf("确定删除「{title}」吗？", { title: item.title })
+            ) : (
+              t("切换内容类型后将重新进行 AI 整理，保留手动修改。")
+            )
+          }
+          confirmLabel={confirm === "delete" ? "删除" : pending ? "保存" : "确认切换"}
+          onClose={escape}
+          onConfirm={commit}
+        />
+      )}
+    </div>
   );
 }

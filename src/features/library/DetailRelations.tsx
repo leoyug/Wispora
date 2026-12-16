@@ -1,0 +1,151 @@
+import { RiAddLine, RiFolder3Line } from "@remixicon/react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { inspirationRepository as repo } from "@/src/db/repository";
+import type { LibraryItem, Tag, InspirationCollection, CollectionMembership } from "@/src/domain/inspiration";
+import { t, tf } from "@/src/i18n/ui";
+import { Badge } from "@/src/components/ui/Badge";
+import { Button } from "@/src/components/ui/Button";
+import { PopoverDialog } from "@/src/components/ui/Menu";
+import { CompactSearchField } from "@/src/components/ui/SearchField";
+import { Checkbox, CheckboxField } from "@/src/components/ui/Checkbox";
+import { useToast } from "@/src/components/ui/Toast";
+
+export interface DetailCatalog {
+  tags: Tag[];
+  collections: InspirationCollection[];
+  memberships: CollectionMembership[];
+}
+
+export function DetailRelations({
+  catalog,
+  item,
+  folders = false,
+  open = false,
+}: {
+  item: LibraryItem;
+  catalog: DetailCatalog;
+  folders?: boolean;
+  open?: boolean;
+}) {
+  const { tags, collections, memberships } = catalog;
+  const data = useMemo(() => {
+    if (!folders) return tags.map(({ id, name }) => ({ id, name, chosen: item.tagIds.includes(id) }));
+    const selected = new Set(memberships.filter((m) => m.itemId === item.id).map((m) => m.collectionId));
+    return collections.map(({ id, name }) => ({ id, name, chosen: selected.has(id) }));
+  }, [folders, item.id, item.tagIds, tags, collections, memberships]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const { showToast, showUndoToast } = useToast();
+  const title = folders ? t("灵感集") : t("标签");
+  const clean = query.trim();
+  const matches = data.filter((x) => x.name.toLowerCase().includes(clean.toLowerCase()));
+  const create = clean && !matches.some((x) => x.name.toLowerCase() === clean.toLowerCase());
+  useEffect(() => {
+    if (open) root.current?.querySelector("button")?.click();
+  }, [open]);
+  async function toggle(id: string, name: string, add: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (add) {
+        if (folders) await repo.updateItemCollections(item.id, { addIds: id ? [id] : [], removeIds: [], newName: id ? "" : name });
+        else await repo.batch([item.id], { kind: "tags", names: [name] });
+        setQuery("");
+        return;
+      }
+      const removal = folders
+        ? await repo.batch([item.id], { kind: "remove", collectionId: id })
+        : await repo.removeItemTag(item.id, id);
+      if (!removal.changed) return;
+      showUndoToast(folders ? t("已移出灵感集") : t("已移除标签"), {
+        subject: name,
+        onUndo: async () => {
+          try {
+            await removal.undo();
+          } catch {
+            showToast(t("撤回失败，请稍后重试"), { tone: "danger" });
+          }
+        },
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? t(error.message) : t("保存失败，请稍后重试。"), { tone: "danger" });
+    } finally {
+      setBusy(false);
+      input.current?.focus({ preventScroll: true });
+    }
+  }
+  const chosen = data.filter(x => x.chosen);
+  if (!folders) chosen.sort((a, b) => item.tagIds.indexOf(a.id) - item.tagIds.indexOf(b.id));
+  return (
+    <section className="wd-relations" ref={root}>
+      <header>
+        {title}
+        <PopoverDialog
+          placement="bottom start"
+          label={title}
+          className="wd-picker"
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={folders ? t("加入灵感集") : t("添加标签")}
+              onPress={() => setQuery("")}
+            >
+              <RiAddLine size={17} />
+            </Button>
+          }
+        >
+          {() => (
+            <>
+              <CompactSearchField
+                inputRef={input}
+                autoFocus
+                value={query}
+                onChange={setQuery}
+                placeholder={folders ? t("搜索灵感集") : t("搜索标签")}
+                aria-label={title}
+                onSubmit={() => {
+                  if (!clean) return;
+                  const exact = matches.find((x) => x.name.toLowerCase() === clean.toLowerCase());
+                  if (exact && !exact.chosen) void toggle(exact.id, exact.name, true);
+                  else if (create) void toggle("", clean, true);
+                }}
+              />
+              {create && (
+                <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
+                  {tf("新建并加入「{name}」", { name: clean })}
+                </Button>
+              )}
+              {matches.map((x) => (
+                <CheckboxField
+                  key={x.id}
+                  isSelected={x.chosen}
+                  isDisabled={busy}
+                  onChange={(add) => void toggle(x.id, x.name, add)}
+                >
+                  <Checkbox>{x.name}</Checkbox>
+                </CheckboxField>
+              ))}
+            </>
+          )}
+        </PopoverDialog>
+      </header>
+      <div className="wd-badges">
+        {chosen.map((x) => (
+            <Badge
+              key={x.id}
+              variant={folders ? "neutral" : "accent"}
+              removable
+              aria-label={tf("移除 {name}", { name: x.name })}
+              onPress={() => void toggle(x.id, x.name, false)}
+            >
+              {folders && <RiFolder3Line size={14} aria-hidden="true" />}
+              <span>{x.name}</span>
+            </Badge>
+          ))}
+      </div>
+    </section>
+  );
+}

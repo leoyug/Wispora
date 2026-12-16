@@ -1,5 +1,4 @@
-import { RiCloseLine } from "@remixicon/react";
-import { Button } from "./Button";
+import { Button, CloseButton } from "./Button";
 import { t } from "@/src/i18n/ui";
 import type { ComponentProps, ReactNode } from "react";
 import {
@@ -32,7 +31,7 @@ export function DialogTitle(props: ComponentProps<typeof AriaHeading>) {
 
 /** Shared fixed header and action bar; the caller owns the form and scroll body. */
 export function FormDialogHeader({ title, description, icon, onClose, closeLabel, isDisabled }: { title: ReactNode; description: string; icon: ReactNode; onClose: () => void; closeLabel: string; isDisabled?: boolean }) {
-  return <header className="form-dialog-header"><div className="form-dialog-icon">{icon}</div><div><DialogTitle>{title}</DialogTitle><p>{description}</p></div><Button type="button" size="icon" variant="ghost" aria-label={closeLabel} isDisabled={isDisabled} onPress={onClose}><RiCloseLine size={19} /></Button></header>;
+  return <header className="form-dialog-header"><div className="form-dialog-icon">{icon}</div><div><DialogTitle>{title}</DialogTitle><p>{description}</p></div><CloseButton label={closeLabel} disabled={isDisabled} onClose={onClose} /></header>;
 }
 
 export function FormDialogFooter({ onCancel, submitLabel, isPending = false }: { onCancel: () => void; submitLabel: string; isPending?: boolean }) {

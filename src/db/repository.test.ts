@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { joinedImportTarget, reconcileImport } from "@/src/features/import/importSavedUrls";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "@/src/domain/inspiration";
@@ -35,6 +36,39 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("distinguishes a missing snapshot from malformed local content", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "article", url: createCapture().url });
+    expect(await repository.getSnapshot(item.id)).toBeUndefined();
+    await repository.completeCapture(item.id, createCapture());
+    const snapshot = (await repository.getSnapshot(item.id))!;
+    for (const damage of [{ cleanHtml: {} }, { cleanHtml: "  " }, { title: [] }]) {
+      await database.snapshots.put({ ...snapshot, ...damage } as typeof snapshot);
+      await expect(repository.getSnapshot(item.id)).rejects.toThrow("无法读取本地快照");
+    }
+    await database.snapshots.put({ ...snapshot, cleanHtml: {} } as typeof snapshot);
+    await repository.completeCapture(item.id, createCapture({ cleanHtml: "<p>Recovered</p>" }));
+    expect(await repository.getSnapshot(item.id)).toMatchObject({
+      id: snapshot.id,
+      cleanHtml: "<p>Recovered</p>",
+    });
+  });
+
+  it("keeps the original title when storage fails and accepts a retry", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "article", url: createCapture().url });
+    const fail = () => { throw new DOMException("Quota exceeded", "QuotaExceededError"); };
+    database.savedItems.hook("updating", fail);
+    const edit = { title: "Retried title" };
+    await expect(repository.updateSavedItem(item.id, edit)).rejects.toThrow("Quota exceeded");
+    database.savedItems.hook("updating").unsubscribe(fail);
+    expect((await repository.getSavedItem(item.id))?.title).toBe(item.title);
+    await repository.updateSavedItem(item.id, edit);
+    expect((await repository.getSavedItem(item.id))?.title).toBe(edit.title);
+  });
+
   it("toggles reading status only for articles and starts reclassified items unread", async () => {
     const database = createDatabase();
     const repository = new InspirationRepository(database);
@@ -53,6 +87,17 @@ describe("InspirationRepository", () => {
     expect((await repository.getSavedItem(item.id))?.isRead).toBeUndefined();
     await repository.updateSavedItem(item.id, { ...edit, kind: "article" });
     expect((await repository.getSavedItem(item.id))?.isRead).toBeUndefined();
+    database.close();
+  });
+
+  it("batches detail visits without overwriting newer activity in another tab", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "website", url: "https://example.com/batch" });
+    await repository.recordDetailVisits(new Map([[item.id, 200], ["deleted", 180]]));
+    await repository.recordDetailVisits(new Map([[item.id, 100]]));
+    expect((await repository.getSavedItem(item.id))?.lastOpenedAt).toBe(200);
+    expect(await repository.getSavedItem("deleted")).toBeUndefined();
     database.close();
   });
 
@@ -556,7 +601,7 @@ describe("InspirationRepository", () => {
 
     expect(await database.tags.get(ui.id)).toBeUndefined();
     expect((await database.savedItems.get(created.item.id))?.tagIds).toEqual([interfaceTag.id]);
-    expect((await database.tags.get(interfaceTag.id))?.aliases).toContain("UI");
+    expect(await database.tags.get(interfaceTag.id)).not.toHaveProperty("aliases");
     expect(await repository.renameTag(interfaceTag.id, "界面设计")).toBe("renamed");
 
     await repository.deleteSavedItem(created.item.id);
@@ -633,4 +678,277 @@ describe("InspirationRepository", () => {
     });
     database.close();
   });
+
+  it("keeps collection membership independent from archive and delete", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const first = await repository.createSavedItem({ kind: "website", url: "https://example.com/one", title: "One" });
+    const second = await repository.createSavedItem({ kind: "article", url: "https://example.com/two", title: "Two" });
+    const design = await repository.createCollection("设计");
+    const reading = await repository.createCollection("阅读");
+    await repository.addToCollection(design.id, first.item.id);
+    await repository.addToCollection(design.id, first.item.id);
+    await repository.addToCollection(reading.id, first.item.id);
+    await repository.addToCollection(design.id, second.item.id);
+    expect(await database.collectionMemberships.count()).toBe(3);
+
+    await repository.setArchived(first.item.id, true);
+    expect(await database.collectionMemberships.where("itemId").equals(first.item.id).count()).toBe(2);
+    await repository.setArchived(first.item.id, false);
+
+    await repository.removeFromCollection(reading.id, first.item.id);
+    await repository.deleteCollection(design.id);
+    expect(await database.savedItems.count()).toBe(2);
+    expect(await database.collectionMemberships.count()).toBe(0);
+
+    const kept = await repository.createCollection("保留");
+    await repository.addToCollection(kept.id, second.item.id);
+    const removed = await repository.createCollection("将删除");
+    await repository.addToCollection(removed.id, second.item.id);
+    const deleted = await repository.deleteSavedItem(second.item.id);
+    expect(deleted?.memberships).toHaveLength(2);
+    expect(await database.collectionMemberships.count()).toBe(0);
+    await repository.deleteCollection(removed.id);
+    expect(await repository.restoreSavedItem(deleted!)).toBe(true);
+    const restored = await database.collectionMemberships.toArray();
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ collectionId: kept.id, itemId: second.item.id });
+    database.close();
+  });
+
+  it("applies only changed memberships and preserves changes from another window", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const item = await repository.createSavedItem({ kind: "article", url: "https://example.com/project" });
+    const original = await repository.createCollection("原有");
+    const elsewhere = await repository.createCollection("另一窗口添加");
+    await repository.addToCollection(original.id, item.item.id);
+    await repository.addToCollection(elsewhere.id, item.item.id);
+
+    await repository.updateItemCollections(item.item.id, { addIds: [], removeIds: [original.id], newName: "本次新建" });
+    const created = (await repository.listCollections()).find((collection) => collection.name === "本次新建");
+    expect(created).toBeDefined();
+    const memberships = await database.collectionMemberships.where("itemId").equals(item.item.id).toArray();
+    expect(memberships.map((membership) => membership.collectionId).sort()).toEqual([elsewhere.id, created!.id].sort());
+    database.close();
+  });
+
+  it("does not create a collection if a membership change cannot be saved", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const item = await repository.createSavedItem({ kind: "article", url: "https://example.com/deleted-collection" });
+    await expect(repository.updateItemCollections(item.item.id, {
+      addIds: ["deleted-collection"], removeIds: [], newName: "本次新建",
+    })).rejects.toThrow("灵感集不存在");
+    expect(await repository.listCollections()).toEqual([]);
+    expect(await database.collectionMemberships.count()).toBe(0);
+    database.close();
+  });
+
+  it("saves items from a collection into the library and reuses existing links", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const collection = await repository.createCollection("官网参考");
+    const existingUrl = "https://example.com/existing";
+    const newUrl = "https://example.com/new";
+    const existing = await repository.createSavedItem({ kind: "website", url: existingUrl, title: "Original title" });
+    const result = await repository.importUrls("website", [newUrl, existingUrl, existingUrl], collection.id);
+    expect(result).toMatchObject({ added: 1, skipped: 1, joinedExistingIds: [existing.item.id] });
+    expect(await database.savedItems.count()).toBe(2);
+    expect(await database.collectionMemberships.where("collectionId").equals(collection.id).count()).toBe(2);
+    expect((await repository.getSavedItem(existing.item.id))?.title).toBe("Original title");
+    database.close();
+  });
+
+  it("does not create a saved item or tasks when the destination collection was removed", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    await expect(repository.createSavedItem({ kind: "website", url: "https://example.com/missing-collection" }, "removed")).rejects.toThrow("灵感集不存在");
+    expect(await database.savedItems.count()).toBe(0);
+    expect(await database.tasks.count()).toBe(0);
+    database.close();
+  });
+
+  it("turns a legacy saved view into a manually managed collection", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const match = await repository.createSavedItem({ kind: "website", url: "https://example.com/match", tags: ["设计"] });
+    await repository.createSavedItem({ kind: "article", url: "https://example.com/other" });
+    const view = await repository.createSavedView({ name: "设计网站", scope: "website", tags: ["设计"] });
+    const collection = await repository.migrateSavedViewToCollection(view.id, [match.item.id]);
+    expect(await database.savedViews.get(view.id)).toBeUndefined();
+    expect(collection.name).toBe("设计网站");
+    expect(await database.collectionMemberships.toArray()).toMatchObject([{ collectionId: collection.id, itemId: match.item.id }]);
+    database.close();
+  });
+});
+
+it("persists more than eight generated tags and lists the matching task without overwriting the description", async () => {
+  const database = createDatabase();
+  try {
+    const repository = new InspirationRepository(database);
+    const created = await repository.createSavedItem({ kind: "website", url: "https://example.com/", description: "Manual" });
+    const [task] = await repository.listRunnableAiTasks();
+    const tags = Array.from({ length: 12 }, (_, i) => "tag" + i);
+    await repository.markAiStarted(task!.id);
+    await repository.completeAiTask(task!.id, { description: "", tags });
+    expect((await repository.getSavedItem(created.item.id))?.tagIds).toHaveLength(12);
+    expect((await repository.getSavedItem(created.item.id))?.description).toBe("Manual");
+    expect(await repository.listAiTaskDetails()).toMatchObject([{ itemId: created.item.id, status: "complete", attempts: 1 }]);
+  } finally { database.close(); }
+});
+
+describe("0.8.5 batch operations", () => {
+  it("joins 12 with 3 existing, retries atomically and only undoes new memberships", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const ids = [];
+    for (let i = 0; i < 12; i++) ids.push((await repo.createSavedItem({kind:"website", url:"https://example.org/"+i})).item.id);
+    const folder = await repo.createCollection("A");
+    for (const id of ids.slice(0,3)) await repo.addToCollection(folder.id,id);
+    const action = {kind:"join" as const, collections:[folder.id], name:""};
+    await expect(repo.batch(ids,{...action,collections:[folder.id,"missing"],name:"B"})).rejects.toThrow();
+    expect(await repo.listCollections()).toHaveLength(1);
+    const result = await repo.batch(ids,action);
+    expect(result).toMatchObject({changed:9, skipped:3});
+    expect((await repo.batch(ids,action)).changed).toBe(0);
+    await result.undo();
+    expect(await repo.listMemberships()).toHaveLength(3);
+    expect(await repo.listLibraryItems()).toHaveLength(12);
+    const joined = await repo.batch(ids,{...action,name:"B"});
+    expect(joined.changed).toBe(21);
+    await joined.undo();
+    expect(await repo.listMemberships()).toHaveLength(3);
+  });
+
+  it("preserves independent order and pinning across restart, backup, removal and delete undo", async () => {
+    const {createBackup,restoreBackup,parseBackup} = await import("./backup");
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const a = (await repo.createSavedItem({kind:"website",url:"https://example.org"})).item.id;
+    const b = (await repo.createSavedItem({kind:"article",url:"https://example.org/b"})).item.id;
+    const x = (await repo.createCollection("X")).id;
+    const y = (await repo.createCollection("Y")).id;
+    await repo.batch([a,b],{kind:"join",collections:[x,y],name:""});
+    await repo.setPinned(x,true);
+    await repo.setPinned(y,true);
+    await repo.saveOrder("pins",[y,x]);
+    await repo.saveOrder("overview",[x,y]);
+    await repo.saveOrder({collectionId:x},[a,b]);
+    await repo.saveOrder({collectionId:y},[b,a]);
+    db.close();
+    await db.open();
+    const restored = createDatabase();
+    await restoreBackup(parseBackup(await createBackup(db)),restored);
+    expect(await restored.collections.get(x)).toMatchObject({pinPosition:1,position:0,manualItems:true});
+    expect((await restored.collectionMemberships.where("itemId").equals(a).toArray()).map(r=>r.position).sort()).toEqual([0,1]);
+    const removed = await repo.batch([a,b],{kind:"remove",collectionId:x});
+    expect((await repo.listMemberships()).every(row=>row.collectionId===y)).toBe(true);
+    await removed.undo();
+    await repo.batch([a],{kind:"tags",names:["A"]});
+    const tagged = await repo.batch([a,b],{kind:"tags",names:["A","B"]});
+    await tagged.undo();
+    expect((await db.savedItems.get(a))?.tagIds).toHaveLength(1);
+    expect((await db.savedItems.get(b))?.tagIds).toHaveLength(0);
+    expect((await repo.batch([a,b],{kind:"read",value:true})).changed).toBe(1);
+    const deleted = await repo.batch([a,b],{kind:"delete"});
+    expect(await repo.listMemberships()).toHaveLength(0);
+    await deleted.undo();
+    expect(await repo.listMemberships()).toHaveLength(4);
+  });
+});
+
+it("releases merged names for independent batch and manual tags", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const a = (await repo.createSavedItem({ kind: "website", url: "https://example.org/a", tags: ["UI", "界面"] })).item.id;
+  const b = (await repo.createSavedItem({ kind: "website", url: "https://example.org/b" })).item.id;
+  const source = (await repo.listTags()).find(tag => tag.name === "UI")!;
+  await repo.renameTag(source.id, "界面");
+  const target = (await repo.listTags())[0]!;
+  expect((await repo.getAiAnalysisInput(a))?.existingTags).toEqual(["界面"]);
+  const result = await repo.batch([a, b], { kind: "tags", names: ["#ＵＩ", "UI", "界面"] });
+  const fresh = (await repo.listTags()).find(tag => tag.name === "UI")!;
+  expect([source.id, target.id]).not.toContain(fresh.id);
+  expect(result.changed).toBe(2);
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([fresh.id, target.id]);
+  expect((await db.tags.get(target.id))?.usageCount).toBe(2);
+  await result.undo();
+  expect((await db.savedItems.get(a))?.tagIds).toEqual([target.id]);
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([]);
+  await repo.updateSavedItem(b, { tags: ["UI"] });
+  expect((await db.savedItems.get(b))?.tagIds).toEqual([fresh.id]);
+  expect(await db.tags.count()).toBe(2);
+  await repo.renameTag(fresh.id, "UX");
+  await repo.updateSavedItem(a, { tags: ["界面", "UI"] });
+  expect((await repo.listTags()).find(tag => tag.name === "UI")!.id).not.toBe(fresh.id);
+  db.close();
+});
+
+it.each([true, false])("counts only transferred memberships after redirects (already joined: %s)", async (alreadyJoined) => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const folder = await repo.createCollection("Folder");
+  const url = "https://example.com/target";
+  const { item } = await repo.createSavedItem({ kind: "website", url }, alreadyJoined ? folder.id : undefined);
+  const original = await db.collectionMemberships.toArray();
+  const imported = await repo.importUrls("website", ["https://example.com/s1", "https://example.com/s2", "https://example.com/new"], folder.id);
+  const captures = [];
+  for (const entry of imported.addedItems) {
+    const target = entry.url.endsWith("/new") ? entry.url : url;
+    const completed = await repo.completeCapture(entry.id, createCapture({ url: target, canonicalUrl: target }), "import");
+    captures.push({ ...completed, ok: true as const, created: false, title: "Test", completeness: "complete" as const });
+  }
+  expect(joinedImportTarget(captures[0]!, folder.id)).toEqual(alreadyJoined ? null : { id: item.id, title: "Test" });
+  expect(joinedImportTarget(captures[0]!, "other")).toBeNull();
+  expect(joinedImportTarget(captures[1]!, folder.id)).toBeNull();
+  const result = reconcileImport(imported, captures, folder.id);
+  expect(result.addedItems).toEqual([imported.addedItems[2]]);
+  expect(result.added).toBe(1);
+  expect(result.skipped).toBe(alreadyJoined ? 2 : 1);
+  expect(result.joinedExistingIds ?? []).toEqual(alreadyJoined ? [] : [item.id]);
+  for (const id of result.joinedExistingIds ?? []) await repo.removeFromCollection(folder.id, id);
+  await repo.deleteSavedItems(result.addedItems.map(row => row.id));
+  expect(await db.collectionMemberships.toArray()).toEqual(original);
+  expect(await db.savedItems.toCollection().primaryKeys()).toEqual([item.id]);
+  db.close();
+});
+
+it("restores the original middle membership when undoing a single removal", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const collectionId = (await repo.createCollection("Manual")).id;
+  const { addedItems } = await repo.importUrls("website", ["a", "b", "c"].map(key => "https://example.org/" + key), collectionId);
+  await repo.saveOrder({ collectionId }, addedItems.map(row => row.id));
+  const original = await repo.listMemberships();
+  const middle = original.find(row => row.position === 1)!;
+  const removal = await repo.batch([middle.itemId], { kind: "remove", collectionId });
+  expect(await db.collectionMemberships.get(middle.id)).toBeUndefined();
+  await removal.undo();
+  expect(await repo.listMemberships()).toEqual(original);
+  db.close();
+});
+
+it("restores the same tag in place after rename, name reuse and concurrent additions", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.org/tags", tags: ["A", "B", "C"] });
+  const ids = async () => (await db.savedItems.get(item.id))!.tagIds;
+  const original = await ids();
+  const middle = original[1]!;
+  const removal = await repo.removeItemTag(item.id, middle);
+  expect((await db.tags.get(middle))?.usageCount).toBe(0);
+  await repo.renameTag(middle, "Renamed");
+  await repo.batch([item.id], { kind: "tags", names: ["B", "D"] });
+  const additions = (await ids()).slice(2);
+  expect(additions).not.toContain(middle);
+  await removal.undo();
+  await removal.undo();
+  expect(await ids()).toEqual([...original, ...additions]);
+  expect((await db.tags.get(middle))?.usageCount).toBe(1);
+  const second = await repo.removeItemTag(item.id, middle);
+  await repo.deleteTag(middle);
+  await expect(second.undo()).rejects.toThrow("标签不存在");
+  expect((await repo.listTags()).some(tag => tag.name === "Renamed")).toBe(false);
+  db.close();
 });

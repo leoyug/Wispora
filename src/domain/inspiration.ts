@@ -93,7 +93,6 @@ export interface Tag {
   id: string;
   name: string;
   normalizedName: string;
-  aliases: string[];
   usageCount: number;
   createdAt: number;
   updatedAt: number;
@@ -108,6 +107,26 @@ export interface SavedView {
   sortOrder: number;
   createdAt: number;
   updatedAt: number;
+}
+
+/** A manually curated set. Membership is explicit and independent of filters. */
+export interface InspirationCollection {
+  position?: number;
+  pinPosition?: number;
+  manualItems?: boolean;
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One saved item appears at most once in a collection, and may belong to many collections. */
+export interface CollectionMembership {
+  position?: number;
+  id: string;
+  collectionId: string;
+  itemId: string;
+  createdAt: number;
 }
 
 export interface PersistentTask {
@@ -163,4 +182,12 @@ export function isSavedItemProcessed(item: Pick<SavedItem, "descriptionSource" |
 
 export function isUnreadArticle(item: Pick<SavedItem, "kind" | "isRead">) {
   return item.kind === "article" && item.isRead !== true;
+}
+
+/** Match a legacy saved view's stored scope and tags. Read later is no longer one of these records. */
+export function itemMatchesSavedView(item: Pick<SavedItem, "archivedAt" | "kind" | "isFavorite" | "descriptionSource" | "tagIds">, view: Pick<SavedView, "scope" | "tagIds">) {
+  if (item.archivedAt) return false;
+  const scopeMatches = view.scope === "all"
+    || (view.scope === "favorites" ? item.isFavorite : view.scope === "unprocessed" ? !isSavedItemProcessed(item) : item.kind === view.scope);
+  return scopeMatches && view.tagIds.every((id) => item.tagIds.includes(id));
 }

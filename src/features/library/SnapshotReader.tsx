@@ -18,6 +18,18 @@ function prepareSnapshotHtml(html: string, url: URL, title: string, isXArticle: 
     FORBID_ATTR: ["style", "srcdoc"],
   }));
 
+  for (const image of content.querySelectorAll("img")) {
+    const src = image.getAttribute("src");
+    if (!src) {
+      image.replaceWith(document.createTextNode(image.alt || t("图片加载失败")));
+      continue;
+    }
+    try {
+      const resolved = new URL(src, url);
+      if (["http:", "https:"].includes(resolved.protocol)) image.src = resolved.href;
+    } catch { image.removeAttribute("src"); }
+  }
+
   const textBefore = (element: Element) => {
     const range = document.createRange();
     range.setStart(content, 0);
@@ -167,7 +179,7 @@ export function SnapshotReader({ url, baseUrl, title, source, status, html, isAr
   return (
     <article className="snapshot-reader" data-detail-reveal>
       <header className="snapshot-reader-heading">
-        <span>{source} · {status}</span>
+        <span>{source}{status && ` · ${status}`}</span>
         <DialogTitle>{displayTitle}</DialogTitle>
       </header>
       {body.markup ? <div ref={bodyRef} className="snapshot-content" dangerouslySetInnerHTML={markup} /> : <p className="snapshot-empty">{t("这个收藏项还没有可阅读的正文快照。")}</p>}

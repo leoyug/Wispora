@@ -5,7 +5,7 @@ import { t, tf } from "@/src/i18n/ui";
 import { DigestCover } from "./DigestCover";
 
 export function DigestEditionCard({ digest, href, onOpen }: { digest: ContentDigest; href: string; onOpen?: () => void }) {
-  return <Card className="digest-edition-card"><a href={href} onClick={onOpen} aria-label={`${digest.title} · ${digestRangeLabel(digest)}${!digest.readAt ? ` · ${t("未读")}` : ""}`}>
+  return <Card interactive className="digest-edition-card"><a href={href} onClick={onOpen} aria-label={`${digest.title} · ${digestRangeLabel(digest)}${!digest.readAt ? ` · ${t("未读")}` : ""}`}>
     <DigestCover digest={digest} />
     <div className="digest-edition-copy">
       <div className="digest-edition-date"><span>{digestRangeLabel(digest)}</span>{!digest.readAt ? <span className="digest-unread-dot" aria-hidden="true" /> : null}</div>
