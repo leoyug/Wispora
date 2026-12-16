@@ -6,9 +6,11 @@ export type LibrarySortOrder = "newest" | "oldest" | "relevance";
 
 type SearchRecord = Pick<LibraryItem, "id" | "title" | "description" | "siteHost" | "snapshotText"> & { tags: string };
 
+let wordSegmenter: Intl.Segmenter | undefined;
+
 export function tokenize(text: string) {
   if (!("Segmenter" in Intl)) return text.toLocaleLowerCase("zh-CN").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const segmenter = new Intl.Segmenter(["zh-CN", "en"], { granularity: "word" });
+  const segmenter = wordSegmenter ??= new Intl.Segmenter(["zh-CN", "en"], { granularity: "word" });
   return [...segmenter.segment(text.toLocaleLowerCase("zh-CN"))].filter((part) => part.isWordLike).map((part) => part.segment);
 }
 
@@ -28,13 +30,18 @@ export function createLibrarySearchIndex(items: LibraryItem[]) {
 export function createIndexSelector() {
   let cached: { records: SearchRecord[]; index: LibrarySearchIndex } | undefined;
   return (items: LibraryItem[]) => {
+    if (cached) {
+      const { records, index } = cached;
+      let cursor = 0;
+      const unchanged = items.every((item) => {
+        if (item.archivedAt) return true;
+        const old = records[cursor++];
+        return old && item.id === old.id && item.title === old.title && item.description === old.description &&
+          item.siteHost === old.siteHost && item.snapshotText === old.snapshotText && item.tags.join(" ") === old.tags;
+      });
+      if (unchanged && cursor === records.length) return index;
+    }
     const records = searchRecords(items);
-    const previous = cached?.records;
-    if (cached && previous && previous.length === records.length && records.every((row, i) => {
-      const old = previous[i]!;
-      return row.id === old.id && row.title === old.title && row.description === old.description &&
-        row.siteHost === old.siteHost && row.tags === old.tags && row.snapshotText === old.snapshotText;
-    })) return cached.index;
     cached = { records, index: buildIndex(records) };
     return cached.index;
   };
@@ -168,36 +175,24 @@ export function createSearchPresentations(items: LibraryItem[], index: LibrarySe
     const terms = termsFor(source);
     const fullText = (source === "tags" ? item.tags.join(" · ") : item[source]).replace(/\s+/g, " ");
     const lower = fullText.toLocaleLowerCase();
-    const offsets = terms.map((term) => lower.indexOf(term)).filter((offset) => offset >= 0);
-    const start = Math.max(0, (offsets.length ? Math.min(...offsets) : 0) - 36);
-    const end = Math.min(fullText.length, start + 160);
+    let first = Infinity;
+    let matchEnd = 0;
+    for (const term of terms) {
+      const offset = lower.indexOf(term);
+      if (offset >= 0 && offset < first) {
+        first = offset;
+        matchEnd = offset + term.length;
+      }
+    }
+    const start = Number.isFinite(first) ? Math.max(0, first - 36) : 0;
+    // Prefix searches return the complete indexed word, even for long identifiers.
+    const end = Math.min(fullText.length, Math.max(start + 160, matchEnd));
     const text = `${start ? "…" : ""}${fullText.slice(start, end)}${end < fullText.length ? "…" : ""}`;
     return [item.id, { text, source, terms, titleTerms: termsFor("title") }];
   }));
 }
 
-export function highlightSearchText(text: string, terms: readonly string[]) {
-  const lower = text.toLocaleLowerCase();
-  const ranges: Array<[number, number]> = [];
-  for (const term of terms.filter(Boolean)) {
-    let offset = lower.indexOf(term.toLocaleLowerCase());
-    while (offset >= 0) { ranges.push([offset, offset + term.length]); offset = lower.indexOf(term.toLocaleLowerCase(), offset + term.length); }
-  }
-  const merged: Array<[number, number]> = [];
-  for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
-    const previous = merged.at(-1);
-    if (previous && start <= previous[1]) previous[1] = Math.max(previous[1], end);
-    else merged.push([start, end]);
-  }
-  const parts: Array<{ text: string; match: boolean }> = [];
-  let offset = 0;
-  for (const [start, end] of merged) {
-    if (start > offset) parts.push({ text: text.slice(offset, start), match: false });
-    parts.push({ text: text.slice(start, end), match: true }); offset = end;
-  }
-  if (offset < text.length) parts.push({ text: text.slice(offset), match: false });
-  return parts;
-}
+export { highlightSearchText } from "@/src/lib/highlightSearchText";
 
 export function searchLibrary(items: LibraryItem[], query: string) {
   return createLibrarySearchIndex(items).search(query);

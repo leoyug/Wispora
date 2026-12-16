@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import { StarIcon } from "@/src/components/ui/icons";
 import { t } from "@/src/i18n/ui";
 import { cn } from "@/src/lib/cn";
@@ -10,7 +10,7 @@ interface FavoriteButtonProps {
 }
 
 // Run feedback only for a user action, never when mounting an already starred card.
-function animateFavorite(button: HTMLButtonElement, adding: boolean, running: Animation[]) {
+function animateFavorite(button: HTMLElement, adding: boolean, running: Animation[]) {
   const mark = button.querySelector<SVGElement>(".favorite-button-mark");
   for (const animation of running) animation.cancel();
   running.length = 0;
@@ -32,8 +32,26 @@ function animateFavorite(button: HTMLButtonElement, adding: boolean, running: An
   }
 }
 
-export function FavoriteButton({ isFavorite, onToggle, showLabel = false }: FavoriteButtonProps) {
+export function useFavoriteFeedback() {
+  const art = useRef<HTMLSpanElement>(null);
   const running = useRef<Animation[]>([]);
+  function play(adding: boolean) {
+    if (art.current) animateFavorite(art.current, adding, running.current);
+  }
+  return { art, play };
+}
+
+export function FavoriteArt({ isFavorite, ref }: { isFavorite: boolean; ref: Ref<HTMLSpanElement> }) {
+  return (
+    <span ref={ref} className="favorite-art" data-starred={isFavorite} aria-hidden="true">
+      <StarIcon className="favorite-button-mark" size={18} />
+      <span className="favorite-burst" />
+    </span>
+  );
+}
+
+export function FavoriteButton({ isFavorite, onToggle, showLabel = false }: FavoriteButtonProps) {
+  const feedback = useFavoriteFeedback();
   const label = t("星标", "action");
   return (
     <button
@@ -43,14 +61,11 @@ export function FavoriteButton({ isFavorite, onToggle, showLabel = false }: Favo
       aria-pressed={isFavorite}
       onClick={(event) => {
         event.stopPropagation();
-        animateFavorite(event.currentTarget, !isFavorite, running.current);
+        feedback.play(!isFavorite);
         onToggle();
       }}
     >
-      <span className="favorite-art" aria-hidden="true">
-        <StarIcon className="favorite-button-mark" size={18} />
-        <span className="favorite-burst" />
-      </span>
+      <FavoriteArt ref={feedback.art} isFavorite={isFavorite} />
       {showLabel ? <span className="favorite-button-label" aria-hidden="true">{label}</span> : null}
     </button>
   );

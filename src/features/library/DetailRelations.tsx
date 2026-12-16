@@ -1,3 +1,4 @@
+import { OptionMatch } from "@/src/components/ui/OptionMatch";
 import { FolderIcon, PlusIcon } from "@/src/components/ui/icons";
 import { useState, useRef, useMemo } from "react";
 import { inspirationRepository as repo } from "@/src/db/repository";
@@ -38,7 +39,9 @@ export function DetailRelations({
   const title = folders ? t("灵感集") : t("标签");
   const clean = query.trim();
   const matches = data.filter((x) => x.name.toLowerCase().includes(clean.toLowerCase()));
-  const create = clean && !matches.some((x) => x.name.toLowerCase() === clean.toLowerCase());
+  const exact = clean && matches.find((x) => folders ? x.name.toLowerCase() === clean.toLowerCase() : x.name === clean);
+  if (exact) matches.unshift(...matches.splice(matches.indexOf(exact), 1));
+  const create = clean && !exact;
   async function change(id: string, name: string, add: boolean) {
     if (folders && !add) return repo.batch([item.id], { kind: "remove", collectionId: id });
     if (folders)
@@ -113,21 +116,24 @@ export function DetailRelations({
                 placeholder={folders ? t("搜索灵感集") : t("搜索标签")}
                 aria-label={title}
                 onSubmit={() => {
-                  if (!clean) return;
-                  const exact = matches.find((x) => x.name.toLowerCase() === clean.toLowerCase());
+                  if (!clean) {
+                    const first = matches[0];
+                    if (first && !first.chosen) void toggle(first.id, first.name, true);
+                    return;
+                  }
                   if (exact && !exact.chosen) void toggle(exact.id, exact.name, true);
                   else if (create) void toggle("", clean, true);
                 }}
               />
-              <div className="facet-filter-options">
+              <div className="facet-filter-options relation-options">
                 {create && (
-                  <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
-                    {tf("新建并加入「{name}」", { name: clean })}
+                  <Button className="relation-create" variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
+                    <OptionMatch text={folders ? tf("创建新灵感集“{name}”", { name: clean }) : t("创建新标签“") + clean + "”"} query={clean} />
                   </Button>
                 )}
                 {matches.map((x) => (
                   <FacetFilterOption
-                    label={x.name}
+                    label={<OptionMatch text={x.name} query={clean} />}
                     key={x.id}
                     isSelected={x.chosen}
                     isDisabled={busy}

@@ -126,8 +126,14 @@ const renderer: CollectionRenderer = {
     }, [state, isPending, preferredFocusId, focusRequest, props.scrollRef]);
     const focusedKey = state?.selectionManager.focusedKey;
     useEffect(() => {
-      if (focusedKey != null) onActiveChange?.(String(focusedKey));
-    }, [focusedKey, onActiveChange]);
+      if (focusedKey == null) return;
+      const list = props.scrollRef?.current;
+      const key = String(focusedKey);
+      // Keep the last virtual selection visible while the app is inactive.
+      list?.querySelector("[data-last-active]")?.removeAttribute("data-last-active");
+      list?.querySelector(`[data-command-key="${CSS.escape(key)}"]`)?.setAttribute("data-last-active", "");
+      onActiveChange?.(key);
+    }, [focusedKey, onActiveChange, props.scrollRef]);
     return <DefaultCollectionRenderer.CollectionRoot {...props} />;
   },
   CollectionBranch: DefaultCollectionRenderer.CollectionBranch,

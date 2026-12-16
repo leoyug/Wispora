@@ -74,6 +74,8 @@ describe("phase two search semantics", () => {
     expect(presentation.source).toBe("snapshotText");
     expect(presentation.text).toContain("spring motion");
     expect(presentation.text.length).toBeLessThanOrEqual(162);
+    expect(highlightSearchText("İstanbul Widget1", ["widget"])).toContainEqual({ text: "Widget", match: true });
+    expect(highlightSearchText("İ🌍", ["i", "🌍"])).toEqual([{ text: "İ🌍", match: true }]);
     expect(highlightSearchText("<script>Motion</script>", ["motion"])).toEqual([{ text: "<script>", match: false }, { text: "Motion", match: true }, { text: "</script>", match: false }]);
     expect(highlightSearchText("Animation", ["anim", "animation"])).toEqual([{ text: "Animation", match: true }]);
   });
@@ -210,4 +212,22 @@ it("reuses the index for status writes but updates searchable content and archiv
   }
   expect(select([{ ...item, archivedAt: 5 }]).search("").size).toBe(0);
   expect(select([item]).search("").has(item.id)).toBe(true);
+});
+
+it("keeps the first prefix hit highlightable across the excerpt boundary", () => {
+  const identifier = "Widget" + "a".repeat(170);
+  const items = [{ ...base, id: "long", description: "intro ".repeat(50) + identifier }];
+  const preview = createSearchPresentations(items, createLibrarySearchIndex(items), "widget", ["description"]).get("long")!;
+  expect(highlightSearchText(preview.text, preview.terms)).toContainEqual({ text: identifier, match: true });
+});
+
+it("reuses a large library index through repeated star changes and detects removed rows", () => {
+  const items = Array.from({ length: 1000 }, (_, i) => ({ ...base, id: String(i) }));
+  const select = createIndexSelector();
+  const index = select(items);
+  for (let i = 0; i < 20; i++) {
+    items[999] = { ...items[999]!, isFavorite: i % 2 === 0 };
+    expect(select(items)).toBe(index);
+  }
+  expect(select(items.slice(0, -1)).search("Grid").has("999")).toBe(false);
 });

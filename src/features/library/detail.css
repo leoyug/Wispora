@@ -266,7 +266,7 @@ html[data-theme="dark"] .wd-panel {
   gap: 4px;
   font-size: var(--text-label);
 }
-.wd-meta .toolbar-trigger:not(.wd-read) > svg:not(.wd-cover-icon) {
+.wd-meta .toolbar-trigger > .select-menu-chevron {
   width: 12px;
   height: 12px;
   flex: none;

@@ -14,3 +14,9 @@
 .checkbox-choice[data-invalid] .checkbox-indicator, .checkbox-group[data-invalid] .checkbox-indicator { border-color: var(--color-feedback-error-content); }
 @media (max-width: 639px) { .checkbox-choice { min-height: 44px; } }
 @media (forced-colors: active) { .checkbox-indicator { border-color: ButtonText; } .checkbox-indicator[data-selected], .checkbox-indicator[data-indeterminate] { background: Highlight; color: HighlightText; border-color: Highlight; } }
+
+@media (hover: hover) and (forced-colors: none) {
+  :is(.checkbox-choice, .facet-filter-option, [role="checkbox"]):is(:hover, [data-hovered]):not([data-disabled], [aria-disabled="true"], [data-invalid]) .checkbox-indicator {
+    border-color: var(--color-action-primary);
+  }
+}

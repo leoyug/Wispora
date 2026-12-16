@@ -1,4 +1,4 @@
-import { BookCheckIcon, BookClosedIcon } from "@/src/components/ui/icons";
+import { BookIcon, BookCheckIcon } from "@/src/components/ui/icons";
 import { Button } from "@/src/components/ui/Button";
 import { t } from "@/src/i18n/ui";
 
@@ -8,8 +8,12 @@ interface ReadStatusButtonProps {
 }
 
 export function ReadStatusIcon({ isRead, size = 18 }: { isRead?: boolean; size?: number }) {
-  const Icon = isRead ? BookCheckIcon : BookClosedIcon;
-  return <Icon size={size} aria-hidden="true" />;
+  return (
+    <span className="reading-toggle" data-read={!!isRead} aria-hidden="true">
+      <BookIcon trigger="none" size={size} variant="outline" />
+      <BookCheckIcon trigger="none" size={size} variant="fill" />
+    </span>
+  );
 }
 
 export function getReadStatusAction(isRead?: boolean) {

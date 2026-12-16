@@ -8,16 +8,16 @@ import {
   ExternalLinkIcon,
   FolderPlusIcon,
   MinusCircleIcon,
-  StarIcon,
   TrashIcon,
 } from "@/src/components/ui/icons";
 import { Button } from "@/src/components/ui/Button";
-import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
+import { Checkbox, CheckboxField } from "@/src/components/ui/Checkbox";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { useToast } from "@/src/components/ui/Toast";
-import { getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
+import { FavoriteArt, useFavoriteFeedback } from "@/src/components/inspiration/FavoriteButton";
+import { ReadStatusIcon, getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
 import { inspirationRepository as repo, type BatchAction } from "@/src/db/repository";
 import type { CollectionMembership, InspirationCollection, LibraryItem, Tag } from "@/src/domain/inspiration";
 import { t, tf } from "@/src/i18n/ui";
@@ -68,6 +68,7 @@ export function usePageOpener() {
 }
 
 interface Props {
+  display: ReturnType<typeof import("./useStatusPreview").useStatusPreview>["display"];
   preview: ReturnType<typeof import("./useStatusPreview").useStatusPreview>["preview"];
   batch: ReturnType<typeof useBatchSelection>;
   count: number;
@@ -79,10 +80,11 @@ interface Props {
   open: (items: LibraryItem[]) => void;
 }
 
-export function BatchToolbar({ preview, batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
+export function BatchToolbar({ display, preview, batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
   const { selected, busy, setBusy } = batch;
   const [dialog, setDialog] = useState<"join" | "tags" | "delete" | null>(null);
   const lock = useRef(false);
+  const favoriteFeedback = useFavoriteFeedback();
   const { showToast, showUndoToast } = useToast();
   const close = () => {
     setDialog(null);
@@ -90,6 +92,7 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
   const submit = async (action: BatchAction, propagate = false) => {
     if (lock.current) return;
     lock.current = true;
+    if (action.kind === "star") favoriteFeedback.play(action.value);
     setBusy(true);
     const rollback =
       action.kind === "read" || action.kind === "star"
@@ -145,9 +148,9 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
   const disabled = busy || !n;
   const full = !!n && n === count;
   const articles = selected.filter((row) => row.kind === "article");
-  const read = !!articles.length && articles.every((row) => row.isRead);
+  const read = !!articles.length && articles.every((row) => display(row).isRead);
   const readAction = getReadStatusAction(read);
-  const starred = !!n && selected.every((row) => row.isFavorite);
+  const starred = !!n && selected.every((row) => display(row).isFavorite);
   const summary = tf("已选择 {count} 项", { count: n });
   const button = (label: string, icon: React.ReactNode, press: () => void, unavailable = false, className?: string) => (
     <Tooltip content={label} placement="bottom">
@@ -170,18 +173,14 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
   return (
     <>
       <div className="batch-row">
-        <Button
-          variant="ghost"
-          className="batch-all"
-          aria-pressed={full || (n ? "mixed" : false)}
-          aria-label={t("全选当前结果")}
-          isDisabled={busy || !count}
-          onPress={() => batch.all(!full)}
-        >
-          <CheckboxIndicator isSelected={full} isIndeterminate={!!n && !full} />
+        <div className="batch-all">
+          <CheckboxField isSelected={full} isIndeterminate={!!n && !full} isDisabled={busy || !count}
+            onChange={() => batch.all(!full)} aria-label={t("全选当前结果")}>
+            <Checkbox aria-label={t("全选当前结果")} />
+          </CheckboxField>
           <span aria-live="polite">{summary}</span>
-        </Button>
-        <div className="batch-actions">
+        </div>
+        <div className="batch-actions" aria-busy={busy}>
           {button(t("打开网页"), <ExternalLinkIcon />, () => open(selected))}
           <Menu>
             <Button variant="secondary" size="icon" aria-label={t("复制")} isDisabled={disabled}>
@@ -200,10 +199,10 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
           {button(t("添加标签"), <TagsIcon />, () => setDialog("tags"))}
           {button(
             t(starred ? "取消星标" : "添加星标"),
-            <StarIcon className={starred ? "batch-starred" : undefined} variant={starred ? "fill" : "outline"} />,
+            <FavoriteArt ref={favoriteFeedback.art} isFavorite={starred} />,
             () => void submit({ kind: "star", value: !starred }),
           )}
-          {button(readAction.label, readAction.icon, () => void submit({ kind: "read", value: !read }), !articles.length)}
+          {button(readAction.label, <ReadStatusIcon isRead={read} size={20} />, () => void submit({ kind: "read", value: !read }), !articles.length)}
           {button(t("归档"), <ArchiveIcon />, () => void submit({ kind: "archive" }))}
           {collectionId && button(t("从此灵感集移除"), <MinusCircleIcon />, () => void submit({ kind: "remove", collectionId }))}
           {button(t("删除"), <TrashIcon />, () => setDialog("delete"), false, "batch-delete")}
@@ -215,7 +214,7 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
       </div>
       {dialog === "join" && (
         <AddToCollectionDialog
-          title={summary}
+          title={tf("将 {count} 条收藏加入灵感集", { count: n })}
           collections={collections}
           counts={counts}
           total={n}
@@ -225,7 +224,7 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
         />
       )}
       {dialog === "tags" && (
-        <TagDialog summary={summary} tags={tags} close={close} onSave={(names) => submit({ kind: "tags", names }, true)} />
+        <TagDialog summary={tf("为 {count} 条收藏添加标签", { count: n })} tags={tags} close={close} onSave={(names) => submit({ kind: "tags", names }, true)} />
       )}
       <ConfirmDialog
         isOpen={dialog === "delete"}

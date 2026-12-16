@@ -110,7 +110,7 @@ export function AddToCollectionDialog({
                   </p>
                 ) : null}
               </div>
-              <FormDialogFooter onCancel={close} submitLabel={t(counts ? "添加" : "完成")} isPending={pending} />
+              <FormDialogFooter onCancel={close} submitLabel={t("加入")} isPending={pending} />
             </form>
           )}
         </Dialog>

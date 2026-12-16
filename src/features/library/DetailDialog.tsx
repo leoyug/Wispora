@@ -1,3 +1,4 @@
+import { contentKindIcons } from "@/src/components/inspiration/InspirationSourceIcon";
 import { ReadStatusIcon } from "@/src/components/inspiration/ReadStatusButton";
 import {
   ChevronLeftIcon,
@@ -803,11 +804,9 @@ function Detail({
               <SelectMenu<SavedItemKind>
                 label={t("内容类型")}
                 value={item.kind}
-                options={[
-                  { value: "website", label: t("网站") },
-                  { value: "article", label: t("文章") },
-                  { value: "follow", label: t("关注源") },
-                ]}
+                options={Object.entries(contentKindIcons).map(([value, [Icon, label]]) => ({
+                  value: value as SavedItemKind, label: t(label), icon: <Icon size={16} aria-hidden="true" />,
+                }))}
                 onChange={(kind) => { if (kind !== item.kind) ask(kind); }}
               />
             </div>
@@ -818,7 +817,7 @@ function Detail({
                   aria-label={isRead ? t("标为未读") : t("标为已读")}
                   onPress={() => void toggleReading()}
                 >
-                  <ReadStatusIcon isRead={isRead} />
+                  <ReadStatusIcon isRead={isRead} size={17} />
                   {isRead ? t("已读") : t("未读")}
                 </Button>
               </div>

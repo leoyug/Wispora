@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon, GridIcon, ListIcon, ListTreeIcon } from "@/src/components/ui/icons";
+import { CheckIcon, ChevronDownIcon, GridIcon, ListIcon, LayoutListIcon } from "@/src/components/ui/icons";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { Button } from "@/src/components/ui/Button";
 
@@ -14,7 +14,7 @@ const layouts = [
 
 const layoutIcons = {
   cards: GridIcon,
-  list: ListTreeIcon,
+  list: LayoutListIcon,
   "compact-list": ListIcon,
 } as const;
 
@@ -57,7 +57,7 @@ export function LibraryLayoutSelect<T extends string>({
         <Button variant="secondary" size="sm" className="toolbar-trigger display-trigger">
           <LayoutIcon trigger="parent" size={20} aria-hidden="true" />
           {t("显示")}
-          <ChevronDownIcon size={16} />
+          <ChevronDownIcon className="facet-filter-chevron" size={16} aria-hidden="true" />
         </Button>
       }
     >
@@ -74,7 +74,7 @@ export function LibraryLayoutSelect<T extends string>({
           </div>
           {options && (
             <>
-              <p>{t("排序方式")}</p>
+              <p>{t("排序")}</p>
               {options.map((row) => (
                 <Button
                   key={row.value}

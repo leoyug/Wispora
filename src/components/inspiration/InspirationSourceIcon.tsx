@@ -14,14 +14,14 @@ export function InspirationSourceIcon({ item }: { item: LibraryItem }) {
   );
 }
 
-const kinds = {
+export const contentKindIcons = {
   website: [GlobeIcon, "网站"],
   article: [FileIcon, "文章"],
   follow: [UserCheckIcon, "关注源"],
 } as const;
 
 export function InspirationSourceLink({ item, compact = false, inactive = false }: { item: LibraryItem; compact?: boolean; inactive?: boolean }) {
-  const [Icon, label] = kinds[item.kind];
+  const [Icon, label] = contentKindIcons[item.kind];
   return (
     <span inert={inactive} className={compact ? "source-identity compact-list-url" : "source-identity"}>
       <a className="card-url-link" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={item.url}>

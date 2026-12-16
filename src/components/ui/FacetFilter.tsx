@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from "@/src/components/ui/icons";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Checkbox, Dialog, DialogTrigger, FieldInputContext, Popover } from "react-aria-components";
+import { OptionMatch } from "./OptionMatch";
 import { Button } from "./Button";
 import { CheckboxIndicator } from "./CheckboxIndicator";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
@@ -71,7 +72,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
           ) : null}
           <div className="facet-filter-options">
             {visibleOptions.map((option) => (
-              <FacetFilterOption key={option.id} label={option.label} count={option.count} isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)} />
+              <FacetFilterOption key={option.id} label={<OptionMatch text={option.label} query={query.trim()} />} count={option.count} isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)} />
             ))}
             {!visibleOptions.length ? <p className="facet-filter-empty">{t("没有匹配的选项")}</p> : null}
           </div>

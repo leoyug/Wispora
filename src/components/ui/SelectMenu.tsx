@@ -34,7 +34,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
           {(option) => (
             <ListBoxItem id={option.value} className="select-menu-option" textValue={option.label}>
               {variant === "visual" ? <div className="select-menu-preview" aria-hidden="true">{option.preview}</div> : null}
-              <span className="select-menu-option-label">{option.label}</span>
+              <span className="select-menu-option-label">{variant === "default" && option.icon}{option.label}</span>
               <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
             </ListBoxItem>
           )}

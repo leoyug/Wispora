@@ -62,6 +62,7 @@ import { CollectionNameDialog } from "./CollectionNameDialog";
 import { DataImportDialog } from "./DataImportDialog";
 import { DetailDialog } from "./DetailDialog";
 import { ImportDialog } from "./ImportDialog";
+import { useCardReveal } from "./useCardReveal";
 import { LibrarySkeleton } from "./LibrarySkeleton";
 import { LibraryEmptyState } from "./LibraryEmptyState";
 import { LibrarySearchDialog, collectionSearchPlaceholder, type SearchPosition, type SearchDraft } from "./LibrarySearchDialog";
@@ -83,8 +84,8 @@ interface SearchSession extends SearchDraft {
 const emptyItems: LibraryItem[] = [];
 const kindLabels = { website: "网站", article: "文章", follow: "关注源" } as const;
 const sortOptions = [
-  { value: "newest", label: "最新" },
-  { value: "oldest", label: "最旧" },
+  { value: "newest", label: "最近收藏" },
+  { value: "oldest", label: "最早收藏" },
 ] as const;
 const relevanceOption = { value: "relevance", label: "最相关" } as const;
 
@@ -768,9 +769,13 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   };
   const resultActions = useRef(actions);
   useLayoutEffect(() => { resultActions.current = actions; });
+  const cardView = libraryReady && !libraryPanelActive && !showCollections && layoutMode === "cards" && visibleItems.length
+    ? JSON.stringify([place, activeScope]) : null;
+  const { grid, mount, revealed } = useCardReveal(cardView);
+  const resultsReady = libraryReady && revealed;
   const resultCards = useMemo(() => {
-    if (!libraryReady || showCollections || !visibleItems.length) return null;
-    return <div className={layoutMode === "cards" ? "inspiration-grid" : "inspiration-list"}>
+    if (!mount || !libraryReady || showCollections || !visibleItems.length) return null;
+    return <div ref={grid} className={layoutMode === "cards" ? "inspiration-grid" : "inspiration-list"}>
       {visibleItems.map((item) => (
         <LibraryResult
           key={item.id}
@@ -782,7 +787,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
         />
       ))}
     </div>;
-  }, [display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
+  }, [mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
 
   const leaveLibraryPanel = () => {
     if (libraryPanelActive) window.location.hash = "";
@@ -834,8 +839,8 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           <SearchTrigger ref={searchRef} query={query} placeholder={showCollections || inCollection ? collectionSearchPlaceholder(showCollections) : t("搜索收藏…")} hasFilters={conditionCount > 0} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} onClear={clearConditions} />
         </header>
 
-        {batch.active ? <div className="collection-toolbar batch-toolbar">
-          <BatchToolbar preview={preview} batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
+        {batch.active ? <div className="collection-toolbar batch-toolbar" data-layout={layoutMode}>
+          <BatchToolbar display={display} preview={preview} batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
           {appliedFilterSummary && <div inert>{appliedFilterSummary}</div>}
         </div> : showCollections ? (
           <div className="collection-toolbar">
@@ -898,10 +903,10 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           </div>
         )}
 
-        <div className={cn("library-results", "t-skel", libraryReady && "is-revealed")} aria-busy={!libraryReady} aria-live={!libraryReady ? "polite" : undefined}>
-          {!libraryReady ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
+        <div className={cn("library-results", "t-skel", resultsReady ? "is-revealed" : "is-resetting")} aria-busy={!resultsReady} aria-live={!resultsReady ? "polite" : undefined}>
+          {!resultsReady ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>
-          <div className="t-skel-content">
+          <div className="t-skel-content" inert={!resultsReady}>
             <div className={inCollection && animateCollectionEntry ? "collection-detail-entry" : undefined}>
             {libraryReady && showCollections ? (visibleCollections.length ? <div className="collection-grid">{visibleCollections.map((collection) => <CollectionCard order={folderOrder?.(collection.id)} extraActions={collectionActions(collection)} key={collection.id} name={collection.name} count={visibleCollectionCount(collection.id)} covers={collectionCovers(collection.id, memberships, items)} onOpen={(animate) => openCollection(collection.id, animate)} onRename={() => setNameDialog({ mode: "rename", id: collection.id, name: collection.name })} onDelete={() => setDeleteCollectionId(collection.id)} />)}</div> : query || selectedSearchTime !== "all" ? <CollectionEmptyState onClear={clearConditions} onSearch={openSearch} /> : <CollectionEmptyState onCreate={() => setNameDialog({ mode: "create" })} />) : null}
             {libraryReady && !showCollections ? visibleItems.length ? resultCards : <LibraryEmptyState
@@ -927,7 +932,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       {tagTarget && (
         <TagDialog
           key={tagTarget.id}
-          summary={tagTarget.title}
+          summary={tf("当前收藏：{title}", { title: tagTarget.title })}
           tags={allTags}
           initialNames={tagTarget.tags}
           close={() => setTagTargetId(null)}
@@ -938,7 +943,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           }}
         />
       )}
-      {collectionTarget && collectionsReady ? <AddToCollectionDialog key={collectionTarget.id} title={collectionTarget.title} collections={collections} selectedIds={targetMemberships} onClose={() => setCollectionTargetId(null)} onSave={saveItemCollections} /> : null}
+      {collectionTarget && collectionsReady ? <AddToCollectionDialog key={collectionTarget.id} title={tf("当前收藏：{title}", { title: collectionTarget.title })} collections={collections} selectedIds={targetMemberships} onClose={() => setCollectionTargetId(null)} onSave={saveItemCollections} /> : null}
       {nameDialog ? <CollectionNameDialog title={nameDialog.mode === "create" ? t("新建灵感集") : t("重命名灵感集")} description={nameDialog.mode === "create" ? t("创建后可以从收藏菜单把内容加进来。") : t("只更改名称，里面的收藏项保持不变。")} initialName={nameDialog.mode === "rename" ? nameDialog.name : ""} submitLabel={nameDialog.mode === "create" ? t("创建") : t("保存")} onClose={() => setNameDialog(null)} onSubmit={saveCollectionName} /> : null}
       <ConfirmDialog isOpen={Boolean(deleteCollectionId)} title={t("删除这个灵感集？")} description={t("删除只解除归属。收藏项会保留在收藏库，也可以继续留在其他灵感集里。")} confirmLabel={t("删除灵感集")} onConfirm={removeCollection} onClose={() => setDeleteCollectionId(null)} />
       {searchSession?.mode === "search" ? <LibrarySearchDialog draft={searchSession} fixedScope={browseScope} collectionsScope={collectionsScope} inCollection={inCollection} collectionItemCount={visibleCollectionCount} rangeLabel={inCollection || collectionsScope || isReadLaterView ? viewTitle : t(scopeLabels[browseScope])} onOpenCollection={inCollection ? undefined : (id) => { setSearchSession(null); openCollection(id); }} onDraftChange={(draft) => setSearchSession((current) => current ? { ...current, ...draft } : null)} onClose={cancelSearch} onSubmit={submitSearch} onPreview={(id, previewIds, recent) => { searchPosition.current.activeId = id; setSearchSession((current) => current ? { ...current, mode: "preview", previewId: id, previewIds, recent, origin: id } : null); }} search={searchItems} ready={searchCollections ? collectionsReady && liveItems !== undefined : libraryReady && liveTags !== undefined} tags={allTags} onRetry={() => setIndexRevision((value) => value + 1)} libraryEmpty={!items.some((item) => !item.archivedAt)} position={searchPosition} /> : null}

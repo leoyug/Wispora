@@ -15,7 +15,7 @@ SearchInput.displayName = "SearchInput";
 
 export function SearchClearButton({ className, ...props }: Omit<ComponentProps<typeof Button>, "children" | "size" | "variant">) {
   return <Button {...props} variant="ghost" size="icon" className={className ? `search-clear-button ${className}` : "search-clear-button"}>
-    <CircleCrossIcon variant="fill" size={22} aria-hidden="true" />
+    <CircleCrossIcon variant="fill" size={18} aria-hidden="true" />
   </Button>;
 }
 

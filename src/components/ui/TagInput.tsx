@@ -1,3 +1,4 @@
+import { OptionMatch } from "./OptionMatch";
 import { uniqueOption } from "./uniqueOption";
 import { Badge } from "./Badge";
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
@@ -45,7 +46,7 @@ export function TagInput({
   const popoverRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(inline && autoFocus);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [cursor, setActiveIndex] = useState(-1);
   const [hoveredIndex, setHoveredIndex] = useState(-1);
   const [popoverStyle, setPopoverStyle] = useState<{
     left: number;
@@ -61,7 +62,11 @@ export function TagInput({
   );
   const matches = useMemo(() => {
     const needle = normalize(query).toLocaleLowerCase("zh-CN");
-    return needle ? available.filter((option) => option.name.toLocaleLowerCase("zh-CN").includes(needle)) : [];
+    if (!needle) return [];
+    const rows = available.filter((option) => option.name.toLocaleLowerCase("zh-CN").includes(needle));
+    const exact = rows.findIndex((row) => row.name === normalize(query));
+    if (exact > 0) rows.unshift(...rows.splice(exact, 1));
+    return rows;
   }, [available, query]);
   const draft = collections ? "new:" + normalize(query) : normalize(query);
   const canCreate =
@@ -72,6 +77,7 @@ export function TagInput({
   const actionable = query.trim()
     ? [...(canCreate ? [draft] : []), ...matches.map(keyOf)]
     : [...recent.map(keyOf), ...available.map(keyOf)];
+  const activeIndex = !open ? -1 : cursor < 0 && actionable.length ? 0 : cursor;
   const portalHost =
     rootRef.current?.closest(".detail-modal, .form-modal") ?? rootRef.current?.closest(".capture-overlay-root") ?? document.body;
 
@@ -173,7 +179,9 @@ export function TagInput({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((current) =>
+      setHoveredIndex(-1);
+      const current = activeIndex;
+      setActiveIndex(
         event.key === "ArrowDown"
           ? Math.min(actionable.length - 1, current + 1)
           : current < 0
@@ -182,7 +190,7 @@ export function TagInput({
       );
     } else if (event.key === "Enter" && (query.trim() || activeIndex >= 0)) {
       event.preventDefault();
-      const exact = collections && activeIndex < 0 ? uniqueOption(options, query) : undefined;
+      const exact = collections && cursor < 0 ? uniqueOption(options, query) : undefined;
       if (exact === null) {
         setOpen(true);
         return;
@@ -200,7 +208,7 @@ export function TagInput({
 
   useEffect(() => {
     if (open && activeIndex >= 0) popoverRef.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
-  }, [open, activeIndex]);
+  }, [open, activeIndex, query]);
 
   const option = (key: string, index: number, text: string, hint?: string) => (
     <button
@@ -210,12 +218,12 @@ export function TagInput({
       tabIndex={-1}
       id={listId + "-" + index}
       aria-selected={activeIndex === index}
-      className={activeIndex === index ? "is-active" : hoveredIndex === index ? "is-hovered" : undefined}
-      onMouseEnter={() => setHoveredIndex(index)}
+      className={activeIndex === index && hoveredIndex < 0 ? "is-active" : hoveredIndex === index ? "is-hovered" : undefined}
+      onMouseMove={() => setHoveredIndex(index)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => add(key)}
     >
-      {text}
+      <OptionMatch text={text} query={normalize(query)} />
       {hint && <small> · {hint}</small>}
     </button>
   );
@@ -237,7 +245,7 @@ export function TagInput({
             option(
               draft,
               0,
-              collections ? tf("新建并加入「{name}」", { name: normalize(query) }) : t("创建新标签“") + normalize(query) + "”",
+              collections ? tf("创建新灵感集“{name}”", { name: normalize(query) }) : t("创建新标签“") + normalize(query) + "”",
             )}
           {matches.map((row, index) => option(keyOf(row), index + Number(canCreate), row.name, row.hint))}
           {!matches.length && !canCreate ? <p>{t(collections ? "没有可添加的灵感集" : "没有可添加的标签")}</p> : null}
@@ -313,6 +321,7 @@ export function TagInput({
           onFocus={openMenu}
           onChange={(event) => {
             setQuery(event.target.value);
+            setHoveredIndex(-1);
             setActiveIndex(-1);
             setOpen(true);
           }}

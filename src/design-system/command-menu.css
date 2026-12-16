@@ -46,7 +46,7 @@
 .command-menu-list, .search-history { padding: 0 var(--spacing-8) 12px; }
 .command-menu-list { min-height: 0; flex: 1 1 auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; max-height: 390px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .command-menu-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 14px 12px; min-height: 76px; border-radius: var(--radius-control); color: var(--color-content-primary); outline: none; cursor: pointer; }
-.command-menu-item[data-focused] { background: var(--color-background-surface-hover); }
+.command-menu-item[data-focused], .command-menu-list:not(:has([data-focused])) .command-menu-item[data-last-active] { background: var(--color-background-surface-hover); }
 .command-menu-item[data-disabled] { opacity: .55; cursor: default; }
 .command-menu-item > .site-icon-frame { margin-top: 3px; }
 .command-menu-item-copy { min-width: 0; display: grid; gap: 6px; }
@@ -172,3 +172,6 @@
 
 .command-menu-list [role="group"] { display: grid; }
 .command-menu-list .search-recent-heading { margin: 16px 8px 0; }
+
+.command-menu-item.search-view-all { min-height: 44px; align-items: center; }
+.command-menu-footer .search-brand { width: 72px; margin-inline-start: auto; filter: url(#search-brand-ink); }

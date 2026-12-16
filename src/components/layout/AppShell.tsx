@@ -203,12 +203,14 @@ export function AppShell({ items, activeScope, destination = "library", pinnedNa
       <section className="library-nav-section"><p className="nav-label">{t("收藏库")}</p><div className="nav-list">
         {renderScope("all", t("全部"), <LayersIcon size={20} aria-hidden="true" />)}
         {renderScope("unprocessed", t("未处理"), <InboxIcon size={20} aria-hidden="true" />)}
+        {kindItems.map(({ id, label, icon }) => <span className="nav-entry" key={id}>{renderScope(id, t(label), icon)}</span>)}
+      </div></section>
+      <section><p className="nav-label">{t("常用")}</p><div className="nav-list">
         {renderScope("favorites", t("星标"), <StarIcon size={20} aria-hidden="true" />)}
         <SidebarNavItem icon={<BookIcon size={20} aria-hidden="true" />} label={t("稍后阅读")} count={readLaterCountValue} isActive={destination === "read-later"} onPress={() => navigate(onOpenReadLater)} tooltip={compact ? t("稍后阅读") : undefined} />
         <SidebarNavItem className="collections-nav-item" icon={<FolderIcon size={20} aria-hidden="true" />} label={t("灵感集")} count={collectionCount} isActive={destination === "collections" && !pinActive} onPress={() => navigate(onOpenCollections)} tooltip={compact ? t("灵感集") : undefined} />
         <SidebarNavItem className="digest-nav-item" icon={<NewspaperIcon size={20} aria-hidden="true" />} label={t("内容简报")} status={hasNewDigest ? t("有新简报") : undefined} isActive={destination === "digests"} onPress={() => navigate(onOpenDigests)} tooltip={compact ? t("内容简报") : undefined} />
       </div></section>
-      <section><p className="nav-label">{t("内容类型")}</p><div className="nav-list">{kindItems.map(({ id, label, icon }) => <span className="nav-entry" key={id}>{renderScope(id, t(label), icon)}</span>)}</div></section>
       {pinnedNavigation?.(compact, close)}
     </>;
   };
