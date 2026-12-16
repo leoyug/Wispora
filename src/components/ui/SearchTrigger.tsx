@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Ref } from "react";
-import { RiSearchLine } from "@remixicon/react";
+import { SearchIcon } from "@/src/components/ui/icons";
 import { t } from "@/src/i18n/ui";
 import { Button } from "./Button";
 import { KeyboardShortcut } from "./KeyboardShortcut";
@@ -38,7 +38,7 @@ function InlineSearch({ query, placeholder, shortcut, onChange, "aria-label": la
 
   return <SearchField className="search-trigger search-trigger-inline" aria-label={label} value={query} onChange={onChange}>
     <label className="search-trigger-content">
-      <RiSearchLine size={20} aria-hidden="true" />
+      <SearchIcon trigger="auto" size={22} aria-hidden="true" />
       <SearchInput ref={input} className="search-trigger-copy" placeholder={placeholder} />
     </label>
     {query ? <SearchClearButton className="search-trigger-clear" aria-label={t("清空搜索")} onPress={() => { onChange(""); input.current?.focus(); }} /> : null}
@@ -55,7 +55,7 @@ function SearchPanelTrigger({ query, placeholder, hasFilters, shortcut, onPress,
     <>
       <Button ref={ref} variant="ghost" className="search-trigger" onPress={onPress} aria-label={label} aria-haspopup="dialog">
         <span className="search-trigger-content">
-          <RiSearchLine size={20} aria-hidden="true" />
+          <SearchIcon trigger="auto" size={22} aria-hidden="true" />
           <span className="search-trigger-copy" data-placeholder={!query || undefined}>{query || placeholder}</span>
         </span>
         <KeyboardShortcut keys={shortcut} className="search-trigger-shortcut" aria-hidden="true" />

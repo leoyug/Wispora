@@ -1,7 +1,22 @@
 import { AiPreferences, AiTasks } from "./AiPreferences";
 import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
 import { GeneralSettings } from "./GeneralSettings";
-import { RiSettings3Line, RiArchiveLine, RiArrowRightUpLine, RiBookmarkLine, RiDatabase2Line, RiLayoutGridLine, RiFolderTransferLine, RiInformationLine, RiListCheck2, RiNewspaperLine, RiPaletteLine, RiPriceTag3Line, RiSparkling2Line, RiRefreshLine } from "@remixicon/react";
+import {
+  ArchiveIcon,
+  DatabaseIcon,
+  TagsIcon,
+  NewspaperIcon,
+  RecentIcon,
+  ColorPaletteIcon,
+  ExternalLinkIcon,
+  GridIcon,
+  ImportIcon,
+  InfoCircleIcon,
+  SparklesIcon,
+  RefreshIcon,
+  SettingsIcon,
+  BookmarkIcon,
+} from "@/src/components/ui/icons";
 import { rise } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -230,7 +245,7 @@ function AiSettings() {
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
         </SettingsRow>}
         {!local && <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />}
-        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RiRefreshLine size={15} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
+        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RefreshIcon size={18} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
       </SettingsCard>
     </section>
     <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
@@ -385,12 +400,12 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
       <p>{t("在浏览器中收藏、整理和回顾网站、文章与关注源。")}</p>
     </div>
     <SettingsCard className="about-details">
-      <SettingsRow title={t("开发者")} description="Leo" control={<a className="button button-soft" href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <RiArrowRightUpLine size={16} aria-hidden="true" /></a>} />
+      <SettingsRow title={t("开发者")} description="Leo" control={<a className="button button-soft" href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>} />
       <SettingsRow title={t("当前版本")} description={tf("Wispora v{version} · 收藏库保存在当前浏览器中。", { version })} control={<Button variant="soft" isDisabled={isCheckingUpdate} onPress={() => void checkForUpdates()}>{isCheckingUpdate ? t("正在检查…") : t("检查更新")}</Button>} />
       <SettingsRow title={t("更新与反馈")} control={<div className="about-support-links">
         <Button variant="ghost" size="sm" onPress={onChangelog}>{t("查看更新日志")}</Button>
-        <a href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <RiArrowRightUpLine size={16} aria-hidden="true" /></a>
-        <a href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <RiArrowRightUpLine size={16} aria-hidden="true" /></a>
+        <a href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <ExternalLinkIcon size={18} aria-hidden="true" /></a>
+        <a href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>
       </div>} />
     </SettingsCard>
   </div>;
@@ -398,25 +413,25 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
 
 const settingsGroups = [
   { title: "个人偏好", items: [
-    { id: "general", icon: RiSettings3Line, label: "通用" },
-    { id: "appearance", icon: RiPaletteLine, label: "外观与语言" },
+    { id: "general", icon: SettingsIcon, label: "通用" },
+    { id: "appearance", icon: ColorPaletteIcon, label: "外观与语言" },
   ] },
   { title: "收藏管理", items: [
-    { id: "tags", icon: RiPriceTag3Line, label: "管理标签" },
-    { id: "archive", icon: RiArchiveLine, label: "归档" },
-    { id: "bookmarks", icon: RiBookmarkLine, label: "导入书签" },
-    { id: "legacy-views", icon: RiFolderTransferLine, label: "迁移快捷视图" },
+    { id: "tags", icon: TagsIcon, label: "管理标签" },
+    { id: "archive", icon: ArchiveIcon, label: "归档" },
+    { id: "bookmarks", icon: BookmarkIcon, label: "导入书签" },
+    { id: "legacy-views", icon: ImportIcon, label: "迁移快捷视图" },
   ] },
   { title: "智能功能", items: [
-    { id: "ai", icon: RiSparkling2Line, label: "AI 助手" },
-    { id: "digest", icon: RiNewspaperLine, label: "内容简报" },
+    { id: "ai", icon: SparklesIcon, label: "AI 助手" },
+    { id: "digest", icon: NewspaperIcon, label: "内容简报" },
   ] },
   { title: "数据与隐私", items: [
-    { id: "backup", icon: RiDatabase2Line, label: "存储与备份" },
+    { id: "backup", icon: DatabaseIcon, label: "存储与备份" },
   ] },
   { title: "其他", items: [
-    { id: "changelog", icon: RiListCheck2, label: "更新日志" },
-    { id: "about", icon: RiInformationLine, label: "关于 Wispora" },
+    { id: "changelog", icon: RecentIcon, label: "更新日志" },
+    { id: "about", icon: InfoCircleIcon, label: "关于 Wispora" },
   ] },
 ] as const;
 type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
@@ -451,14 +466,14 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
       <div className="nav-list">
       {items.map(({ id, label, icon: Icon }) => <SidebarNavItem
         key={id}
-        icon={<Icon size={17} aria-hidden="true" />}
+        icon={<Icon size={20} aria-hidden="true" />}
         label={t(label)}
         isActive={selectedSection === id}
         onPress={() => { onNavigate?.(); setSection(id); }}
         tooltip={compact ? t(label) : undefined}
       />)}
       {title === "其他" && import.meta.env.DEV ? <SidebarNavItem
-        icon={<RiLayoutGridLine size={17} aria-hidden="true" />}
+        icon={<GridIcon size={20} aria-hidden="true" />}
         label={t("设计系统")}
         onPress={() => { onNavigate?.(); window.location.hash = "#design-system"; }}
         tooltip={compact ? t("设计系统") : undefined}

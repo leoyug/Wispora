@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RiArrowRightSLine } from "@remixicon/react";
+import { ChevronRightIcon } from "@/src/components/ui/icons";
 import { Menu, MenuContent, MenuSubMenu, SubMenuContent, MenuSurface, MenuItem } from "./Menu";
 
 export interface ContextMenuAction {
@@ -21,7 +21,7 @@ function actionRow(action: AnchoredAction) {
     <MenuItem key={action.id} id={action.id} textValue={action.label} isDisabled={action.disabled}
       separatorBefore={action.separatorBefore} danger={action.danger}>
       {action.icon}<span>{action.label}</span>
-      {"children" in action && <RiArrowRightSLine size={16} aria-hidden="true" />}
+      {"children" in action && <ChevronRightIcon size={18} aria-hidden="true" />}
     </MenuItem>
   );
 }

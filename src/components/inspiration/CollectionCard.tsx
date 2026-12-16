@@ -1,4 +1,4 @@
-import { RiDeleteBinLine, RiEditLine, RiMoreLine } from "@remixicon/react";
+import { MoreIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
@@ -25,8 +25,8 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
   const menuLabel = tf("管理灵感集 {name}", { name });
   const actions: ContextMenuAction[] = [
     ...extraActions ?? [],
-    { id: "rename", label: t("重命名"), icon: <RiEditLine size={16} aria-hidden="true" />, onAction: onRename },
-    { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} aria-hidden="true" />, onAction: onDelete, danger: true, separatorBefore: true },
+    { id: "rename", label: t("重命名"), icon: <PencilIcon size={18} aria-hidden="true" />, onAction: onRename },
+    { id: "delete", label: t("删除"), icon: <TrashIcon size={18} aria-hidden="true" />, onAction: onDelete, danger: true, separatorBefore: true },
   ];
   const closeContextMenu = () => {
     setContextPosition(null);
@@ -70,7 +70,7 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
       </div>
       <Button ref={triggerRef} variant="ghost" className="collection-open-target" aria-label={tf("打开灵感集 {name}", { name })} aria-keyshortcuts="Shift+F10" onPress={(event) => onOpen(event.pointerType !== "keyboard")} />
       <Menu>
-        <Button type="button" variant="ghost" size="icon" className="collection-card-menu" aria-label={menuLabel}><RiMoreLine size={16} aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="collection-card-menu" aria-label={menuLabel}><MoreIcon size={18} aria-hidden="true" /></Button>
         <MenuContent placement="bottom end" aria-label={menuLabel}>
           {actions.map((action) => <MenuItem key={action.id} isDisabled={action.disabled} onAction={action.onAction} danger={action.danger} separatorBefore={action.separatorBefore}>{action.icon}{action.label}</MenuItem>)}
         </MenuContent>

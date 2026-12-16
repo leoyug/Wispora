@@ -1,4 +1,4 @@
-import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
+import { ArrowRightIcon, ChevronDownIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { Button } from "@/src/components/ui/Button";
@@ -116,7 +116,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
           <Button ref={triggerRef} variant="secondary" className="design-system-directory-trigger"
             aria-expanded={open} aria-controls="design-system-chapters" onPress={() => setOpen((value) => !value)}>
             {t("目录")}
-            <RiArrowDownSLine size={16} aria-hidden="true" />
+            <ChevronDownIcon size={16} aria-hidden="true" />
           </Button>
         </div>
         <div className="design-system-directory-search">
@@ -182,7 +182,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
               {visibleGroups.map((group) => (
                 <CommandMenuSection key={group.title} label={t(group.title)} items={group.chapters}>
                   {({ id, title }) => <CommandMenuItem id={id} textValue={t(title)}>
-                    <RiArrowRightLine size={16} aria-hidden="true" />
+                    <ArrowRightIcon size={18} aria-hidden="true" />
                     <CommandMenuLabel>{t(title)}</CommandMenuLabel>
                   </CommandMenuItem>}
                 </CommandMenuSection>

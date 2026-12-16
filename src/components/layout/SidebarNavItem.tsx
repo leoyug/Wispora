@@ -1,3 +1,4 @@
+import { NavigationIconState } from "@/src/components/ui/icons";
 import type { ReactNode } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Tooltip } from "@/src/components/ui/Tooltip";
@@ -16,8 +17,8 @@ interface SidebarNavItemProps {
 
 export function SidebarNavItem({ className, icon, label, count, status, isActive = false, onPress, tooltip }: SidebarNavItemProps) {
   const button = (
-    <Button type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label} aria-current={isActive ? "page" : undefined} aria-description={status}>
-      {icon}
+    <Button data-kubai-trigger="" type="button" variant="ghost" onPress={onPress} className={cn("nav-item", isActive && "is-active", className)} aria-label={label} aria-current={isActive ? "page" : undefined} aria-description={status}>
+      <NavigationIconState.Provider value={isActive}>{icon}</NavigationIconState.Provider>
       <span className="nav-item-label">{label}</span>
       {typeof count === "number" ? <span className="nav-count">{count}</span> : null}
       {status ? <span className="nav-status-dot" aria-hidden="true" /> : null}

@@ -1,7 +1,14 @@
 import {
-  RiArchiveLine, RiCheckLine, RiCircleLine, RiContrastLine, RiDeleteBinLine, RiEarthLine,
-  RiMoreLine, RiSparkling2Line, RiTextSnippet,
-} from "@remixicon/react";
+  ArchiveIcon,
+  CheckIcon,
+  CircleIcon,
+  ContrastIcon,
+  FileIcon,
+  GlobeIcon,
+  SparklesIcon,
+  MoreIcon,
+  TrashIcon,
+} from "@/src/components/ui/icons";
 import { AnchoredContextMenu } from "@/src/components/ui/ContextMenu";
 import { Button } from "@/src/components/ui/Button";
 import { t } from "@/src/i18n/ui";
@@ -30,21 +37,21 @@ export function DetailMore({
   return (
     <AnchoredContextMenu
       label={t("更多")}
-      trigger={<Button variant="ghost" size="icon" aria-label={t("更多")}><RiMoreLine size={18} /></Button>}
+      trigger={<Button variant="ghost" size="icon" aria-label={t("更多")}><MoreIcon size={20} /></Button>}
       actions={[
-        ...(hasSnapshot ? [{ id: "snapshot", label: t("查看快照"), icon: <RiTextSnippet size={16} />, onAction: () => action("snapshot") }] : []),
-        { id: "ai", label: t("AI 整理"), icon: <RiSparkling2Line size={16} />, disabled: aiBusy, onAction: () => action("ai") },
+        ...(hasSnapshot ? [{ id: "snapshot", label: t("查看快照"), icon: <FileIcon size={18} />, onAction: () => action("snapshot") }] : []),
+        { id: "ai", label: t("AI 整理"), icon: <SparklesIcon size={18} />, disabled: aiBusy, onAction: () => action("ai") },
         {
-          id: "icon", label: t("图标底色"), icon: <RiContrastLine size={16} />,
+          id: "icon", label: t("图标底色"), icon: <ContrastIcon size={18} />,
           children: backgrounds.map(({ id, label }) => ({
             id, label,
-            icon: current === id ? <RiCheckLine size={16} /> : <RiCircleLine size={14} />,
+            icon: current === id ? <CheckIcon size={18} /> : <CircleIcon size={16} />,
             onAction: () => { if (current !== id) update({ siteIconBackground: id }); },
           })),
         },
-        ...(showSite ? [{ id: "site", label: t("查看同站收藏"), icon: <RiEarthLine size={16} />, onAction: showSite }] : []),
-        { id: "archive", label: t("归档"), icon: <RiArchiveLine size={16} />, separatorBefore: true, onAction: () => action("archive") },
-        { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} />, danger: true, onAction: () => action("delete") },
+        ...(showSite ? [{ id: "site", label: t("查看同站收藏"), icon: <GlobeIcon size={18} />, onAction: showSite }] : []),
+        { id: "archive", label: t("归档"), icon: <ArchiveIcon size={18} />, separatorBefore: true, onAction: () => action("archive") },
+        { id: "delete", label: t("删除"), icon: <TrashIcon size={18} />, danger: true, onAction: () => action("delete") },
       ]}
     />
   );

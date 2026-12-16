@@ -1,5 +1,5 @@
 import { DisclosureGroup, Disclosure, DisclosurePanel, DisclosureTrigger } from "@/src/components/ui/DisclosureGroup";
-import { RiDeleteBinLine, RiEditLine } from "@remixicon/react";
+import { PencilIcon, TrashIcon } from "@/src/components/ui/icons";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Tab, TabList, TabPanel, Tabs } from "@/src/components/ui/Tabs";
@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { ContextMenu } from "@/src/components/ui/ContextMenu";
 import { Dialog, FormDialogHeader, FormDialogFooter, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
+import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
 import { TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
@@ -63,16 +64,22 @@ export function ComponentPreview() {
     <SegmentedControl label={t("添加方式")} value={segment} onChange={setSegment}
       options={[{ id: "single", label: t("单个") }, { id: "multiple", label: t("多个") }]} />
     <h3>{t("标签输入与普通搜索")}</h3>
+    <div className="facet-filter-options">
+      {tagsOptions.slice(0, 3).map(({ id, name }) => (
+        <FacetFilterOption key={id} label={name} isSelected={tags.includes(name)}
+          onChange={(add) => setTags(add ? [...tags, name] : tags.filter((tag) => tag !== name))} />
+      ))}
+    </div>
     <TagInput label={t("标签")} tags={tags} options={tagsOptions} onChange={setTags} />
-    <TagInput collections label={t("加入灵感集")} tags={folders} options={tagsOptions} onChange={setFolders} />
+    <TagInput collections placement="inline" label={t("加入灵感集")} tags={folders} options={tagsOptions} onChange={setFolders} />
     <SelectedTagBar tags={selectedTags} onRemove={(tag) => setSelectedTags((current) => current.filter((item) => item !== tag))} />
     <CompactSearchField aria-label={t("搜索示例")} placeholder={t("搜索标签")} value={query} onChange={setQuery} />
     <h3>{t("菜单、弹窗与提示")}</h3>
     <div className="component-row">
       <Menu><Button>{t("打开菜单")}</Button><MenuContent placement="bottom start" aria-label={t("菜单示例")}>
-        <MenuItem id="edit" textValue={t("编辑名称")} onAction={() => setFeedback("编辑名称")}><RiEditLine size={16} /><span>{t("编辑名称")}</span></MenuItem>
-        <MenuItem id="disabled" textValue={t("禁用选项")} isDisabled><RiEditLine size={16} /><span>{t("禁用选项")}</span></MenuItem>
-        <MenuItem id="delete" textValue={t("删除")} danger separatorBefore onAction={() => setDialog("confirm")}><RiDeleteBinLine size={16} /><span>{t("删除")}</span></MenuItem>
+        <MenuItem id="edit" textValue={t("编辑名称")} onAction={() => setFeedback("编辑名称")}><PencilIcon size={18} /><span>{t("编辑名称")}</span></MenuItem>
+        <MenuItem id="disabled" textValue={t("禁用选项")} isDisabled><PencilIcon size={18} /><span>{t("禁用选项")}</span></MenuItem>
+        <MenuItem id="delete" textValue={t("删除")} danger separatorBefore onAction={() => setDialog("confirm")}><TrashIcon size={18} /><span>{t("删除")}</span></MenuItem>
       </MenuContent></Menu>
       <Button ref={contextTrigger} onPress={() => { const rect = contextTrigger.current!.getBoundingClientRect(); setContext({ x: rect.left, y: rect.bottom }); }} onContextMenu={(event) => { event.preventDefault(); setContext({ x: event.clientX, y: event.clientY }); }}>{t("打开右键菜单")}</Button>
       <Button onPress={() => setDialog("form")}>{t("打开表单弹窗")}</Button>
@@ -82,9 +89,9 @@ export function ComponentPreview() {
       <Tooltip content={t("支持悬停与键盘聚焦")}><Button>{t("提示气泡")}</Button></Tooltip>
     </div>
     <p role="status">{t(feedback)}</p>
-    {context ? <ContextMenu label={t("菜单示例")} position={context} onClose={closeContext} actions={[{ id: "edit", label: t("编辑名称"), icon: <RiEditLine size={16} />, onAction: () => setFeedback("编辑名称") }, { id: "disabled", label: t("禁用选项"), icon: <RiEditLine size={16} />, disabled: true, onAction: () => undefined }, { id: "delete", label: t("删除"), icon: <RiDeleteBinLine size={16} />, separatorBefore: true, danger: true, onAction: () => setDialog("confirm") }]} /> : null}
+    {context ? <ContextMenu label={t("菜单示例")} position={context} onClose={closeContext} actions={[{ id: "edit", label: t("编辑名称"), icon: <PencilIcon size={18} />, onAction: () => setFeedback("编辑名称") }, { id: "disabled", label: t("禁用选项"), icon: <PencilIcon size={18} />, disabled: true, onAction: () => undefined }, { id: "delete", label: t("删除"), icon: <TrashIcon size={18} />, separatorBefore: true, danger: true, onAction: () => setDialog("confirm") }]} /> : null}
     <ConfirmDialog isOpen={dialog === "confirm"} title={t("删除示例？")} description={t("此操作只演示组件，不会修改收藏库。")} onClose={() => setDialog(null)} onConfirm={() => setFeedback("操作已完成")} />
-    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon={<RiEditLine size={20} />} closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
+    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon={<PencilIcon size={20} />} closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
     <h3>{t("图标、封面与标签展开")}</h3>
     <div className="component-row preview-favorite"><FavoriteButton isFavorite={favorite} onToggle={() => setFavorite((value) => !value)} showLabel /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} variant="avatar" /><SiteIcon item={{ url: "" }} /></div>
     <TagSummary tags={["React", "Design", "Motion", "Type", "CSS"]} onTagClick={setFeedback} />

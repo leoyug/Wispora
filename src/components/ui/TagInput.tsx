@@ -1,6 +1,6 @@
 import { uniqueOption } from "./uniqueOption";
 import { Badge } from "./Badge";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Tag } from "@/src/domain/inspiration";
@@ -14,7 +14,7 @@ interface TagInputProps {
   collections?: boolean;
   locked?: string[];
   onChange: (tags: string[]) => void;
-  placement?: "auto" | "bottom";
+  placement?: "auto" | "bottom" | "inline";
   revealBelowOnOpen?: boolean;
   autoFocus?: boolean;
 }
@@ -35,6 +35,7 @@ export function TagInput({
   collections = false,
   locked,
 }: TagInputProps) {
+  const inline = placement === "inline";
   const listId = useId();
   const normalize = collections ? (value: string) => value.trim() : normalizeTag;
   const keyOf = (row: { id: string; name: string }) => (collections ? row.id : row.name);
@@ -43,7 +44,7 @@ export function TagInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(inline && autoFocus);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [hoveredIndex, setHoveredIndex] = useState(-1);
   const [popoverStyle, setPopoverStyle] = useState<{
@@ -74,11 +75,11 @@ export function TagInput({
   const portalHost =
     rootRef.current?.closest(".detail-modal, .form-modal") ?? rootRef.current?.closest(".capture-overlay-root") ?? document.body;
 
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    const control = inputRef.current?.parentElement;
+    if (!open || inline || !control) return;
     const position = () => {
-      const rect = rootRef.current?.getBoundingClientRect();
-      if (!rect) return;
+      const rect = control.getBoundingClientRect();
       const gap = 6;
       const viewportPadding = 8;
       const roomBelow = window.innerHeight - rect.bottom - viewportPadding;
@@ -86,7 +87,7 @@ export function TagInput({
       const optionCount = query.trim() ? matches.length + (canCreate ? 1 : 0) : recent.length + available.length;
       const sectionHeight = query.trim() ? 16 : (recent.length ? 32 : 0) + (available.length ? 32 : 0);
       const desiredHeight = Math.min(320, Math.max(54, optionCount * 38 + sectionHeight + 16));
-      const placeAbove = placement === "auto" && (inputName ? roomAbove >= 60 : roomBelow < desiredHeight && roomAbove > roomBelow);
+      const placeAbove = placement === "auto" && roomBelow < Math.min(150, desiredHeight + gap) && roomAbove > roomBelow;
       const maxHeight = Math.min(320, Math.max(54, placeAbove ? roomAbove - gap : roomBelow - gap));
       setPopoverStyle({
         left: rect.left,
@@ -96,13 +97,19 @@ export function TagInput({
       });
     };
     position();
+    const observer = new ResizeObserver(position);
+    observer.observe(control);
+    const modal = control.closest(".form-modal, .detail-modal");
+    modal?.addEventListener("animationend", position);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     return () => {
+      observer.disconnect();
+      modal?.removeEventListener("animationend", position);
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [available.length, canCreate, matches.length, open, placement, query, recent.length, inputName, tags.length]);
+  }, [available.length, canCreate, matches.length, open, inline, placement, query, recent.length, tags.length]);
 
   useEffect(() => {
     const popover = popoverRef.current;
@@ -136,7 +143,7 @@ export function TagInput({
     setActiveIndex(-1);
     setHoveredIndex(-1);
     inputRef.current?.focus();
-    setOpen(!inputName);
+    setOpen(true);
   };
   const openMenu = () => {
     if (revealBelowOnOpen) {
@@ -197,7 +204,7 @@ export function TagInput({
 
   const option = (key: string, index: number, text: string, hint?: string) => (
     <button
-      key={key}
+      key={index + ":" + key}
       type="button"
       role="option"
       tabIndex={-1}
@@ -213,12 +220,63 @@ export function TagInput({
     </button>
   );
 
+  // Keep the form stable while filtering, but avoid a tall empty panel for small catalogs.
+  const inlineRows = options.length + (collections ? 0 : Math.min(4, options.length));
+  const suggestions = open ? (
+    <div
+      ref={popoverRef}
+      className="tag-input-popover"
+      id={listId}
+      role="listbox"
+      style={inline ? { maxHeight: 64 + inlineRows * 38 } : popoverStyle}
+      onMouseLeave={() => setHoveredIndex(-1)}
+    >
+      {query.trim() ? (
+        <>
+          {canCreate &&
+            option(
+              draft,
+              0,
+              collections ? tf("新建并加入「{name}」", { name: normalize(query) }) : t("创建新标签“") + normalize(query) + "”",
+            )}
+          {matches.map((row, index) => option(keyOf(row), index + Number(canCreate), row.name, row.hint))}
+          {!matches.length && !canCreate ? <p>{t(collections ? "没有可添加的灵感集" : "没有可添加的标签")}</p> : null}
+        </>
+      ) : (
+        <>
+          {recent.length ? (
+            <>
+              <span>{t("最近使用")}</span>
+              {recent.map((row, index) => option(keyOf(row), index, row.name, row.hint))}
+            </>
+          ) : null}
+          {available.length ? (
+            <>
+              <span>{t(collections ? "所有灵感集" : "所有标签")}</span>
+              {available.map((row, index) => option(keyOf(row), recent.length + index, row.name, row.hint))}
+            </>
+          ) : (
+            <p>
+              {t(
+                collections
+                  ? options.length
+                    ? "没有可添加的灵感集"
+                    : "暂无灵感集，输入名称即可创建"
+                  : "暂无已有标签，输入文字即可创建",
+              )}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div
       className="tag-input"
       ref={rootRef}
       onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node)) closeMenu();
+        if (!inline && !rootRef.current?.contains(event.relatedTarget as Node)) closeMenu();
       }}
     >
       <span className="tag-input-label">{label}</span>
@@ -267,57 +325,7 @@ export function TagInput({
           role="combobox"
         />
       </div>
-      {open && popoverStyle
-        ? createPortal(
-            <div
-              ref={popoverRef}
-              className="tag-input-popover"
-              id={listId}
-              role="listbox"
-              style={popoverStyle}
-              onMouseLeave={() => setHoveredIndex(-1)}
-            >
-              {query.trim() ? (
-                <>
-                  {canCreate &&
-                    option(
-                      draft,
-                      0,
-                      collections ? tf("新建并加入「{name}」", { name: normalize(query) }) : t("创建新标签“") + normalize(query) + "”",
-                    )}
-                  {matches.map((row, index) => option(keyOf(row), index + Number(canCreate), row.name, row.hint))}
-                  {!matches.length && !canCreate ? <p>{t(collections ? "没有可添加的灵感集" : "没有可添加的标签")}</p> : null}
-                </>
-              ) : (
-                <>
-                  {recent.length ? (
-                    <>
-                      <span>{t("最近使用")}</span>
-                      {recent.map((row, index) => option(keyOf(row), index, row.name, row.hint))}
-                    </>
-                  ) : null}
-                  {available.length ? (
-                    <>
-                      <span>{t(collections ? "所有灵感集" : "所有标签")}</span>
-                      {available.map((row, index) => option(keyOf(row), recent.length + index, row.name, row.hint))}
-                    </>
-                  ) : (
-                    <p>
-                      {t(
-                        collections
-                          ? options.length
-                            ? "没有可添加的灵感集"
-                            : "暂无灵感集，输入名称即可创建"
-                          : "暂无已有标签，输入文字即可创建",
-                      )}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>,
-            portalHost,
-          )
-        : null}
+      {inline ? suggestions : popoverStyle && suggestions ? createPortal(suggestions, portalHost) : null}
     </div>
   );
 }

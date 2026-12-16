@@ -192,9 +192,14 @@ html[data-theme="dark"] .wd-panel {
   padding: 10px 0 16px;
 }
 .wd-relations header .button {
-  margin-right: -8px;
+  margin-right: -5px;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
 }
-.wd-relations header .button,
+@media (pointer: coarse) {
+  .wd-relations header .button { width: 44px; min-height: 44px; height: 44px; margin-right: -15px; }
+}
 .wd-domain > .button {
   width: 30px;
   min-height: 30px;
@@ -261,7 +266,7 @@ html[data-theme="dark"] .wd-panel {
   gap: 4px;
   font-size: var(--text-label);
 }
-.wd-meta .toolbar-trigger > svg {
+.wd-meta .toolbar-trigger:not(.wd-read) > svg:not(.wd-cover-icon) {
   width: 12px;
   height: 12px;
   flex: none;
@@ -273,17 +278,6 @@ html[data-theme="dark"] .wd-panel {
 }
 .wd-meta > div > span {
   color: var(--color-text);
-}
-.wd-picker {
-  padding: 12px;
-  width: min(288px, 90vw);
-  max-height: min(400px, 65vh);
-  overflow: auto;
-}
-.wd-picker [role="dialog"] {
-  display: grid;
-  gap: 10px;
-  outline: none;
 }
 .wd-stage {
   anchor-scope: --wd-preview;

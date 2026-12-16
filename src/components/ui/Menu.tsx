@@ -40,17 +40,18 @@ export function MenuItem({ className, danger, separatorBefore, ...props }: Compo
   return <AriaMenuItem className={typeof className === "function" ? (state) => classes(className(state)) : classes(className)} {...props} />;
 }
 
-export function PopoverDialog({ trigger, label, className, children, placement = "bottom end" }: {
+export function PopoverDialog({ trigger, label, className, dialogClassName, children, placement = "bottom end" }: {
   trigger: ReactNode;
   label: string;
   className?: string;
+  dialogClassName?: string;
   children: (close: () => void) => ReactNode;
   placement?: ComponentProps<typeof Popover>["placement"];
 }) {
   return <DialogTrigger>
     {trigger}
     <Popover className={cn("popover-surface", className)} placement={placement} offset={8}>
-      <Dialog aria-label={label}>{({ close }) => children(close)}</Dialog>
+      <Dialog className={dialogClassName} aria-label={label}>{({ close }) => children(close)}</Dialog>
     </Popover>
   </DialogTrigger>;
 }

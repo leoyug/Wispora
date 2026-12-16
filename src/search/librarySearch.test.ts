@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryItem } from "@/src/domain/inspiration";
-import { countSearchFacets, createSearchPresentations, getAdjacentSearchPreviewId, highlightSearchText, createLibrarySearchIndex, queryLibraryItems, searchLibrary, selectSearchPreview } from "./librarySearch";
+import { createIndexSelector, countSearchFacets, createSearchPresentations, getAdjacentSearchPreviewId, highlightSearchText, createLibrarySearchIndex, queryLibraryItems, searchLibrary, selectSearchPreview } from "./librarySearch";
 
 const base = {
   originalUrl: "https://example.com", canonicalUrl: "https://example.com", url: "https://example.com",
@@ -194,4 +194,20 @@ describe("date-filtered library search", () => {
     expect(queryLibraryItems(rows, index, { query: "motion", scope: "website", tagIds: ["a"], fields: ["title"], timeRange: "today", now, sort: "relevance" }).map((item) => item.id)).toEqual(["start"]);
     expect(queryLibraryItems(rows, index, { query: "", scope: "all", timeRange: "today", now, sort: "newest" }).map((item) => item.id)).toEqual(["other-tag", "other-type", "start"]);
   });
+});
+
+it("reuses the index for status writes but updates searchable content and archive membership", () => {
+  const item = { ...base, id: "single" };
+  const select = createIndexSelector();
+  const first = select([item]);
+  expect(select([{ ...structuredClone(item), isFavorite: true, isRead: true, updatedAt: 3 }])).toBe(first);
+  for (const change of [
+    { title: "newterm" }, { description: "newterm" }, { tags: ["newterm"] },
+    { siteHost: "newterm" }, { snapshotText: "newterm" },
+  ]) {
+    expect(select([{ ...item, ...change }]).search("newterm").has(item.id)).toBe(true);
+    expect(select([item]).search("newterm").size).toBe(0);
+  }
+  expect(select([{ ...item, archivedAt: 5 }]).search("").size).toBe(0);
+  expect(select([item]).search("").has(item.id)).toBe(true);
 });

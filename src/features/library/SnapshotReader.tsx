@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import { RiArrowRightUpLine, RiCheckLine, RiFileCopyLine } from "@remixicon/react";
+import { CheckIcon, CopyIcon, ExternalLinkIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCodeLanguage } from "@/src/capture/codeLanguage";
@@ -109,7 +109,7 @@ function prepareSnapshotHtml(html: string, url: URL, title: string, isXArticle: 
 function CodeToolbar({ language, text }: { language: string; text: string }) {
   const { showToast } = useToast();
   const [copySuccess, setCopySuccess] = useState(0);
-  const CopyIcon = copySuccess ? RiCheckLine : RiFileCopyLine;
+  const CopyStatusIcon = copySuccess ? CheckIcon : CopyIcon;
 
   useEffect(() => {
     if (!copySuccess) return;
@@ -131,7 +131,7 @@ function CodeToolbar({ language, text }: { language: string; text: string }) {
     <>
       <span>{language || t("纯文本")}</span>
       <Button variant="ghost" size="icon" aria-label={t("复制代码")} onPress={() => void copyCode()}>
-        <CopyIcon size={16} aria-hidden="true" />
+        <CopyStatusIcon size={18} aria-hidden="true" />
       </Button>
       <span className="sr-only" role="status">{copySuccess ? t("代码已复制") : ""}</span>
     </>
@@ -183,7 +183,7 @@ export function SnapshotReader({ url, baseUrl, title, source, status, html, isAr
         <DialogTitle>{displayTitle}</DialogTitle>
       </header>
       {body.markup ? <div ref={bodyRef} className="snapshot-content" dangerouslySetInnerHTML={markup} /> : <p className="snapshot-empty">{t("这个收藏项还没有可阅读的正文快照。")}</p>}
-      {footnoteTargets.map((target, index) => createPortal(<RiArrowRightUpLine size={14} />, target, index))}
+      {footnoteTargets.map((target, index) => createPortal(<ExternalLinkIcon size={16} />, target, index))}
       {body.codeBlocks.map(({ language, text }, index) => {
         const target = toolbarTargets[index];
         return target ? createPortal(

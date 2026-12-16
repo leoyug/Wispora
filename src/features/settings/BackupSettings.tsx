@@ -1,20 +1,17 @@
 import {
-  RiBookmarkLine,
-  RiBookmark3Line,
-  RiDatabase2Line,
-  RiDownload2Line,
-  RiFileTextLine,
-  RiFileZipLine,
-  RiFilter3Line,
-  RiFolderLine,
-  RiFolderAddLine,
-  RiFolderOpenLine,
-  RiImageLine,
-  RiLinksLine,
-  RiNewspaperLine,
-  RiPriceTag3Line,
-  RiSkipForwardLine,
-} from "@remixicon/react";
+  AdjustIcon,
+  ArchiveIcon,
+  ArrowRightIcon,
+  TagsIcon,
+  BookIcon,
+  DownloadIcon,
+  FileIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ImageIcon,
+  LinkIcon,
+  StarIcon,
+} from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -79,7 +76,7 @@ export function StorageBreakdown({ usage }: { usage: Awaited<ReturnType<typeof l
   );
 }
 
-type RestoreRow = [label: string, count: number, icon: typeof RiBookmarkLine, addition?: boolean];
+type RestoreRow = [label: string, count: number, icon: typeof StarIcon, addition?: boolean];
 
 function Breakdown({ title, rows }: { title: string; rows: RestoreRow[] }) {
   const language = useAppLanguage();
@@ -93,7 +90,7 @@ function Breakdown({ title, rows }: { title: string; rows: RestoreRow[] }) {
           return (
             <div key={label} className={added ? "restore-added" : value === 0 ? "restore-zero" : undefined}>
               <dt>
-                <Icon size={17} aria-hidden="true" />
+                <Icon size={20} aria-hidden="true" />
                 {t(label, "storage")}
               </dt>
               <dd>{added ? <Badge size="sm">+{count}</Badge> : count}</dd>
@@ -125,9 +122,9 @@ function RestoreDialog({
   } = preview;
   const covers = backup.savedItems.filter((row) => row.cover.blob).length;
   const extraRows: RestoreRow[] = [
-    ["新增标签", plan.tags, RiPriceTag3Line, true],
-    ["新增简报", plan.digests, RiNewspaperLine, true],
-    ["新增快捷视图", plan.views, RiFilter3Line, true],
+    ["新增标签", plan.tags, TagsIcon, true],
+    ["新增简报", plan.digests, BookIcon, true],
+    ["新增快捷视图", plan.views, AdjustIcon, true],
   ];
   return (
     <ModalOverlay
@@ -148,7 +145,7 @@ function RestoreDialog({
             }}
           >
             <FormDialogHeader
-              icon={<RiDatabase2Line size={20} aria-hidden="true" />}
+              icon={<ArchiveIcon size={20} aria-hidden="true" />}
               title={t("恢复备份")}
               description={t("保留已有收藏和你的修改。")}
               closeLabel={t("关闭")}
@@ -157,7 +154,7 @@ function RestoreDialog({
             />
             <div className="form-dialog-body restore-body">
               <div className="restore-file">
-                <RiFileZipLine size={28} aria-hidden="true" />
+                <ArchiveIcon size={28} aria-hidden="true" />
                 <span>{preview.name}</span>
                 <p>
                   {formatUiDate(backup.exportedAt, true)} · {capacity(preview.size)}
@@ -166,21 +163,21 @@ function RestoreDialog({
               <Breakdown
                 title={t("备份内容")}
                 rows={[
-                  ["收藏", backup.savedItems.length, RiBookmarkLine],
-                  ["灵感集", backup.collections?.length ?? 0, RiFolderLine],
-                  ["标签", backup.tags.length, RiPriceTag3Line],
-                  ["封面图片", covers, RiImageLine],
-                  ["网页正文", backup.snapshots.length, RiFileTextLine],
-                  ["内容简报", backup.digests?.length ?? 0, RiNewspaperLine],
+                  ["收藏", backup.savedItems.length, StarIcon],
+                  ["灵感集", backup.collections?.length ?? 0, FolderIcon],
+                  ["标签", backup.tags.length, TagsIcon],
+                  ["封面图片", covers, ImageIcon],
+                  ["网页正文", backup.snapshots.length, FileIcon],
+                  ["内容简报", backup.digests?.length ?? 0, BookIcon],
                 ]}
               />
               <Breakdown
                 title={t("恢复预览")}
                 rows={[
-                  ["新增收藏", plan.added, RiBookmark3Line, true],
-                  ["跳过重复收藏", plan.skipped, RiSkipForwardLine],
-                  ["新增灵感集", plan.collections, RiFolderAddLine, true],
-                  ["补充灵感集关联", plan.memberships, RiLinksLine, true],
+                  ["新增收藏", plan.added, StarIcon, true],
+                  ["跳过重复收藏", plan.skipped, ArrowRightIcon],
+                  ["新增灵感集", plan.collections, FolderPlusIcon, true],
+                  ["补充灵感集关联", plan.memberships, LinkIcon, true],
                   ...extraRows.filter(([, n]) => n > 0),
                 ]}
               />
@@ -308,7 +305,7 @@ export function BackupSettings() {
             description={message + (remind ? " " + t("收藏库有变化，建议备份。") : "")}
             control={
               <Button variant="soft" isDisabled={!!busy} onPress={() => void download()}>
-                <RiDownload2Line size={18} aria-hidden="true" />
+                <DownloadIcon size={20} aria-hidden="true" />
                 {busy === "export" ? t("正在生成备份…") : t("下载备份")}
               </Button>
             }
@@ -359,7 +356,7 @@ export function BackupSettings() {
                 accept=".zip,.json,application/zip,application/json"
                 onSelect={(file) => void select(file)}
               >
-                <RiFolderOpenLine size={18} aria-hidden="true" />
+                <FolderIcon size={20} aria-hidden="true" />
                 {busy === "check" ? t("正在校验…") : t("选择备份文件")}
               </FilePickerButton>
             }

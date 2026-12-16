@@ -1,4 +1,4 @@
-import { RiFolder3Line, RiHistoryLine, RiSearchLine, RiFilter3Line } from "@remixicon/react";
+import { AdjustIcon, FolderIcon, RecentIcon, SearchIcon } from "@/src/components/ui/icons";
 import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import type { InspirationCollection, LibraryItem } from "@/src/domain/inspiration";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
@@ -49,7 +49,19 @@ export const collectionSearchPlaceholder = (searchingCollections: boolean) =>
 
 const kindLabels = { website: "网站", article: "文章", follow: "关注源" } as const;
 function Highlight({ text, terms }: { text: string; terms: readonly string[] }) {
-  return highlightSearchText(text, terms).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text);
+  const parts = highlightSearchText(text, terms);
+  const hit = parts.findIndex((part) => part.match);
+  const match = parts[hit];
+  if (!match) return text;
+  return (
+    <span className="search-hit">
+      {hit > 0 && <span className="search-hit-before"><bdi>{parts[0]?.text}</bdi></span>}
+      <mark>{match.text}</mark>
+      <span className="search-hit-after">
+        {parts.slice(hit + 1).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : part.text)}
+      </span>
+    </span>
+  );
 }
 
 export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fixedScope = "all", collectionsScope = false, inCollection = false, collectionItemCount, onOpenCollection, onDraftChange, onClose, onSubmit, onPreview, search, ready, onRetry, tags, libraryEmpty = false, position, historyRepository = searchHistoryRepository }: LibrarySearchDialogProps) {
@@ -167,7 +179,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
         else if (pending || failed) { event.preventDefault(); event.stopPropagation(); }
       }
     }}>
-      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><RiFilter3Line size={16} aria-hidden="true" />{t("筛选")}</Button>} />
+      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><AdjustIcon size={18} aria-hidden="true" />{t("筛选")}</Button>} />
       <div className="command-menu-body" ref={listRef} onScroll={(event) => { if (restoredScroll.current && event.target === event.currentTarget) position.current.scrollTop = event.currentTarget.scrollTop; }} aria-busy={pending}>
         <p className="search-scope-note">{tf("搜索范围：{scope}", { scope: rangeLabel })}</p>
         {draft.filtersOpen ? <div className="search-filter-panel" id={filterId}>
@@ -195,7 +207,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           {draft.fields.length === 1 && draft.fields[0] === "snapshotText" ? <p className="search-snapshot-note">{t("仅搜索已保存的正文快照")}</p> : null}
           {failed ? <div className="command-menu-empty"><p>{t("本地搜索暂时不可用")}</p><span>{t("请重试，或返回工作台继续浏览。")}</span><Button variant="secondary" size="sm" onPress={() => { if (onRetry) onRetry(); else runNow(); }}>{t("重试")}</Button></div> : <>
             {!showResults && recentSearches.length ? <div className="search-history"><div className="search-group-heading"><h3>{t("最近搜索")}</h3><Button variant="ghost" size="sm" onPress={() => { void clearHistory(); }}>{t("清空最近搜索")}</Button></div>{historyError ? <p role="status" className="search-filter-help">{t("最近搜索未能清空，请重试。")}</p> : null}</div> : null}
-            {!pending && !previewItems.length && !recentSearches.length ? <div className="command-menu-empty"><RiSearchLine size={28} aria-hidden="true" /><p>{searchingCollections ? t("没有找到匹配的灵感集") : libraryEmpty ? t("还没有收藏项") : showResults ? t("没有找到匹配的收藏项") : t("开始查找收藏项")}</p><span>{searchingCollections ? t("换一个灵感集名称，或调整时间筛选。") : showResults ? t("换一个关键词，或调整搜索范围和字段。") : t("搜索名称、描述、域名、标签或已保存的正文。")}</span>{showResults && conditions.length ? <Button variant="secondary" size="sm" onPress={reset}>{t("清空筛选")}</Button> : null}</div> : null}
+            {!pending && !previewItems.length && !recentSearches.length ? <div className="command-menu-empty"><SearchIcon size={28} aria-hidden="true" /><p>{searchingCollections ? t("没有找到匹配的灵感集") : libraryEmpty ? t("还没有收藏项") : showResults ? t("没有找到匹配的收藏项") : t("开始查找收藏项")}</p><span>{searchingCollections ? t("换一个灵感集名称，或调整时间筛选。") : showResults ? t("换一个关键词，或调整搜索范围和字段。") : t("搜索名称、描述、域名、标签或已保存的正文。")}</span>{showResults && conditions.length ? <Button variant="secondary" size="sm" onPress={reset}>{t("清空筛选")}</Button> : null}</div> : null}
           </>}
         </>}
         <CommandMenuList style={{ display: !draft.filtersOpen && !failed && (recentSearches.length || previewItems.length) ? undefined : "none" }} aria-label={t("搜索收藏")} preferredFocusId={focusId} focusRequest={focusRequest} onActiveChange={onActiveChange} onAction={(key) => {
@@ -207,14 +219,14 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
           else onPreview(String(key), (showResults ? items : previewItems).map((item) => item.id), !showResults);
         }}>
           {recentSearches.length ? <CommandMenuSection items={recentSearches}>
-            {(entry) => <CommandMenuItem id={entry.id} textValue={entry.query || t("筛选收藏")} className="search-history-entry"><RiHistoryLine size={16} aria-hidden="true" /><span><strong>{entry.query || t("筛选收藏")}</strong><small>{[t(scopeLabels[entry.scope]), ...(entry.timeRange && entry.timeRange !== "all" ? [t(searchTimeLabels[entry.timeRange])] : []), ...entry.fields.filter((field) => field !== "all").map((field) => t(searchFieldLabels[field])), ...(entry.starred ? [t("星标")] : []), ...(entry.readingStatus ? [t(entry.readingStatus === "read" ? "已读" : "未读")] : []), ...entry.tagIds.map(tagName)].join(" · ")}</small></span></CommandMenuItem>}
+            {(entry) => <CommandMenuItem id={entry.id} textValue={entry.query || t("筛选收藏")} className="search-history-entry"><RecentIcon size={18} aria-hidden="true" /><span><strong>{entry.query || t("筛选收藏")}</strong><small>{[t(scopeLabels[entry.scope]), ...(entry.timeRange && entry.timeRange !== "all" ? [t(searchTimeLabels[entry.timeRange])] : []), ...entry.fields.filter((field) => field !== "all").map((field) => t(searchFieldLabels[field])), ...(entry.starred ? [t("星标")] : []), ...(entry.readingStatus ? [t(entry.readingStatus === "read" ? "已读" : "未读")] : []), ...entry.tagIds.map(tagName)].join(" · ")}</small></span></CommandMenuItem>}
           </CommandMenuSection> : null}
           <CommandMenuSection<LibraryItem | InspirationCollection> label={!showResults && previewItems.length ? t("最近打开") : undefined} items={draft.filtersOpen || failed ? [] : previewItems}>
           {(item) => {
             if ("name" in item) {
               const count = collectionItemCount?.(item.id);
               return <CommandMenuItem id={item.id} textValue={item.name}>
-                <RiFolder3Line size={20} aria-hidden="true" />
+                <FolderIcon size={20} aria-hidden="true" />
                 <div className="command-menu-item-copy">
                   <CommandMenuLabel>{item.name}</CommandMenuLabel>
                   {count !== undefined ? <CommandMenuDescription><span className="command-menu-host">

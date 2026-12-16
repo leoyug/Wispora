@@ -1,4 +1,4 @@
-import { RiArrowRightUpLine, RiArticleLine, RiUserFollowLine, RiWindowLine } from "@remixicon/react";
+import { GlobeIcon, ExternalLinkIcon, FileIcon, UserCheckIcon } from "@/src/components/ui/icons";
 import { onOriginalLink } from "@/src/lib/generalPreferences";
 import { sourceDomain } from "@/src/lib/sourceDomain";
 import { isUnreadArticle, type LibraryItem } from "@/src/domain/inspiration";
@@ -15,9 +15,9 @@ export function InspirationSourceIcon({ item }: { item: LibraryItem }) {
 }
 
 const kinds = {
-  website: [RiWindowLine, "网站"],
-  article: [RiArticleLine, "文章"],
-  follow: [RiUserFollowLine, "关注源"],
+  website: [GlobeIcon, "网站"],
+  article: [FileIcon, "文章"],
+  follow: [UserCheckIcon, "关注源"],
 } as const;
 
 export function InspirationSourceLink({ item, compact = false, inactive = false }: { item: LibraryItem; compact?: boolean; inactive?: boolean }) {
@@ -27,12 +27,12 @@ export function InspirationSourceLink({ item, compact = false, inactive = false 
       <a className="card-url-link" href={item.url} onClick={onOriginalLink} target="_blank" rel="noreferrer" title={item.url}>
         <span className="source-link-slot">
           {!compact && <InspirationSourceIcon item={item} />}
-          <RiArrowRightUpLine className="source-jump" size={14} aria-hidden="true" />
+          <ExternalLinkIcon className="source-jump" size={16} aria-hidden="true" />
         </span>
         <span className="card-url-text">{sourceDomain(item.url, item.sourceLabel)}</span>
       </a>
       <span aria-hidden="true">·</span>
-      <span className="source-kind" role="img" aria-label={t(label)} title={t(label)}><Icon size={14} aria-hidden="true" /></span>
+      <span className="source-kind" role="img" aria-label={t(label)} title={t(label)}><Icon size={16} aria-hidden="true" /></span>
     </span>
   );
 }

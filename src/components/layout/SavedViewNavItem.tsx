@@ -1,4 +1,4 @@
-import { RiDeleteBinLine, RiEditLine, RiMore2Line } from "@remixicon/react";
+import { MoreIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
@@ -97,10 +97,10 @@ export function SavedViewNavItem({ view, icon, isActive, onPress, onRename, onDe
       {!view.isSystem && !isEditing ? (
         <>
           <Menu isOpen={isMenuOpen} onOpenChange={setIsMenuOpen}>
-            <Button variant="ghost" size="icon" className="saved-view-more" aria-label={tf("管理快捷视图“{name}”", { name: view.name })}><RiMore2Line size={16} aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon" className="saved-view-more" aria-label={tf("管理快捷视图“{name}”", { name: view.name })}><MoreIcon size={18} aria-hidden="true" /></Button>
             <MenuContent placement="bottom end" aria-label={tf("管理{name}", { name: view.name })}>
-              <MenuItem id="rename" textValue={t("编辑名称")} onAction={() => setIsEditing(true)}><RiEditLine size={15} /><span>{t("编辑名称")}</span></MenuItem>
-              <MenuItem id="delete" textValue={t("删除视图")} danger onAction={() => setIsDeleteOpen(true)}><RiDeleteBinLine size={15} /><span>{t("删除视图")}</span></MenuItem>
+              <MenuItem id="rename" textValue={t("编辑名称")} onAction={() => setIsEditing(true)}><PencilIcon size={18} /><span>{t("编辑名称")}</span></MenuItem>
+              <MenuItem id="delete" textValue={t("删除视图")} danger onAction={() => setIsDeleteOpen(true)}><TrashIcon size={18} /><span>{t("删除视图")}</span></MenuItem>
             </MenuContent>
           </Menu>
           <ConfirmDialog isOpen={isDeleteOpen} title={t("删除视图")} description={tf("确定删除快捷视图“{name}”？收藏项会保留。", { name: view.name })} onClose={() => setIsDeleteOpen(false)} onConfirm={onDelete} />

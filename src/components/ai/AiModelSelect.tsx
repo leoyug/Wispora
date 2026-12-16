@@ -1,4 +1,4 @@
-import { RiRefreshLine } from "@remixicon/react";
+import { RefreshIcon } from "@/src/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { requestAiModels } from "@/src/ai/client";
 import { aiModelLabel, aiProviderPresets } from "@/src/ai/presets";
@@ -63,7 +63,7 @@ export function AiModelSelect({ provider, value, onChange, settings, apiKey }: A
   return <SettingsRow title={t("模型")} description={catalog ? undefined : description} align="first-control" control={<div className="ai-model-control" aria-busy={loading}>
     {options.length > 0 ? <SelectMenu label={t("模型选择")} value={isCustom ? manualSelection : modelSelection(value)} options={[...options.map((model) => ({ value: modelSelection(model.id), label: model.name && model.name !== model.id ? `${model.name}（${model.id}）` : model.name ?? aiModelLabel(provider, model.id) })), { value: manualSelection, label: t("自定义模型") }]} onChange={selectModel} /> : null}
     {isCustom ? <Field label={t("模型 ID")} value={value} onChange={onChange} placeholder={t("填写提供商的模型 ID")} /> : null}
-    <Button variant="soft" size="sm" isDisabled={!settings || loading} onPress={() => void refresh()}><RiRefreshLine size={15} aria-hidden="true" />{loading ? t("正在获取…") : catalog ? t("刷新模型") : t("获取模型")}</Button>
+    <Button variant="soft" size="sm" isDisabled={!settings || loading} onPress={() => void refresh()}><RefreshIcon size={18} aria-hidden="true" />{loading ? t("正在获取…") : catalog ? t("刷新模型") : t("获取模型")}</Button>
     <div role="status">{catalog ? <small className="ai-model-hint">{tf("已获取 {count} 个模型。测试连接可确认所选模型是否可用。", { count: catalog.length })}</small> : null}</div>
     {error ? <small className="ai-model-error" role="alert">{error}</small> : null}
   </div>} />;

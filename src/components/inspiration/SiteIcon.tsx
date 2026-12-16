@@ -1,4 +1,4 @@
-import { RiGlobalLine } from "@remixicon/react";
+import { GlobeIcon } from "@/src/components/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
@@ -26,5 +26,5 @@ export function SiteIcon({ item, variant = "mark", backgroundOverride }: SiteIco
     return <span className={cn(frameClassName, "site-icon-frame", background && `site-icon-background-${background}`)} aria-hidden="true"><img className="site-icon-image" src={candidate} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setCandidateIndex((index) => index + 1)} /></span>;
   }
 
-  return <span className={cn(frameClassName, "site-icon-fallback")} aria-hidden="true"><RiGlobalLine size={variant === "avatar" ? 20 : 12} /></span>;
+  return <span className={cn(frameClassName, "site-icon-fallback")} aria-hidden="true"><GlobeIcon size={variant === "avatar" ? 20 : 12} /></span>;
 }

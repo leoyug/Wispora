@@ -1,4 +1,4 @@
-import { RiArrowDownSLine } from "@remixicon/react";
+import { ChevronDownIcon } from "@/src/components/ui/icons";
 import { useMemo, useState, type ReactNode } from "react";
 import { Badge } from "./Badge";
 import { t, tf } from "@/src/i18n/ui";
@@ -24,7 +24,7 @@ export function SelectedTagBar({ tags, onRemove, actions, visibleLimit = 4, getL
         ))}
         {tags.length > visibleLimit ? (
           <button type="button" className="selected-tag-toggle" onClick={() => setIsExpanded((current) => !current)} aria-expanded={isExpanded}>
-            {isExpanded ? t("收起") : `+${hiddenCount}`}<RiArrowDownSLine size={13} aria-hidden="true" />
+            {isExpanded ? t("收起") : `+${hiddenCount}`}<ChevronDownIcon size={16} aria-hidden="true" />
           </button>
         ) : null}
       </div>

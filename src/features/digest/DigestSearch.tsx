@@ -1,4 +1,4 @@
-import { RiNewspaperLine } from "@remixicon/react";
+import { BookIcon } from "@/src/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuKeyboardHints, CommandMenuLabel, CommandMenuList, CommandMenuSearch } from "@/src/components/ui/CommandMenu";
@@ -74,7 +74,7 @@ export function DigestSearch({ digests, search, onSearch, onOpen }: {
         {digests === undefined || !matches.length ? <p className="command-menu-status" role="status">{t(digests === undefined ? "正在读取简报…" : draft.trim() ? "没有找到匹配的简报" : "还没有往期简报")}</p> : null}
         <CommandMenuList aria-label={label} items={matches.slice(0, 8)} focusRequest={draft} onAction={(id) => { setDraft(null); onOpen(String(id)); }}>
           {(digest) => <CommandMenuItem id={digest.id} textValue={digest.title}>
-            <RiNewspaperLine size={20} aria-hidden="true" />
+            <BookIcon size={20} aria-hidden="true" />
             <div className="command-menu-item-copy">
               <CommandMenuLabel>{digest.title}</CommandMenuLabel>
               <CommandMenuDescription><span className="command-menu-host">{digestRangeLabel(digest)}</span></CommandMenuDescription>

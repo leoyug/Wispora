@@ -1,22 +1,20 @@
+import { TagDialog } from "./TagDialog";
 import { useRef, useState } from "react";
 import {
-  RiArchiveLine,
-  RiBookmarkFill,
-  RiBookmarkLine,
-  RiCloseLine,
-  RiDeleteBinLine,
-  RiExternalLinkLine,
-  RiFileCopyLine,
-  RiFolderAddLine,
-  RiFolderReduceLine,
-  RiPriceTag3Line,
-} from "@remixicon/react";
+  ArchiveIcon,
+  TagsIcon,
+  CloseIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FolderPlusIcon,
+  MinusCircleIcon,
+  StarIcon,
+  TrashIcon,
+} from "@/src/components/ui/icons";
 import { Button } from "@/src/components/ui/Button";
 import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
-import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
-import { TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { useToast } from "@/src/components/ui/Toast";
 import { getReadStatusAction } from "@/src/components/inspiration/ReadStatusButton";
@@ -84,12 +82,10 @@ interface Props {
 export function BatchToolbar({ preview, batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
   const { selected, busy, setBusy } = batch;
   const [dialog, setDialog] = useState<"join" | "tags" | "delete" | null>(null);
-  const [names, setNames] = useState<string[]>([]);
   const lock = useRef(false);
   const { showToast, showUndoToast } = useToast();
   const close = () => {
     setDialog(null);
-    setNames([]);
   };
   const submit = async (action: BatchAction, propagate = false) => {
     if (lock.current) return;
@@ -153,10 +149,11 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
   const readAction = getReadStatusAction(read);
   const starred = !!n && selected.every((row) => row.isFavorite);
   const summary = tf("已选择 {count} 项", { count: n });
-  const button = (label: string, icon: React.ReactNode, press: () => void, unavailable = false, danger = false) => (
+  const button = (label: string, icon: React.ReactNode, press: () => void, unavailable = false, className?: string) => (
     <Tooltip content={label} placement="bottom">
       <Button
-        variant={danger ? "dangerGhost" : "secondary"}
+        variant="secondary"
+        className={className}
         size="icon"
         aria-label={label}
         isDisabled={disabled || unavailable}
@@ -185,10 +182,10 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
           <span aria-live="polite">{summary}</span>
         </Button>
         <div className="batch-actions">
-          {button(t("打开网页"), <RiExternalLinkLine />, () => open(selected))}
+          {button(t("打开网页"), <ExternalLinkIcon />, () => open(selected))}
           <Menu>
             <Button variant="secondary" size="icon" aria-label={t("复制")} isDisabled={disabled}>
-              <RiFileCopyLine />
+              <CopyIcon />
             </Button>
             <MenuContent aria-label={t("复制")} placement="bottom end">
               <MenuItem className="copy-option" onAction={() => void copy(links(selected))}>
@@ -199,20 +196,20 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
               </MenuItem>
             </MenuContent>
           </Menu>
-          {button(t("加入灵感集"), <RiFolderAddLine />, () => setDialog("join"))}
-          {button(t("添加标签"), <RiPriceTag3Line />, () => setDialog("tags"))}
+          {button(t("加入灵感集"), <FolderPlusIcon />, () => setDialog("join"))}
+          {button(t("添加标签"), <TagsIcon />, () => setDialog("tags"))}
           {button(
             t(starred ? "取消星标" : "添加星标"),
-            starred ? <RiBookmarkFill /> : <RiBookmarkLine />,
+            <StarIcon className={starred ? "batch-starred" : undefined} variant={starred ? "fill" : "outline"} />,
             () => void submit({ kind: "star", value: !starred }),
           )}
           {button(readAction.label, readAction.icon, () => void submit({ kind: "read", value: !read }), !articles.length)}
-          {button(t("归档"), <RiArchiveLine />, () => void submit({ kind: "archive" }))}
-          {collectionId && button(t("从此灵感集移除"), <RiFolderReduceLine />, () => void submit({ kind: "remove", collectionId }))}
-          {button(t("删除"), <RiDeleteBinLine />, () => setDialog("delete"), false, true)}
+          {button(t("归档"), <ArchiveIcon />, () => void submit({ kind: "archive" }))}
+          {collectionId && button(t("从此灵感集移除"), <MinusCircleIcon />, () => void submit({ kind: "remove", collectionId }))}
+          {button(t("删除"), <TrashIcon />, () => setDialog("delete"), false, "batch-delete")}
         </div>
         <Button variant="ghost" isDisabled={busy} onPress={batch.exit}>
-          <RiCloseLine size={16} />
+          <CloseIcon size={18} />
           {t("退出多选")}
         </Button>
       </div>
@@ -228,40 +225,7 @@ export function BatchToolbar({ preview, batch, count, collections, memberships, 
         />
       )}
       {dialog === "tags" && (
-        <ModalOverlay
-          className="detail-overlay"
-          isOpen
-          isDismissable={!busy}
-          onOpenChange={(value) => {
-            if (!value) close();
-          }}
-        >
-          <Modal className="form-modal">
-            <Dialog className="form-dialog" aria-label={t("添加标签")}>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const draft = String(new FormData(event.currentTarget).get("draft") ?? "").trim();
-                  if (names.length || draft) void submit({ kind: "tags", names: draft ? [...names, draft] : names });
-                  else showToast(t("请选择或输入标签"), { tone: "info" });
-                }}
-              >
-                <FormDialogHeader
-                  title={t("添加标签")}
-                  description={summary}
-                  icon={<RiPriceTag3Line />}
-                  onClose={close}
-                  closeLabel={t("关闭")}
-                  isDisabled={busy}
-                />
-                <div className="form-dialog-body">
-                  <TagInput inputName="draft" label={t("添加标签")} options={tags} tags={names} onChange={setNames} autoFocus />
-                </div>
-                <FormDialogFooter onCancel={close} submitLabel={t("添加")} isPending={busy} />
-              </form>
-            </Dialog>
-          </Modal>
-        </ModalOverlay>
+        <TagDialog summary={summary} tags={tags} close={close} onSave={(names) => submit({ kind: "tags", names }, true)} />
       )}
       <ConfirmDialog
         isOpen={dialog === "delete"}

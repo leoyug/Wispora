@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { RiFileList3Line, RiSearchLine } from "@remixicon/react";
+import { NewspaperIcon, SearchIcon } from "@/src/components/ui/icons";
 import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { DigestSearch, filterDigests } from "./DigestSearch";
@@ -42,7 +42,7 @@ export function DigestHistoryPage({ hasError, onRetry }: { hasError: boolean; on
     {filtered?.length === 0 ? <EmptyState
       title={t(query ? "没有找到匹配的简报" : "还没有往期简报")}
       description={t(query ? "试试其他标题或日期。" : "开启自动整理后，有新收藏的日期或周次结束时会生成简报。")}
-      icon={query ? <RiSearchLine size={24} /> : <RiFileList3Line size={24} />}
+      icon={query ? <SearchIcon size={32} /> : <NewspaperIcon size={32} />}
     /> : null}
   </div>;
 }

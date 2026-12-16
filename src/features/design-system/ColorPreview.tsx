@@ -1,4 +1,4 @@
-import { RiArrowRightSLine } from "@remixicon/react";
+import { ChevronRightIcon } from "@/src/components/ui/icons";
 import { useId } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Tab, TabList, TabPanel, Tabs } from "@/src/components/ui/Tabs";
@@ -107,7 +107,7 @@ export function ColorPreview({ isDark, selectedTab, onTabChange, collapsedGroups
           return <section key={name} className="palette-family">
             <h4>
               <Button variant="ghost" className="color-role-trigger" aria-expanded={expanded} aria-controls={panelId} onPress={() => onToggleGroup(name)}>
-                <RiArrowRightSLine className="color-role-chevron" size={16} aria-hidden="true" />
+                <ChevronRightIcon className="color-role-chevron" size={18} aria-hidden="true" />
                 {t(label)}
               </Button>
             </h4>

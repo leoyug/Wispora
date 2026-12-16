@@ -12,9 +12,35 @@ export function tokenize(text: string) {
   return [...segmenter.segment(text.toLocaleLowerCase("zh-CN"))].filter((part) => part.isWordLike).map((part) => part.segment);
 }
 
-export function createLibrarySearchIndex(items: LibraryItem[]) {
+function searchRecords(items: LibraryItem[]): SearchRecord[] {
   // Archived content must not affect the relevance statistics of active results.
-  const indexedItems = items.filter((item) => !item.archivedAt);
+  return items.filter((item) => !item.archivedAt).map((item) => ({
+    id: item.id, title: item.title, description: item.description, siteHost: item.siteHost,
+    tags: item.tags.join(" "), snapshotText: item.snapshotText,
+  }));
+}
+
+export function createLibrarySearchIndex(items: LibraryItem[]) {
+  return buildIndex(searchRecords(items));
+}
+
+// Dexie emits fresh rows on star/read writes. Only re-tokenize searchable content.
+export function createIndexSelector() {
+  let cached: { records: SearchRecord[]; index: LibrarySearchIndex } | undefined;
+  return (items: LibraryItem[]) => {
+    const records = searchRecords(items);
+    const previous = cached?.records;
+    if (cached && previous && previous.length === records.length && records.every((row, i) => {
+      const old = previous[i]!;
+      return row.id === old.id && row.title === old.title && row.description === old.description &&
+        row.siteHost === old.siteHost && row.tags === old.tags && row.snapshotText === old.snapshotText;
+    })) return cached.index;
+    cached = { records, index: buildIndex(records) };
+    return cached.index;
+  };
+}
+
+function buildIndex(records: SearchRecord[]) {
   const index = new MiniSearch<SearchRecord>({
     fields: ["title", "description", "siteHost", "tags", "snapshotText"],
     storeFields: ["id"],
@@ -26,11 +52,8 @@ export function createLibrarySearchIndex(items: LibraryItem[]) {
       combineWith: "AND",
     },
   });
-  index.addAll(indexedItems.map((item) => ({
-    id: item.id, title: item.title, description: item.description, siteHost: item.siteHost,
-    tags: item.tags.join(" "), snapshotText: item.snapshotText,
-  })));
-  const allIds = new Set(indexedItems.map((item) => item.id));
+  index.addAll(records);
+  const allIds = new Set(records.map((item) => item.id));
   let cachedKey: string | undefined;
   let cachedResults: ReturnType<typeof index.search> = [];
   const results = (query: string, fields: readonly SearchField[] = ["all"]) => {

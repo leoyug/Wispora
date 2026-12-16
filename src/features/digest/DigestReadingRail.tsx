@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { RiArrowDownSLine } from "@remixicon/react";
+import { ChevronDownIcon } from "@/src/components/ui/icons";
 import { Button } from "@/src/components/ui/Button";
 import { t } from "@/src/i18n/ui";
 import { digestEntryAnchor, jumpToDigestAnchor, type DigestReadingSection } from "./readingNavigation";
@@ -31,7 +31,7 @@ export function DigestReadingRail({ sections, activeSectionId, activeAnchorId, v
 
   return <aside className={`digest-reading-rail${preview ? " digest-reading-rail-preview" : ""}`} aria-label={t("本期目录")}>
     <Button variant="ghost" className="digest-reading-toggle" aria-expanded={expanded} aria-controls={preview ? "digest-preview-contents" : "digest-reader-contents"} aria-label={expanded ? t("收起目录") : t("展开目录")} onPress={() => setExpanded((value) => !value)}>
-      {t("目录")}<RiArrowDownSLine size={18} aria-hidden="true" />
+      {t("目录")}<ChevronDownIcon size={16} aria-hidden="true" />
     </Button>
     <nav ref={panelRef} id={preview ? "digest-preview-contents" : "digest-reader-contents"} className="digest-reading-panel" aria-label={t("本期目录")} hidden={!expanded}>
       <ul>{sections.map((section) => <li className="digest-reading-group" key={section.id}>

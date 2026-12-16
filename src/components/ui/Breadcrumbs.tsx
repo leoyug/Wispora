@@ -1,4 +1,4 @@
-import { RiArrowRightSLine } from "@remixicon/react";
+import { ChevronRightIcon } from "@/src/components/ui/icons";
 import type { ComponentProps, ReactNode } from "react";
 import { Breadcrumb, Breadcrumbs as AriaBreadcrumbs, Link } from "react-aria-components";
 import type { BreadcrumbsProps } from "react-aria-components";
@@ -32,7 +32,7 @@ export function BreadcrumbsItem({ children, className, count, href, onClick, ...
               <span aria-hidden="true">{count.value}</span>
             </span>
           ) : null}
-          {!isCurrent && <RiArrowRightSLine className="breadcrumb-separator" size={16} aria-hidden="true" />}
+          {!isCurrent && <ChevronRightIcon className="breadcrumb-separator" size={18} aria-hidden="true" />}
         </>
       )}
     </Breadcrumb>

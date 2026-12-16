@@ -1,9 +1,4 @@
-import {
-  RiArticleLine,
-  RiGlobalLine,
-  RiRefreshLine,
-  RiUserFollowLine,
-} from "@remixicon/react";
+import { FileIcon, GlobeIcon, UserCheckIcon, RefreshIcon } from "@/src/components/ui/icons";
 import { useEffect, useState } from "react";
 import { Field } from "@/src/components/ui/Field";
 import { CloseButton, NativeButton } from "@/src/components/ui/Button";
@@ -16,9 +11,9 @@ import { t } from "@/src/i18n/ui";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
 
 const kindOptions = [
-  { id: "website", label: "网站", icon: RiGlobalLine },
-  { id: "article", label: "文章", icon: RiArticleLine },
-  { id: "follow", label: "关注源", icon: RiUserFollowLine },
+  { id: "website", label: "网站", icon: GlobeIcon },
+  { id: "article", label: "文章", icon: FileIcon },
+  { id: "follow", label: "关注源", icon: UserCheckIcon },
 ] as const;
 
 type SubmitState = "ready" | "saving" | "success" | "error";
@@ -143,10 +138,10 @@ export function CapturePanel({ page, onClose }: CapturePanelProps) {
       ) : (
         <>
           <SegmentedControl label={t("内容类型")} value={kind} onChange={setKind} fullWidth
-            options={kindOptions.map(({ id, label, icon: Icon }) => ({ id, label: t(label), icon: <Icon size={16} aria-hidden="true" /> }))} />
+            options={kindOptions.map(({ id, label, icon: Icon }) => ({ id, label: t(label), icon: <Icon trigger="parent" variant={kind === id ? "fill" : "outline"} size={20} aria-hidden="true" /> }))} />
           <Field className="capture-description" label={t("描述（可选）")} value={description} onChange={setDescription} placeholder={t("不填写时，优先使用网页描述")} multiline rows={3} />
           <TagInput label={t("标签（可选）")} tags={selectedTags} options={availableTags} onChange={setSelectedTags} placement="bottom" />
-          {state === "error" ? <div className="capture-error" role="alert"><p>{statusText}</p>{result && !result.ok && result.itemId ? <NativeButton type="button" size="sm" onClick={() => void retry()}><RiRefreshLine size={15} aria-hidden="true" />{t("重试采集")}</NativeButton> : null}</div> : null}
+          {state === "error" ? <div className="capture-error" role="alert"><p>{statusText}</p>{result && !result.ok && result.itemId ? <NativeButton type="button" size="sm" onClick={() => void retry()}><RefreshIcon size={18} aria-hidden="true" />{t("重试采集")}</NativeButton> : null}</div> : null}
         </>
       )}
 

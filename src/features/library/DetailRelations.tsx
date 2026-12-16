@@ -1,5 +1,5 @@
-import { RiAddLine, RiFolder3Line } from "@remixicon/react";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { FolderIcon, PlusIcon } from "@/src/components/ui/icons";
+import { useState, useRef, useMemo } from "react";
 import { inspirationRepository as repo } from "@/src/db/repository";
 import type { LibraryItem, Tag, InspirationCollection, CollectionMembership } from "@/src/domain/inspiration";
 import { t, tf } from "@/src/i18n/ui";
@@ -7,7 +7,7 @@ import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
-import { Checkbox, CheckboxField } from "@/src/components/ui/Checkbox";
+import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
 import { useToast } from "@/src/components/ui/Toast";
 
 export interface DetailCatalog {
@@ -20,12 +20,10 @@ export function DetailRelations({
   catalog,
   item,
   folders = false,
-  open = false,
 }: {
   item: LibraryItem;
   catalog: DetailCatalog;
   folders?: boolean;
-  open?: boolean;
 }) {
   const { tags, collections, memberships } = catalog;
   const data = useMemo(() => {
@@ -36,15 +34,11 @@ export function DetailRelations({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const root = useRef<HTMLElement>(null);
   const { showToast, showUndoToast } = useToast();
   const title = folders ? t("灵感集") : t("标签");
   const clean = query.trim();
   const matches = data.filter((x) => x.name.toLowerCase().includes(clean.toLowerCase()));
   const create = clean && !matches.some((x) => x.name.toLowerCase() === clean.toLowerCase());
-  useEffect(() => {
-    if (open) root.current?.querySelector("button")?.click();
-  }, [open]);
   async function change(id: string, name: string, add: boolean) {
     if (folders && !add) return repo.batch([item.id], { kind: "remove", collectionId: id });
     if (folders)
@@ -88,13 +82,14 @@ export function DetailRelations({
     }
   }
   return (
-    <section className="wd-relations" ref={root}>
+    <section className="wd-relations">
       <header>
         {title}
         <PopoverDialog
           placement="bottom start"
           label={title}
-          className="wd-picker"
+          className="facet-filter-popover"
+          dialogClassName="facet-filter-dialog"
           trigger={
             <Button
               variant="ghost"
@@ -102,13 +97,15 @@ export function DetailRelations({
               aria-label={folders ? t("加入灵感集") : t("添加标签")}
               onPress={() => setQuery("")}
             >
-              <RiAddLine size={17} />
+              <PlusIcon size={16} />
             </Button>
           }
         >
           {() => (
             <>
               <CompactSearchField
+                className="facet-filter-search"
+                iconSize={15}
                 inputRef={input}
                 autoFocus
                 value={query}
@@ -122,21 +119,23 @@ export function DetailRelations({
                   else if (create) void toggle("", clean, true);
                 }}
               />
-              {create && (
-                <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
-                  {tf("新建并加入「{name}」", { name: clean })}
-                </Button>
-              )}
-              {matches.map((x) => (
-                <CheckboxField
-                  key={x.id}
-                  isSelected={x.chosen}
-                  isDisabled={busy}
-                  onChange={(add) => void toggle(x.id, x.name, add)}
-                >
-                  <Checkbox>{x.name}</Checkbox>
-                </CheckboxField>
-              ))}
+              <div className="facet-filter-options">
+                {create && (
+                  <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
+                    {tf("新建并加入「{name}」", { name: clean })}
+                  </Button>
+                )}
+                {matches.map((x) => (
+                  <FacetFilterOption
+                    label={x.name}
+                    key={x.id}
+                    isSelected={x.chosen}
+                    isDisabled={busy}
+                    onChange={(add) => void toggle(x.id, x.name, add)}
+                  />
+                ))}
+                {!create && !matches.length && <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}
+              </div>
             </>
           )}
         </PopoverDialog>
@@ -152,7 +151,7 @@ export function DetailRelations({
               aria-label={tf("移除 {name}", { name: x.name })}
               onPress={() => void toggle(x.id, x.name, false)}
             >
-              {folders && <RiFolder3Line size={14} aria-hidden="true" />}
+              {folders && <FolderIcon size={16} aria-hidden="true" />}
               <span>{x.name}</span>
             </Badge>
           ))}

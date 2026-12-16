@@ -61,14 +61,14 @@ Intent UI 当前 registry 是共享 UI 组件的首选结构来源。组件通�
 1. 先复用 `src/components/ui/`、布局组件和领域组件中已有实现。
 2. 缺少组件时查询 Intent UI 当前 registry；存在对应项则复制其源码和组合结构。
 3. 使用 Wispora 的 Display-P3 语义 token、圆角、字号和状态样式完成视觉适配，同时保留 Intent UI 的 slot、受控 API、键盘行为和可访问性语义。
-4. Intent UI 示例中的 Heroicons 统一替换为 `@remixicon/react`；侧栏仍使用 Figma 导出的品牌 SVG。
+4. Intent UI 示例中的 Heroicons 统一替换为 `kubai-icons-react/line`；侧栏导航与工作台使用同一图标库。
 5. 只有 Intent UI 没有对应能力，或其通用实现无法满足已记录的扩展运行约束时，才允许新增专用组件，并在文档中记录原因。
 
 当前组件映射：
 
 | 项目组件 | Intent UI 对应组件 | 项目适配 |
 | --- | --- | --- |
-| `Button` | Button | 保留 `primary / secondary / ghost / danger` 语义与 Remix Icon |
+| `Button` | Button | 保留 `primary / secondary / ghost / danger` 语义与 Kubai Line |
 | `Field` | Text Field | 单行与多行输入统一表面、焦点和描述字体 |
 | `SearchField` | Search Field | 支持工作台快捷键与筛选内搜索 |
 | `SelectMenu` | Select | 使用项目统一的 Popover 表面与工具栏触发器 |
