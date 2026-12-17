@@ -1,7 +1,9 @@
+import { PrivacySettings } from "./PrivacySettings";
 import { AiPreferences, AiTasks } from "./AiPreferences";
 import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
 import { GeneralSettings } from "./GeneralSettings";
 import {
+  ShieldIcon,
   ArchiveIcon,
   DatabaseIcon,
   TagsIcon,
@@ -428,6 +430,7 @@ const settingsGroups = [
   ] },
   { title: "数据与隐私", items: [
     { id: "backup", icon: DatabaseIcon, label: "存储与备份" },
+    { id: "privacy", icon: ShieldIcon, label: "隐私与权限" },
   ] },
   { title: "其他", items: [
     { id: "changelog", icon: RecentIcon, label: "更新日志" },
@@ -455,7 +458,7 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
     return () => animations.forEach((animation) => animation.cancel());
   }, [selectedSection]);
 
-  const sectionContent = selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings frequency={digestFrequency} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings frequency={digestFrequency} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}

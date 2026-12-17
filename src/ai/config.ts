@@ -163,3 +163,21 @@ export function endpointPermissionPattern(endpoint: string) {
   const url = assertSecureAiEndpoint(endpoint);
   return `${url.protocol}//${url.hostname}/*`;
 }
+
+// Revoking a host must not erase or rotate credentials. A later temporary
+// permission for the same site must not silently resume automatic analysis.
+export async function configuredAccess() {
+  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as StoredSettings | undefined;
+  const { enabled, endpoint } = cleanSettings(stored);
+  let origin: string | undefined;
+  try { origin = endpointPermissionPattern(endpoint); }
+  catch { /* An invalid legacy URL cannot identify an authorized host. */ }
+  return { enabled, origin };
+}
+
+export async function pauseRevokedService(origin: string) {
+  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as StoredSettings | undefined;
+  if (stored?.enabled && stored.endpoint && endpointPermissionPattern(stored.endpoint) === origin) {
+    await browser.storage.local.set({ [SETTINGS_KEY]: { ...stored, enabled: false } });
+  }
+}

@@ -215,3 +215,33 @@ describe("model catalog", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("privacy access", () => {
+  it("excludes required and temporary grants and protects active work", async () => {
+    const { inspectAccess, revokeAccess } = await import("./hostPermissions");
+    browserMock();
+    const site = "https://example.org/*";
+    await withRequestedHostPermissions([site], async () => {
+      expect(await inspectAccess()).toMatchObject({ origins: [], temporary: 1 });
+      expect(await revokeAccess(site)).toBe("busy");
+    });
+    expect(await inspectAccess()).toMatchObject({ origins: [], temporary: 0 });
+  });
+
+  it("checks removal, retains credentials and pauses the configured service", async () => {
+    const { inspectAccess, revokeAccess } = await import("./hostPermissions");
+    const { getAiSettings, getAiCredentials } = await import("./config");
+    const mock = browserMock({ ...settings, enabled: true });
+    const origin = "https://api.openai.com/*";
+    await mock.permissions.request({ origins: [origin] });
+    mock.permissions.remove.mockResolvedValueOnce(false);
+    expect(await revokeAccess(origin)).toBe("failed");
+    expect((await inspectAccess()).origins).toEqual([origin]);
+    expect(await revokeAccess(origin)).toBe("removed");
+    expect(await getAiSettings()).toMatchObject({ enabled: false, hasApiKey: true });
+    await mock.permissions.request({ origins: [origin] });
+    expect(await getAiCredentials()).toBeNull();
+    await saveAiSettingsWithPermission({ ...settings, model: "test", enabled: true });
+    expect(await getAiCredentials()).not.toBeNull();
+  });
+});

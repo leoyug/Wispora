@@ -1,0 +1,7 @@
+.privacy-access { font-size: var(--text-control); overflow-wrap: anywhere; }
+.privacy-access p { margin: 0; line-height: 1.5; }
+.privacy-access p:empty { display: none; }
+.privacy-access > p:last-child, .privacy-empty span { font-size: var(--text-label); color: var(--color-content-tertiary); }
+.privacy-empty { display: grid; justify-items: center; gap: 8px; padding-block: 24px; }
+.privacy-grant { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.privacy-confirm { grid-column: 1 / -1; display: grid; justify-items: end; gap: 12px; }
