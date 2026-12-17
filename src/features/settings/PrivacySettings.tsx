@@ -3,7 +3,7 @@ import { inspectAccess, openExtensionDetails, revokeAccess, watchAccess } from "
 import { aiProviderPresets, inferProvider } from "@/src/ai/presets";
 import { SettingsCard, SettingsHeader, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
 import { Button } from "@/src/components/ui/Button";
-import { ChevronRightIcon, ExternalLinkIcon, GlobeIcon, ShieldIcon, SparklesIcon } from "@/src/components/ui/icons";
+import { ChevronRightIcon, ExternalLinkIcon, GlobeIcon, InfoCircleIcon, WarningIcon, ShieldIcon, SparklesIcon } from "@/src/components/ui/icons";
 import { Dialog, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Switch } from "@/src/components/ui/Switch";
 import { getAppLanguageSnapshot } from "@/src/i18n/language";
@@ -65,7 +65,7 @@ function AccessDialog({ access, error, close, refresh }: {
   const [message, notify] = useState("");
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (!busy && message) status.current?.focus();
+    if (!busy && message) status.current?.focus({ preventScroll: true });
   }, [busy, message]);
   useEffect(() => {
     if (selected && !busy && !access?.origins.includes(selected)) {
@@ -82,14 +82,24 @@ function AccessDialog({ access, error, close, refresh }: {
     setBusy(false);
     if (result === "removed") {
       select(undefined);
-      notify(t("已撤销授权"));
+      notify(aiSelected ? aiRestore : siteRestore);
       refresh();
     } else notify(result === "busy" ? t("有任务正在使用权限，请稍后重试。") : t("撤销失败，请重试。"));
   }
 
+  const aiSelected = selected && (inferProvider(selected) !== "custom" || selected === access?.aiOrigin);
+  const aiRestore = t("在「AI 助手」中选择该服务，开启「启用 AI 整理」，点击「保存设置」并允许访问。");
+  const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全，并在浏览器中允许访问。");
+  const aiWarning = t("AI 整理和简报将停止使用此服务。密钥、设置和收藏会保留，已发送的数据无法撤回。");
+  const siteWarning = t("Wispora 将停止从这个网站获取标题和封面。已有收藏不受影响。");
+  const restoredHint = message === aiRestore || message === siteRestore;
+  const ImpactIcon = selected ? WarningIcon : InfoCircleIcon;
+  const temporaryNote = (access?.temporary ? tf("正在临时访问 {count} 个网站。", { count: access.temporary }) : "")
+    + t("补全收藏信息时申请的临时授权会在任务结束后自动撤销。");
+
   return <ModalOverlay className="detail-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy}
     onOpenChange={open => { if (!open && !busy) close(); }}>
-    <Modal className="form-modal">
+    <Modal className="form-modal privacy-modal">
       <Dialog className="form-dialog">
         <FormDialogHeader title={t("服务与网站授权")} description={t("撤销后，Wispora 会停止访问对应服务或网站。已保存的收藏和标签会保留。")}
           icon={<ShieldIcon size={20} />} onClose={close} closeLabel={t("关闭")} isDisabled={busy} />
@@ -107,24 +117,34 @@ function AccessDialog({ access, error, close, refresh }: {
               return <div key={origin} className="privacy-grant">
                 <Icon size={20} aria-hidden="true" />
                 <div className="settings-card-row-copy"><strong>{provider ? t(provider.label) : domain}</strong>
-                  <span>{provider ? domain : ai ? t("AI 助手") : t("网站访问")}</span></div>
-                <Button size="sm" variant="dangerGhost" isDisabled={busy} aria-expanded={expanded}
-                  aria-label={expanded ? t("取消") : tf("撤销 {domain} 的授权", { domain })}
-                  onPress={() => { select(expanded ? undefined : origin); notify(""); }}>
-                  {expanded ? t("取消") : t("撤销授权")}
-                </Button>
-                {expanded && <div className="privacy-confirm">
-                  <p>{ai ? t("撤销后，AI 整理和内容简报将停止使用该服务。密钥、设置和已有内容会保留。已发送的数据无法撤回。")
-                    : t("撤销后，Wispora 需要你重新授权才能从这个网站获取标题和封面。已有收藏会保留。")}</p>
-                  <Button size="sm" variant="danger" isDisabled={busy} onPress={() => void confirm(origin)}>
-                    {busy ? t("正在撤销…") : t("确认撤销")}
+                  <span>{ai ? t("AI 服务访问") : t("网站访问")}{provider && <> · {domain}</>}</span></div>
+                <div className="privacy-actions">
+                  <Button size="sm" variant={expanded ? "quiet" : "dangerGhost"}
+                    isDisabled={busy || (!!selected && !expanded)} aria-expanded={expanded}
+                    aria-label={expanded ? t("取消") : tf("撤销 {domain} 的授权", { domain })}
+                    onPress={() => { select(expanded ? undefined : origin); notify(""); }}>
+                    {expanded ? t("取消") : t("撤销授权")}
                   </Button>
-                </div>}
+                  {expanded && <Button size="sm" variant="danger" isDisabled={busy}
+                    aria-describedby="access-impact" onPress={() => void confirm(origin)}>
+                    {busy ? t("正在撤销…") : t("确认撤销")}
+                  </Button>}
+                </div>
               </div>;
             })}
-          <p tabIndex={-1} ref={status} role="status" hidden={!message}>{message}</p>
-          <p>{access?.temporary ? tf("正在临时访问 {count} 个网站。", { count: access.temporary }) : null}
-            {t("补全收藏信息时申请的临时授权会在任务结束后自动撤销。")}</p>
+        </div>
+        <div className="privacy-impact">
+          <ImpactIcon size={20} aria-hidden="true" />
+          <div className="privacy-impact-copy">
+            {[temporaryNote, aiWarning, siteWarning, aiRestore, siteRestore].map(note =>
+              <span key={note} aria-hidden="true">{note}</span>)}
+            <p id="access-impact" tabIndex={-1} ref={status} role="status">
+              <strong>{restoredHint ? t("已撤销授权，如何重新授权？") : selected
+                ? (aiSelected ? t("撤销 AI 服务访问的影响") : t("撤销网站访问的影响"))
+                : message ? t("授权状态") : t("临时网站访问")}</strong>
+              {message || (selected ? aiSelected ? aiWarning : siteWarning : temporaryNote)}
+            </p>
+          </div>
         </div>
       </Dialog>
     </Modal>
