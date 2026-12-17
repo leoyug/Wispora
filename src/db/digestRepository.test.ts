@@ -43,15 +43,15 @@ describe("content digests", () => {
     const saved = await new DigestRepository(reopened).generate("daily", date(24));
     expect(saved.entries[0]!.title).toBe("Original title"); expect(saved.readAt).toBeTypeOf("number"); reopened.close();
   });
-  it("only automatically generates completed weeks, including retrospective-only latest weeks", async () => {
+  it("skips empty weeks even when retrospective entries exist", async () => {
     const db = database(); const repo = new InspirationRepository(db); const digests = new DigestRepository(db);
     const old = await repo.createSavedItem({ kind: "website", url: "https://example.com/old" });
     const current = await repo.createSavedItem({ kind: "website", url: "https://example.com/current" });
     await db.savedItems.update(old.item.id, { createdAt: date(10) }); await db.savedItems.update(current.item.id, { createdAt: date(28) });
     await Promise.all([digests.ensureWeeklyDigests(date(28)), digests.ensureWeeklyDigests(date(28))]);
     const records = await digests.list("weekly");
-    expect(records.map((record) => record.id)).toEqual(["weekly-2026.09.21", "weekly-2026.09.07"]);
-    expect(records[0]!.entries).toHaveLength(0); expect(records[0]!.retrospective.map((entry) => entry.id)).toEqual([old.item.id]); db.close();
+    expect(records.map((record) => record.id)).toEqual(["weekly-2026.09.07"]);
+    expect(await db.digestJobs.count()).toBe(0); db.close();
   });
   it("catches up daily digests from the selected period and keeps weekly editions in history", async () => {
     const db = database(); const repo = new InspirationRepository(db); const digests = new DigestRepository(db);
@@ -83,4 +83,55 @@ describe("content digests", () => {
     const reopened = new WisporaDatabase(name); await reopened.open();
     expect(await reopened.savedItems.count()).toBe(1); expect(await reopened.digests.count()).toBe(0); reopened.close();
   });
+});
+
+it("keeps one primary entry and all same-URL source IDs", () => {
+  const first = item("a", 21);
+  const duplicate = item("b", 22, { kind: "article", canonicalUrl: first.canonicalUrl });
+  const digest = buildDigest("weekly", date(21), [duplicate, first]);
+  expect(digest.entries).toMatchObject([{ id: "a", duplicateIds: ["b"] }]);
+});
+
+it("recovers expired jobs, rejects stale writes and retries invalid citations on the same edition", async () => {
+  const db = database();
+  const repo = new InspirationRepository(db);
+  const digests = new DigestRepository(db);
+  const { item } = await repo.createSavedItem({ kind: "article", url: "https://example.com/one" });
+  await db.savedItems.update(item.id, { createdAt: date(24) });
+  await digests.ensureScheduledDigests("daily", date(25), undefined, { kinds: ["website"], aiEnabled: true });
+  expect(await db.digests.count()).toBe(0);
+  const schedule = () => digests.ensureScheduledDigests("daily", date(25), undefined, { includePast: false, aiEnabled: true });
+  await Promise.all([schedule(), schedule()]);
+  const local = (await digests.list())[0]!;
+  const id = local.id;
+  const tokens = (await Promise.all([digests.claim(id), digests.claim(id)])).filter(Boolean);
+  expect(tokens).toHaveLength(1);
+  await db.digestJobs.put({ id, status: "running", token: tokens[0]!, expiresAt: 0 });
+  db.close();
+  await db.open();
+  const token = (await digests.claim(id))!;
+  expect(token).toBeTruthy();
+  const entry = { entryId: item.id, level: "title" };
+  const result = (items: unknown[]) => ({
+    title: "Test", introduction: "Intro",
+    editorial: { language: "en", length: "standard", groups: [{ title: "Group", items }] },
+  });
+  expect(await digests.finish(id, tokens[0]!, result([entry]))).toBe(false);
+  let active = token;
+  for (const invalid of [null, result([entry, entry]), result([{ ...entry, entryId: "unknown" }]),
+    result([{ ...entry, related: { entryId: "past", reason: "Related" } }])]) {
+    expect(await digests.finish(id, active, invalid)).toBe(false);
+    expect(await digests.get(id)).toEqual(local);
+    expect(await digests.claim(id)).toBeUndefined();
+    expect(await digests.retry(id)).toBe(true);
+    active = (await digests.claim(id))!;
+  }
+  await digests.markRead(id);
+  const readAt = (await digests.get(id))!.readAt;
+  expect(await digests.finish(id, active, result([entry]))).toBe(true);
+  await schedule();
+  expect(await digests.list()).toMatchObject([{ id, readAt, ...result([entry]) }]);
+  expect(await digests.retry(id)).toBe(false);
+  expect(await db.digestJobs.count()).toBe(0);
+  db.close();
 });

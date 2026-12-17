@@ -139,12 +139,18 @@ describe("digest backup", () => {
     } });
     const digests = new DigestRepository(source);
     const digest = await digests.generate("daily");
+    const editorial: import("@/src/domain/digestEdition").Editorial = {
+      language: "en", length: "standard",
+      groups: [{ title: "Reading", items: [{ entryId: created.item.id, level: "title" }] }],
+    };
+    await source.digests.update(digest.id, { editorial });
     await digests.markRead(digest.id);
     const exported = parseBackup(JSON.parse(JSON.stringify(await createBackup(source))));
     expect(exported.digests?.[0]?.entries[0]?.cover.blob).toMatch(/^data:image\/png;base64,/);
     const target = makeDatabase();
     await restoreBackup(exported, target);
     const restored = await target.digests.get(digest.id);
+    expect(restored?.editorial).toEqual(editorial);
     expect(restored?.readAt).toBeTypeOf("number");
     const currentColors = { background: "var(--color-background-label-emphasis)", foreground: "var(--color-action-primary)" };
     expect((await target.savedItems.get(created.item.id))?.cover).toMatchObject(currentColors);

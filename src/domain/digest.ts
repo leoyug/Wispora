@@ -3,6 +3,7 @@ import type { CoverData, LibraryItem, SavedItemKind } from "./inspiration";
 export type DigestKind = "daily" | "weekly";
 export interface DigestEntry {
   id: string;
+  duplicateIds?: string[];
   kind: SavedItemKind;
   title: string;
   url: string;
@@ -16,6 +17,7 @@ export interface DigestEntry {
   createdAt: number;
 }
 export interface ContentDigest {
+  editorial?: import("./digestEdition").Editorial;
   id: string;
   kind: DigestKind;
   periodStart: number;
@@ -72,9 +74,21 @@ function snapshot(item: LibraryItem): DigestEntry {
 export function buildDigest(kind: DigestKind, periodStart: number, items: LibraryItem[], now = Date.now(), includeRetrospective = kind === "weekly"): ContentDigest {
   const period = digestPeriod(kind, periodStart);
   const active = items.filter((item) => !item.archivedAt && safeDigestUrl(item.url));
-  const current = active.filter((item) => item.createdAt >= period.start && item.createdAt < period.end)
+  const candidates = active.filter((item) => item.createdAt >= period.start && item.createdAt < period.end)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-  const currentUrls = new Set(current.map((item) => item.canonicalUrl));
+  const current: LibraryItem[] = [];
+  const currentUrls = new Set<string>();
+  const duplicates = new Map<string, string[]>();
+  for (const item of candidates) {
+    if (currentUrls.has(item.canonicalUrl)) {
+      const ids = duplicates.get(item.canonicalUrl) ?? [];
+      ids.push(item.id);
+      duplicates.set(item.canonicalUrl, ids);
+    } else {
+      currentUrls.add(item.canonicalUrl);
+      current.push(item);
+    }
+  }
   const old = includeRetrospective ? active.filter((item) => item.createdAt < period.start && !currentUrls.has(item.canonicalUrl))
     .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.createdAt - a.createdAt || a.id.localeCompare(b.id)) : [];
   const retrospective: LibraryItem[] = [];
@@ -93,5 +107,5 @@ export function buildDigest(kind: DigestKind, periodStart: number, items: Librar
     ? `${subject}新增了 ${current.length} 条收藏${themes.length ? `，内容围绕${themes.join("、")}展开` : ""}。按网站、文章与关注源整理，方便继续阅读与探索。${retrospective.length ? `最后还有 ${retrospective.length} 条过往收藏，值得再看一遍。` : ""}`
     : `${subject}还没有新增收藏。${retrospective.length ? `这次回顾 ${retrospective.length} 条过往收藏，从已有灵感中重新出发。` : "遇到喜欢的内容时，先把链接留在库里。"}`;
   return { id: digestId(kind, period.start), kind, periodStart: period.start, periodEnd: period.end, title, introduction,
-    author: "Leo", entries: current.map(snapshot), retrospective: retrospective.map(snapshot), createdAt: now };
+    author: "Leo", entries: current.map(item => ({ ...snapshot(item), duplicateIds: duplicates.get(item.canonicalUrl) })), retrospective: retrospective.map(snapshot), createdAt: now };
 }

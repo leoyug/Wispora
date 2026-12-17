@@ -1,3 +1,4 @@
+import { editorialSchema, validDigestSources } from "@/src/domain/digestEdition";
 import Dexie from "dexie";
 import { z } from "zod";
 import DOMPurify from "dompurify";
@@ -8,6 +9,7 @@ import { db, type WisporaDatabase } from "./database";
 import { normalizeCoverColors } from "./coverColors";
 
 const digestEntrySchema = z.object({
+  duplicateIds: z.array(z.string().min(1)).optional(),
   id: z.string().min(1), kind: z.enum(["website", "article", "follow"]),
   title: z.string(), url: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol)),
   siteHost: z.string(), description: z.string(), tags: z.array(z.string()), createdAt: z.number().finite(),
@@ -15,10 +17,11 @@ const digestEntrySchema = z.object({
   cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional() }),
 });
 const digestSchema = z.object({
+  editorial: editorialSchema.optional(),
   id: z.string().min(1), kind: z.enum(["daily", "weekly"]),
   periodStart: z.number().finite(), periodEnd: z.number().finite(), title: z.string(), introduction: z.string(), author: z.literal("Leo"),
   entries: z.array(digestEntrySchema), retrospective: z.array(digestEntrySchema).max(3), createdAt: z.number().finite(), readAt: z.number().finite().optional(),
-}).refine((value) => value.periodEnd > value.periodStart);
+}).refine((value) => value.periodEnd > value.periodStart).refine(validDigestSources);
 
 const backupSchema = z.object({
   format: z.enum(["wispora-backup", "wanderland-backup"]),
