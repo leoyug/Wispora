@@ -48,7 +48,7 @@ function SearchHistorySettings() {
     <SettingsSectionHeading title={t("历史记录")} />
     <SettingsCard>
       <Switch className="settings-option-switch" label={t("保存搜索历史")}
-        description={t("关闭后不再记录新搜索，已有记录会保留。")}
+        description={t("在搜索框中显示最近搜索，方便再次查找。关闭后保留已有记录。")}
         isSelected={enabled ?? false} isDisabled={busy || enabled === undefined} onChange={value => void update(value)} />
       <SettingsRow title={t("清空搜索历史")} description={tf("已保存 {count} 条搜索记录", { count })}
         control={<Button size="sm" variant="soft" isDisabled={busy || !count} onPress={() => void update()}>{t("清空")}</Button>} />
@@ -91,7 +91,7 @@ function AccessDialog({ access, error, close, refresh }: {
     onOpenChange={open => { if (!open && !busy) close(); }}>
     <Modal className="form-modal">
       <Dialog className="form-dialog">
-        <FormDialogHeader title={t("已授权的服务与网站")} description={t("管理 Wispora 可以访问的服务与网站。")}
+        <FormDialogHeader title={t("服务与网站授权")} description={t("撤销后，Wispora 会停止访问对应服务或网站。已保存的收藏和标签会保留。")}
           icon={<ShieldIcon size={20} />} onClose={close} closeLabel={t("关闭")} isDisabled={busy} />
         <div className="form-dialog-body privacy-access">
           {error ? <Button onPress={refresh}>{t("读取授权失败，点击重试")}</Button> : !access ? <p>{t("正在读取…")}</p>
@@ -114,8 +114,8 @@ function AccessDialog({ access, error, close, refresh }: {
                   {expanded ? t("取消") : t("撤销授权")}
                 </Button>
                 {expanded && <div className="privacy-confirm">
-                  <p>{ai ? t("撤销后，AI 整理和内容简报将暂停使用该服务。密钥、配置和已有内容会保留。")
-                    : t("撤销后，Wispora 将无法访问此网站，已保存的收藏会保留。")}</p>
+                  <p>{ai ? t("撤销后，AI 整理和内容简报将停止使用该服务。密钥、设置和已有内容会保留。已发送的数据无法撤回。")
+                    : t("撤销后，Wispora 需要你重新授权才能从这个网站获取标题和封面。已有收藏会保留。")}</p>
                   <Button size="sm" variant="danger" isDisabled={busy} onPress={() => void confirm(origin)}>
                     {busy ? t("正在撤销…") : t("确认撤销")}
                   </Button>
@@ -158,25 +158,25 @@ export function PrivacySettings() {
   return <div className="settings-form">
     <SettingsHeader title={t("隐私与权限")} />
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("授权管理")} />
+      <SettingsSectionHeading title={t("你的数据保存在本地")}
+        description={t("收藏、标签和搜索历史保存在当前浏览器中。启用 AI 后，Wispora 会按你的设置将相关内容发送给你选择的 AI 服务。")} />
+      <div><a href={policy} className="button button-quiet button-sm" target="_blank" rel="noopener noreferrer">
+        {t("了解隐私政策")} <ExternalLinkIcon size={16} aria-hidden="true" /></a></div>
+    </section>
+    <SearchHistorySettings />
+    <section className="settings-form-section">
+      <SettingsSectionHeading title={t("权限管理")} />
       <SettingsCard>
-        <SettingsRow title={t("已授权的服务与网站")} description={t("管理 Wispora 可以访问的服务与网站。")}
-          control={<Button variant="quiet" size="sm" aria-label={t("已授权的服务与网站")} onPress={() => setOpen(true)}>
+        <SettingsRow title={t("服务与网站授权")} description={t("授权后，Wispora 可以调用 AI 整理收藏，或从网站获取标题和封面。撤销后，对应功能会暂停，已有收藏不受影响。")}
+          control={<Button variant="quiet" size="sm" aria-label={t("服务与网站授权")} onPress={() => setOpen(true)}>
             {error ? t("重试") : !access ? t("正在读取…") : access.origins.length ? tf("{count} 个", { count: access.origins.length }) : t("暂无授权")}
             <ChevronRightIcon size={16} /></Button>} />
-        <SettingsRow title={t("浏览器权限")} description={t("在浏览器中查看和管理扩展权限。")}
+        <SettingsRow title={t("浏览器权限")} description={t("查看 Wispora 使用的浏览器权限。")}
           control={<Button size="sm" variant="quiet" onPress={() => void openExtensionDetails().catch(() => setManual(true))}>
             {t("查看")} <ExternalLinkIcon size={16} /></Button>}>
           {manual && <p role="status">{t("请打开浏览器的扩展程序管理页面，选择 Wispora → 详情。")}</p>}
         </SettingsRow>
       </SettingsCard>
-    </section>
-    <SearchHistorySettings />
-    <section className="settings-form-section">
-      <SettingsSectionHeading title={t("隐私政策")} />
-      <SettingsCard><SettingsRow title={t("隐私政策")} description={t("了解 Wispora 如何存储和使用你的数据。")}
-        control={<a href={policy} className="button button-quiet button-sm" target="_blank" rel="noopener noreferrer">
-          {t("查看")} <ExternalLinkIcon size={16} /></a>} /></SettingsCard>
     </section>
     {open && <AccessDialog access={access} error={error} close={() => setOpen(false)} refresh={reload} />}
   </div>;
