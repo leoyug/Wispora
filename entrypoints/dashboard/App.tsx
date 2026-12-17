@@ -11,6 +11,9 @@ import { useDigestPreferences } from "@/src/features/digest/useDigestPreferences
 import "@/src/features/digest/digest.css";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
 
+const sampleMode = import.meta.env.DEV && new URLSearchParams(location.search).has("digestDemo");
+const SampleDigest = import.meta.env.DEV ? lazy(() => import("@/src/features/digest/sample/SampleDigest")) : null;
+
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("@/src/features/design-system/DesignSystemPage").then((module) => ({ default: module.DesignSystemPage })))
   : null;
@@ -30,7 +33,7 @@ export function App() {
 
   useEffect(() => {
     setDigestError(false);
-    if (!frequency || frequency === "off") return;
+    if (sampleMode || !frequency || frequency === "off") return;
     let current = true;
     void digestRepository.ensureScheduledDigests(frequency, Date.now(), since)
       .catch(() => { if (current) setDigestError(true); });
@@ -38,7 +41,7 @@ export function App() {
   }, [digestDate, frequency, since, retry]);
 
   useEffect(() => {
-    if (digestRoute && hasNewDigest) void writeDigestPreference(digestSeenKey, lastPublished).catch(() => undefined);
+    if (!sampleMode && digestRoute && hasNewDigest) void writeDigestPreference(digestSeenKey, lastPublished).catch(() => undefined);
   }, [digestRoute, hasNewDigest, lastPublished]);
 
   useEffect(() => {
@@ -52,6 +55,11 @@ export function App() {
   const designSystemRoute = /^#design-system(?:\/([a-z-]+))?$/.exec(route);
   if (DesignSystemPage && designSystemRoute) {
     return <Suspense fallback={null}><DesignSystemPage onBack={openLibrary} currentChapter={designSystemRoute[1]} /></Suspense>;
+  }
+
+  if (sampleMode && SampleDigest && (digestRoute || route.startsWith("#digest/"))) {
+    const page = <SampleDigest key={route} route={route} />;
+    return <Suspense fallback={null}>{digestRoute ? <LibraryPage digests={page} /> : page}</Suspense>;
   }
 
   if (route.startsWith("#digest/")) {

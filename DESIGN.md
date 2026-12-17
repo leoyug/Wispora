@@ -329,3 +329,7 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 - 新增视觉状态先写入语义 token 或现有组件 variant，再进入页面。
 - 图标按钮必须有可访问名称，卡片支持键盘聚焦和 Enter 打开。
 - 语义变量集中在 `src/design-system/tokens.css`，基础值定义在 `primitives.css`，深色引用定义在 `theme.css`。通用及页面样式由 `styles.css` 承载。开发目录的 `preview.css` 仅随设计系统路由加载。页面不能直接写颜色；主按钮文字、添加按钮边界、弹窗遮罩与各类阴影统一引用语义变量，新增颜色同时提供 sRGB 回退与 Display-P3 值。媒体圆角 `radius-media` 复用 `radius-panel`，同色同用途的变量通过别名引用。
+
+### 0.8.8 简报排版例外
+
+按[简报设计](docs/design/ai-digest.md)限定在主推主题、刊头、导读及点评中使用 Iowan Old Style、Palatino、宋体与系统衬线回退。刊号和日期允许系统等宽字体。收藏标题与功能控件沿用系统无衬线。列表与阅读页纸面使用 `--color-background-digest-paper`，浅色引用 `--color-brand-25`，深色引用 `--color-neutral-950`。封面和截图按内容素材保留原色。

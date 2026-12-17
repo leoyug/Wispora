@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { SettingsCard, SettingsHeader, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { t } from "@/src/i18n/ui";
 import { digestScheduleKey, writeDigestPreference, type DigestFrequency } from "./digestPreferences";
 
-export function DigestSettings({ frequency }: { frequency?: DigestFrequency }) {
+const SampleSettings = import.meta.env.DEV ? lazy(() => import("./sample/SampleSettings")) : null;
+
+export function DigestSettings(props: { frequency?: DigestFrequency }) {
+  if (SampleSettings && new URLSearchParams(location.search).has("digestDemo")) {
+    return <Suspense fallback={null}><SampleSettings /></Suspense>;
+  }
+  return <LocalDigestSettings {...props} />;
+}
+
+function LocalDigestSettings({ frequency }: { frequency?: DigestFrequency }) {
   const title = t("简报生成频率");
   const [error, setError] = useState(false);
   const [pending, setPending] = useState<DigestFrequency>();

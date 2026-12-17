@@ -1,0 +1,833 @@
+[
+  {
+    "number": 29,
+    "title": "从空白画布到第一笔",
+    "intro": "面对一张空画布，你会先找工具，还是先翻几个例子？这周从 Paper 和 Spline 的两种开场看起，动手画一个会留下轨迹的圆，再给它挑一套字、一组颜色。",
+    "closing": "如果明天打开画布时还没想好画什么，就从那个跟着鼠标走的圆开始吧。",
+    "date": "12 月 14 日 – 20 日",
+    "groups": [
+      {
+        "title": "空画布上，先放什么",
+        "intro": "Paper 把工具留在两边，Spline 直接摆出了立体作品。一个让人知道从哪儿下手，一个让人知道可以做到哪一步。",
+        "items": [
+          {
+            "id": "w24",
+            "name": "Paper",
+            "url": "paper.design",
+            "image": "a0",
+            "level": "feature",
+            "comment": "打开一个新文件，最难的常常是落下第一笔。看 Paper 这张图，左右两排工具像桌子边缘摆好的笔和尺，中间那块地方就放心留给了作品。做编辑器的空白页时，我也想试试只在画布边上留一两个动作。",
+            "related": false
+          },
+          {
+            "id": "w25",
+            "name": "Spline",
+            "url": "spline.design",
+            "image": "a5",
+            "level": "feature",
+            "comment": "立体的形状有个好处，哪怕还没学过建模，也能凭着光泽和阴影猜出它的材质。给新手准备第一份示例文件时，可以只放一个这样的物件。让人先试着改一改颜色，再慢慢认识旁边那一长列参数。",
+            "related": false
+          },
+          {
+            "id": "w26",
+            "name": "Notion",
+            "url": "notion.com",
+            "image": "a11",
+            "level": "compact",
+            "comment": "文档也有空白页。给团队做模板时，我会在第一个小标题下面留一句问题，接手的人可以直接从回答开始。",
+            "related": false
+          },
+          {
+            "id": "w27",
+            "name": "Linear",
+            "url": "linear.app",
+            "image": "a1",
+            "level": "compact",
+            "comment": "试着把项目计划缩到一条任务的大小。标题写清楚下一步要做什么，其余信息都可以稍后再补。",
+            "related": false
+          },
+          {
+            "id": "w28",
+            "name": "Excalidraw",
+            "url": "excalidraw.com",
+            "image": "",
+            "level": "brief",
+            "comment": "手绘线条给还没定稿的流程图留了余地。",
+            "related": false
+          },
+          {
+            "id": "w29",
+            "name": "tldraw",
+            "url": "www.tldraw.com",
+            "image": "",
+            "level": "brief",
+            "comment": "把几张草图摊开，适合一起标注和讨论。",
+            "related": false
+          },
+          {
+            "id": "w30",
+            "name": "FigJam",
+            "url": "www.figma.com/figjam/",
+            "image": "",
+            "level": "brief",
+            "comment": "开会前先在白板上贴出今天的三个问题。",
+            "related": false
+          },
+          {
+            "id": "w31",
+            "name": "Recognition Rather Than Recall",
+            "url": "www.nngroup.com/articles/recognition-and-recall/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w32",
+            "name": "Progressive Disclosure",
+            "url": "www.nngroup.com/articles/progressive-disclosure/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w33",
+            "name": "Usability 101",
+            "url": "www.nngroup.com/articles/usability-101-introduction-to-usability/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w34",
+            "name": "Maggie Appleton",
+            "url": "maggieappleton.com",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "首屏里的那一句话",
+        "intro": "把下面几张图缩小到手机宽度，看看最先读到的几个字。文字周围有多少空白，有时比字号更能决定它是否醒目。",
+        "items": [
+          {
+            "id": "w35",
+            "name": "Readymag",
+            "url": "readymag.com",
+            "image": "a4",
+            "level": "feature",
+            "comment": "Readymag 把照片和大字铺到了画面边缘，偏偏在正中间放了一张白纸。试着用手遮住它，整页一下就少了个落脚点。下次给展览做海报，倒可以先把时间、地点和订票入口排成这么一张小卡片。",
+            "related": false
+          },
+          {
+            "id": "w36",
+            "name": "Framer",
+            "url": "framer.com",
+            "image": "a3",
+            "level": "compact",
+            "comment": "深色背景下沿透出一截蓝光。把这张图放在 Readymag 旁边看，像是把热闹的部分往下推了半屏。",
+            "related": true
+          },
+          {
+            "id": "w37",
+            "name": "Vercel",
+            "url": "vercel.com",
+            "image": "a9",
+            "level": "compact",
+            "comment": "看 Vercel 时可以留意标题和按钮之间的距离。主张写得越短，越容易看出紧跟着的动作是否合适。",
+            "related": false
+          },
+          {
+            "id": "w38",
+            "name": "Land-book",
+            "url": "land-book.com",
+            "image": "",
+            "level": "brief",
+            "comment": "挑三张同类首页，只比较第一句话。",
+            "related": false
+          },
+          {
+            "id": "w39",
+            "name": "Godly",
+            "url": "godly.website",
+            "image": "",
+            "level": "brief",
+            "comment": "寻找跳出常规网格的首屏构图。",
+            "related": false
+          },
+          {
+            "id": "w40",
+            "name": "Siteinspire",
+            "url": "www.siteinspire.com",
+            "image": "",
+            "level": "brief",
+            "comment": "按风格找参考，顺手记下导航的位置。",
+            "related": false
+          },
+          {
+            "id": "w41",
+            "name": "One Page Love",
+            "url": "onepagelove.com",
+            "image": "",
+            "level": "brief",
+            "comment": "看看单页网站如何从开场过渡到正文。",
+            "related": false
+          },
+          {
+            "id": "w42",
+            "name": "How Users Read on the Web",
+            "url": "www.nngroup.com/articles/how-users-read-on-the-web/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w43",
+            "name": "F-Shaped Pattern of Reading on the Web",
+            "url": "www.nngroup.com/articles/f-shaped-pattern-reading-web-content/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w44",
+            "name": "Writing for the Web",
+            "url": "www.nngroup.com/articles/concise-scannable-and-objective-how-to-write-for-the-web/",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w45",
+            "name": "A List Apart",
+            "url": "alistapart.com",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "让一个圆动起来",
+        "items": [
+          {
+            "id": "w46",
+            "name": "p5.js",
+            "url": "p5js.org",
+            "image": "4",
+            "level": "feature",
+            "comment": "想动手的时候，我喜欢从一个圆开始。在 p5.js 里让圆心跟着鼠标走，再把每一帧擦干净的背景换成一层半透明的白色。刚刚走过的路径就慢慢浮出来了。只改一个数值，试试看笔迹能在画布上停留多久。",
+            "related": false
+          },
+          {
+            "id": "w47",
+            "name": "Three.js",
+            "url": "threejs.org",
+            "image": "5",
+            "level": "compact",
+            "comment": "到了三维空间，先把物体留在原地，只移动相机。绕上一圈，很容易看出哪些轮廓值得多停一会儿。",
+            "related": false
+          },
+          {
+            "id": "w48",
+            "name": "Processing",
+            "url": "processing.org",
+            "image": "6",
+            "level": "compact",
+            "comment": "把同一张草图连续画上几十遍，每次只改一点间距。排成一张大图看，比来回调滑杆更容易挑出喜欢的版本。",
+            "related": false
+          },
+          {
+            "id": "w49",
+            "name": "CodePen",
+            "url": "codepen.io",
+            "image": "",
+            "level": "brief",
+            "comment": "把一段动画拆出来，单独调它的速度。",
+            "related": false
+          },
+          {
+            "id": "w50",
+            "name": "Easings",
+            "url": "easings.net",
+            "image": "",
+            "level": "brief",
+            "comment": "并排看几条缓动曲线的收尾。",
+            "related": false
+          },
+          {
+            "id": "w51",
+            "name": "The Book of Shaders",
+            "url": "thebookofshaders.com",
+            "image": "",
+            "level": "brief",
+            "comment": "从一块渐变开始写自己的着色器。",
+            "related": false
+          },
+          {
+            "id": "w52",
+            "name": "Basic animations",
+            "url": "developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Basic_animations",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w53",
+            "name": "Using CSS animations",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w54",
+            "name": "The Coding Train",
+            "url": "thecodingtrain.com",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "一套字，放进真实页面",
+        "intro": "挑字体时，海报上的大字最容易让人心动。这一组想多看两眼那些十几像素的小字。",
+        "items": [
+          {
+            "id": "w55",
+            "name": "Fontshare",
+            "url": "fontshare.com",
+            "image": "11",
+            "level": "feature",
+            "comment": "在 Fontshare 挑中一款字之后，我会把样张上的英文换成项目里最长的一条标题，再试一行日期和价格。尤其是数字 1、7 和小写字母 l，放在订单编号里还能不能一眼分清？这一轮下来，候选名单往往就短了一半。",
+            "related": false
+          },
+          {
+            "id": "w56",
+            "name": "Google Fonts",
+            "url": "fonts.google.com",
+            "image": "10",
+            "level": "compact",
+            "comment": "试字时别忘了带上标点。拿同一段中英混排的正文试两款字体，看看引号、括号和数字能不能落在舒服的位置。",
+            "related": false
+          },
+          {
+            "id": "w57",
+            "name": "Realtime Colors",
+            "url": "www.realtimecolors.com",
+            "image": "8",
+            "level": "compact",
+            "comment": "颜色也适合放回页面里看。在 Realtime Colors 里换掉背景色后，我会先去找页面上最淡的那一行说明。",
+            "related": false
+          },
+          {
+            "id": "w58",
+            "name": "Type Scale",
+            "url": "typescale.com",
+            "image": "",
+            "level": "brief",
+            "comment": "把正文和三级标题排成一条字号阶梯。",
+            "related": false
+          },
+          {
+            "id": "w59",
+            "name": "Wakamai Fondue",
+            "url": "wakamaifondue.com",
+            "image": "",
+            "level": "brief",
+            "comment": "看看手上的字体文件藏了哪些排版选项。",
+            "related": false
+          },
+          {
+            "id": "w60",
+            "name": "Web typography",
+            "url": "web.dev/learn/design/typography",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w61",
+            "name": "Variable fonts guide",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_fonts/Variable_fonts_guide",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w62",
+            "name": "Best practices for fonts",
+            "url": "web.dev/articles/font-best-practices",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "把参考图排在一起",
+        "items": [
+          {
+            "id": "w63",
+            "name": "Awwwards",
+            "url": "www.awwwards.com",
+            "image": "12",
+            "level": "compact",
+            "comment": "翻 Awwwards 时，试着只存三个方向明显不同的项目。给每张图写一句喜欢它的原因，下一次提案时就有了开场白。",
+            "related": false
+          },
+          {
+            "id": "w64",
+            "name": "Minimal Gallery",
+            "url": "minimal.gallery",
+            "image": "a14",
+            "level": "compact",
+            "comment": "Minimal Gallery 把各式首页缩到相近的尺寸。连看几排，哪些靠图片撑起画面、哪些靠文字，一眼就分得开。",
+            "related": false
+          },
+          {
+            "id": "w65",
+            "name": "Are.na",
+            "url": "www.are.na",
+            "image": "",
+            "level": "brief",
+            "comment": "把文字、照片和链接放进同一个频道。",
+            "related": false
+          },
+          {
+            "id": "w66",
+            "name": "Milanote",
+            "url": "milanote.com",
+            "image": "",
+            "level": "brief",
+            "comment": "适合把参考图和手边的批注排在一起。",
+            "related": false
+          },
+          {
+            "id": "w67",
+            "name": "Responsive images",
+            "url": "web.dev/learn/design/responsive-images",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w68",
+            "name": "Image performance",
+            "url": "web.dev/learn/performance/image-performance",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "离开屏幕，换一组颜色",
+        "items": [
+          {
+            "id": "w69",
+            "name": "The Public Domain Review",
+            "url": "publicdomainreview.org",
+            "image": "",
+            "level": "brief",
+            "comment": "从一张旧版画里借一组褪色的红和绿。",
+            "related": false
+          },
+          {
+            "id": "w70",
+            "name": "Color theory",
+            "url": "www.interaction-design.org/literature/topics/color-theory",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w71",
+            "name": "Applying color to HTML elements",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_colors/Applying_color",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w72",
+            "name": "The Met Collection",
+            "url": "www.metmuseum.org/art/collection",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          },
+          {
+            "id": "w73",
+            "name": "Smithsonian Open Access",
+            "url": "www.si.edu/openaccess",
+            "image": "",
+            "level": "source",
+            "comment": "",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 28,
+    "title": "Readymag 与留白的分寸",
+    "intro": "Readymag 把大字和照片拼满了首屏，Framer 却只露出半张图。看完这五个网站，我开始留意它们把空白留在了哪里。",
+    "closing": "下次排版，先给最想让人看见的那句话留个位置。剩下的地方，再放开手去玩。",
+    "date": "12 月 7 日 – 13 日",
+    "groups": [
+      {
+        "title": "首屏先让人看到什么",
+        "intro": "",
+        "items": [
+          {
+            "id": "a4",
+            "name": "Readymag",
+            "url": "readymag.com",
+            "image": "a4",
+            "level": "feature",
+            "comment": "看这张图，视线很容易停在中间那张小纸条上。白底把标题和周围的拼贴隔开了。做活动页时，可以让背景热闹一点，把介绍和按钮留在一块安静的地方。",
+            "related": false
+          },
+          {
+            "id": "a3",
+            "name": "Framer",
+            "url": "framer.com",
+            "image": "a3",
+            "level": "compact",
+            "comment": "黑色首屏底下，只露出半截蓝光。只露出一点界面，就能让人想接着往下看。",
+            "related": true
+          },
+          {
+            "id": "a0",
+            "name": "Paper",
+            "url": "paper.design",
+            "image": "a0",
+            "level": "compact",
+            "comment": "看 Paper 时，先别急着看画布中间。两边的工具栏，恰好讲清了这款设计工具能做什么。",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "逛逛作品库",
+        "intro": "",
+        "items": [
+          {
+            "id": "12",
+            "name": "Awwwards",
+            "url": "www.awwwards.com",
+            "image": "12",
+            "level": "feature",
+            "comment": "逛 Awwwards，我会先看它给项目名留了多大地方。把项目名移出图片，标题就不再受作品明暗的限制。项目名独占一行，下面的作品再热闹也不会把它淹没。",
+            "related": false
+          },
+          {
+            "id": "a14",
+            "name": "Minimal Gallery",
+            "url": "minimal.gallery",
+            "image": "a14",
+            "level": "compact",
+            "comment": "想快速找几种首页布局，可以来这里翻翻。把网站缩到一样大，反而容易看清它们各自把重点放在哪儿。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 27,
+    "title": "用 Three.js 和 p5.js 画一幅画",
+    "intro": "从一面会让人停下来的作品墙开始，这周顺着四个工具，看看怎样把几行代码变成看得见的东西。",
+    "closing": "从一条线、一个圆开始，只改一个参数，看看会发生什么。",
+    "date": "11 月 30 日 – 12 月 6 日",
+    "groups": [
+      {
+        "title": "浏览器里的三维空间",
+        "intro": "",
+        "items": [
+          {
+            "id": "5",
+            "name": "Three.js",
+            "url": "threejs.org",
+            "image": "5",
+            "level": "feature",
+            "comment": "打开 Three.js，先挑一张让你想点进去的图。左侧导航只占一条窄边，作品可以铺满余下的空间。如果还没想好学什么，先找到想做出来的效果，再顺着案例往回找。",
+            "related": false
+          },
+          {
+            "id": "a5",
+            "name": "Spline",
+            "url": "spline.design",
+            "image": "a5",
+            "level": "compact",
+            "comment": "想知道 Spline 从哪里开始画？先看编辑器。把画布和工具摆在一起，比单放一张成品更容易让人找到入口。",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "从几行代码开始",
+        "intro": "",
+        "items": [
+          {
+            "id": "4",
+            "name": "p5.js",
+            "url": "p5js.org",
+            "image": "4",
+            "level": "feature",
+            "comment": "p5.js 开头就告诉你，刚学编程也可以来画画。首页先交代适用人群，再给出鲜明的图形标记。写入门指南时，不妨也先说明读者需要什么基础。",
+            "related": false
+          },
+          {
+            "id": "6",
+            "name": "Processing",
+            "url": "processing.org",
+            "image": "6",
+            "level": "compact",
+            "comment": "Processing 把第一幅小作品放到了下载按钮旁边。下载之前就能看到自己可以做出什么，开始动手也就容易一些。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 26,
+    "title": "从国家公园到一座小花园",
+    "intro": "野牛、花园和企鹅，刚好凑成一次屏幕上的自然散步。留意这些照片怎么把视线引到文字上。",
+    "closing": "照片里最安静的一角，有时恰好是标题最好的位置。",
+    "date": "11 月 23 日 – 29 日",
+    "groups": [
+      {
+        "title": "沿着照片去旅行",
+        "intro": "",
+        "items": [
+          {
+            "id": "n3",
+            "name": "National Park Service",
+            "url": "www.nps.gov",
+            "image": "n3",
+            "level": "feature",
+            "comment": "一头站在雪里的野牛，把冬天带到了屏幕上。画面里最亮的是雪，查询入口却落在下方的深色区域。看完风景，视线刚好落到按州查找公园的入口。",
+            "related": false
+          },
+          {
+            "id": "n2",
+            "name": "Royal Horticultural Society",
+            "url": "www.rhs.org.uk",
+            "image": "n2",
+            "level": "compact",
+            "comment": "这里的花有远有近，像在花园里边走边看。把近景和远景交替排开，连续看几排也容易分清主题。",
+            "related": false
+          },
+          {
+            "id": "n9",
+            "name": "WWF UK",
+            "url": "www.wwf.org.uk",
+            "image": "n9",
+            "level": "compact",
+            "comment": "企鹅旁边那片暗色，正好装得下标题。选横幅照片时，也看看哪里能放得下最长的那行字。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 25,
+    "title": "Fontshare 与字体试衣间",
+    "intro": "选字体这件事，放进真实的页面里再看一眼，经常会改主意。这里有三个地方可以试。",
+    "closing": "挑好字体后，记得把最长的那行标题也放进去试试。",
+    "date": "11 月 16 日 – 22 日",
+    "groups": [
+      {
+        "title": "从字形到页面",
+        "intro": "",
+        "items": [
+          {
+            "id": "11",
+            "name": "Fontshare",
+            "url": "fontshare.com",
+            "image": "11",
+            "level": "feature",
+            "comment": "挑字体时，别只看那几个漂亮的大字。大字展示字形的性格，小字提供另一种阅读距离。把同一句话缩到正文大小，再看字母之间是不是还够松快。",
+            "related": false
+          },
+          {
+            "id": "10",
+            "name": "Google Fonts",
+            "url": "fonts.google.com",
+            "image": "10",
+            "level": "compact",
+            "comment": "在 Google Fonts 里，先把样张换成自己的标题。带上数字和标点一起试，有些字形的区别这时才明显。",
+            "related": false
+          },
+          {
+            "id": "8",
+            "name": "Realtime Colors",
+            "url": "www.realtimecolors.com",
+            "image": "8",
+            "level": "compact",
+            "comment": "色板上挺好看的颜色，放到按钮里呢？先看小字和按钮，再回头决定主色要多亮。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 24,
+    "title": "NASA 的太阳系漫游",
+    "intro": "从八颗行星的合影，到空间站外的一瞬间，今天看看两张大图怎样带人走进不同尺度的故事。",
+    "closing": "远景让人找到方向，近景让人记住细节。",
+    "date": "11 月 9 日 – 15 日",
+    "groups": [
+      {
+        "title": "把宇宙装进首屏",
+        "intro": "",
+        "items": [
+          {
+            "id": "17",
+            "name": "Solar System Exploration",
+            "url": "science.nasa.gov/solar-system/",
+            "image": "17",
+            "level": "feature",
+            "comment": "跟着 NASA 的行星，从画面的一角读到另一角。行星的朝向把目光从近处带到画面深处。左下角留给统计数字，读者先看到整体，再读细节。",
+            "related": false
+          },
+          {
+            "id": "16",
+            "name": "NASA",
+            "url": "www.nasa.gov",
+            "image": "16",
+            "level": "compact",
+            "comment": "从太空站外的一张照片开始读新闻。更新再频繁，也可以先帮读者选出一个开始阅读的地方。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 23,
+    "title": "Stripe、Linear 与品牌色的分寸",
+    "intro": "一抹渐变、一个三角形，还有一整块深色画布。三个产品首页各自给品牌留了多少空间？",
+    "closing": "试着拿掉一半装饰，再看一眼最先被注意到的是什么。",
+    "date": "11 月 2 日 – 8 日",
+    "groups": [
+      {
+        "title": "首页里的颜色",
+        "intro": "",
+        "items": [
+          {
+            "id": "a8",
+            "name": "Stripe",
+            "url": "stripe.com",
+            "image": "a8",
+            "level": "feature",
+            "comment": "Stripe 把最浓的一抹颜色推到了右上角。渐变在标题附近收住，左侧的白色仍然完整。设计横幅时，可以先框出文字需要的地方，再让颜色从边缘进来。",
+            "related": false
+          },
+          {
+            "id": "a9",
+            "name": "Vercel",
+            "url": "vercel.com",
+            "image": "a9",
+            "level": "compact",
+            "comment": "一枚黑色三角形，撑起了 Vercel 的半个首屏。如果标志本身很好认，可以试着把周围的装饰拿掉。",
+            "related": false
+          },
+          {
+            "id": "a1",
+            "name": "Linear",
+            "url": "linear.app",
+            "image": "a1",
+            "level": "compact",
+            "comment": "Linear 的深色界面，细看其实有好几层。做深色工作台时，可以把鲜艳的颜色留给需要判断的状态。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 22,
+    "title": "把好文章留给下次的自己",
+    "intro": "这周翻了几份长期更新的设计和开发读物，顺手找了个整理笔记的地方。",
+    "closing": "读完后，留下一句自己想试的东西就够了。",
+    "date": "10 月 26 日 – 11 月 1 日",
+    "groups": [
+      {
+        "title": "值得继续关注的作者与刊物",
+        "intro": "",
+        "items": [
+          {
+            "id": "14",
+            "name": "Smashing Magazine",
+            "url": "www.smashingmagazine.com",
+            "image": "14",
+            "level": "feature",
+            "comment": "读 Smashing Magazine，常常先看见作者。头像、署名和标题距离很近，归属关系容易辨认。如果希望读者记住专栏作者，就把名字留在标题旁边。",
+            "related": false
+          },
+          {
+            "id": "13",
+            "name": "Stefan Judis",
+            "url": "www.stefanjudis.com",
+            "image": "13",
+            "level": "compact",
+            "comment": "Stefan 的首页像一句简短的自我介绍。个人网站不知从何写起时，先说清自己最近在做什么。",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "顺着问题往下读",
+        "intro": "",
+        "items": [
+          {
+            "id": "15",
+            "name": "web.dev",
+            "url": "web.dev",
+            "image": "15",
+            "level": "compact",
+            "comment": "在 web.dev 上，可以从一个手头的问题开始读。专题入口让文章之间多了一条按问题串联的路径。先挑一个想解决的问题，读完相关的几篇就可以停下。",
+            "related": false
+          },
+          {
+            "id": "a11",
+            "name": "Notion",
+            "url": "notion.com",
+            "image": "a11",
+            "level": "compact",
+            "comment": "存进 Notion 之前，给下次的自己留句话。试着在笔记开头写上「我会在什么时候再找它」。",
+            "related": false
+          }
+        ]
+      }
+    ]
+  }
+]
