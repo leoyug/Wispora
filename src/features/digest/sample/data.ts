@@ -1,3 +1,4 @@
+import { digestRangeLabel } from "@/src/domain/digest";
 import { getAppLanguageSnapshot } from "@/src/i18n/language";
 import editions from "./editions.json";
 import archive from "../../../../prototypes/ai-digest/index.html?raw";
@@ -17,6 +18,14 @@ export type Edition = (typeof editions)[number];
 export type Entry = Edition["groups"][number]["items"][number];
 export const photo = (entry: Entry) => items[entry.image]?.[2];
 export const entries = (edition: Edition) => edition.groups.flatMap((group) => group.items);
+export function editionRange(edition: Edition) {
+  const day = 14 - (29 - edition.number) * 7;
+  return digestRangeLabel({
+    kind: "weekly",
+    periodStart: new Date(2026, 11, day).getTime(),
+    periodEnd: new Date(2026, 11, day + 7).getTime(),
+  });
+}
 export function dateLabel(edition: Edition) {
   if (getAppLanguageSnapshot() === "zh-CN") return edition.date;
   const day = 14 - (29 - edition.number) * 7;

@@ -1,16 +1,54 @@
-import type { ContentDigest } from "@/src/domain/digest";
-import { digestRangeLabel } from "@/src/domain/digest";
+import type { ReactNode } from "react";
+import { digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
 import { Card } from "@/src/components/ui/Card";
 import { t, tf } from "@/src/i18n/ui";
 import { DigestCover } from "./DigestCover";
 
-export function DigestEditionCard({ digest, href, onOpen }: { digest: ContentDigest; href: string; onOpen?: () => void }) {
-  return <Card interactive className="digest-edition-card"><a href={href} onClick={onOpen} aria-label={`${digest.title} · ${digestRangeLabel(digest)}${!digest.readAt ? ` · ${t("未读")}` : ""}`}>
-    <DigestCover digest={digest} />
-    <div className="digest-edition-copy">
-      <div className="digest-edition-date"><span>{digestRangeLabel(digest)}</span>{!digest.readAt ? <span className="digest-unread-dot" aria-hidden="true" /> : null}</div>
-      <h2>{digest.title}</h2><p>{digest.introduction}</p>
-      <span className="digest-edition-meta">Leo · {tf("{count} 条收藏", { count: digest.entries.length })}{digest.retrospective.length ? ` · ${tf("{count} 条回顾", { count: digest.retrospective.length })}` : ""}</span>
-    </div>
-  </a></Card>;
+type CardLink = { href: string; onOpen?: () => void };
+
+export function DigestEditionCard({ digest, ...link }: CardLink & { digest: ContentDigest }) {
+  return (
+    <DigestEditionLayout
+      {...link}
+      title={digest.title}
+      date={digestRangeLabel(digest)}
+      unread={!digest.readAt}
+      cover={<DigestCover digest={digest} />}
+      introduction={digest.introduction}
+      metadata={
+        <>
+          Leo · {tf("{count} 条收藏", { count: digest.entries.length })}
+          {digest.retrospective.length ? ` · ${tf("{count} 条回顾", { count: digest.retrospective.length })}` : ""}
+        </>
+      }
+    />
+  );
+}
+
+type LayoutProps = CardLink & {
+  title: string;
+  date: string;
+  unread: boolean;
+  cover: ReactNode;
+  introduction: string;
+  metadata: ReactNode;
+};
+
+export function DigestEditionLayout({ title, date, unread, cover, introduction, metadata, href, onOpen }: LayoutProps) {
+  return (
+    <Card interactive className="digest-edition-card">
+      <a href={href} onClick={onOpen} aria-label={`${title} · ${date}${unread ? ` · ${t("未读")}` : ""}`}>
+        {cover}
+        <div className="digest-edition-copy">
+          <div className="digest-edition-date">
+            <span>{date}</span>
+            {unread && <span className="digest-unread-dot" aria-hidden="true" />}
+          </div>
+          <h2>{title}</h2>
+          <p>{introduction}</p>
+          <span className="digest-edition-meta">{metadata}</span>
+        </div>
+      </a>
+    </Card>
+  );
 }

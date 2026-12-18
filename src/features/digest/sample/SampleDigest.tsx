@@ -1,10 +1,11 @@
+import { DigestEditionLayout } from "@/src/components/inspiration/DigestEditionCard";
 import { Fragment, useRef, useLayoutEffect, useState } from "react";
 import { ArrowRight, Settings } from "kubai-icons-react/line";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { Card } from "@/src/components/ui/Card";
 import { Button } from "@/src/components/ui/Button";
 import { t } from "@/src/i18n/ui";
-import { dateLabel, editions, entries, issue, cover, meta, positionKey } from "./data";
+import { editionRange, editions, entries, issue, cover, meta, positionKey } from "./data";
 import { Reader } from "./Reader";
 
 let historyState = { query: "", scroll: 0, selected: 0 };
@@ -17,14 +18,16 @@ function History() {
   const [query, setQuery] = useState(historyState.query);
   const input = useRef<HTMLInputElement>(null);
   const matches = editions.filter((e) =>
-    [issue(e), e.title, dateLabel(e), e.date, "2026", ...entries(e).map((x) => x.name)]
+    [issue(e), e.title, editionRange(e), e.date, "2026", ...entries(e).map((x) => x.name)]
       .join(" ")
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
   useLayoutEffect(() => {
     window.scrollTo(0, historyState.scroll);
-    document.getElementById("sample-" + historyState.selected)?.focus({ preventScroll: true });
+    document
+      .querySelector<HTMLAnchorElement>('a[href="#digest/' + historyState.selected + '"]')
+      ?.focus({ preventScroll: true });
     const shortcut = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -76,35 +79,51 @@ function History() {
           return (
             <Fragment key={e.number}>
               {index === 1 && <h2>{t("往期简报")}</h2>}
-              <Card interactive className={hero ? "press-frame lead" : "press-frame digest-edition-card"} key={e.number}>
-                <a
-                  className={hero ? "press-card press-hero" : "press-card"}
-                  href={"#digest/" + e.number}
-                  id={"sample-" + e.number}
-                  onClick={() => (historyState.selected = e.number)}
-                >
-                  <img src={cover(e.number)} alt="" />
-                  <div className={hero ? "press-lead-copy" : "digest-edition-copy"}>
-                    <small className="press-dateline">
-                      {hero && e.number === 29 && <span>{t("最新一期")}</span>}
-                      <span>
-                        {issue(e)}
-                        {unread && <i aria-label={t("未读")} role="img" />}
-                      </span>
-                      <span>{dateLabel(e)}</span>
-                    </small>
-                    <h2>{e.title}</h2>
-                    <p>{e.intro}</p>
-                    <small className={hero ? "press-stats" : "digest-edition-meta"}>{meta(e)}</small>
-                    {hero && (
+              {hero ? (
+                <Card interactive className="press-frame lead">
+                  <a
+                    className="press-card press-hero"
+                    href={"#digest/" + e.number}
+                    id={"sample-" + e.number}
+                    onClick={() => (historyState.selected = e.number)}
+                  >
+                    <img src={cover(e.number)} alt="" />
+                    <div className="digest-edition-copy">
+                      <div className="digest-edition-date">
+                        <span>
+                          {e.number === 29 && t("最新一期") + " · "}
+                          {issue(e)}　{editionRange(e)}
+                        </span>
+                        {unread && <span className="digest-unread-dot" aria-label={t("未读")} />}
+                      </div>
+                      <h2>{e.title}</h2>
+                      <p>{e.intro}</p>
+                      <span className="digest-edition-meta">{meta(e)}</span>
                       <span className="press-read button button-contrast button-md">
                         {Number(pos) > 150 ? t("继续阅读") : unread ? t("开始阅读") : t("再次阅读")}
                         <ArrowRight size={17} />
                       </span>
-                    )}
-                  </div>
-                </a>
-              </Card>
+                    </div>
+                  </a>
+                </Card>
+              ) : (
+                <div>
+                  <DigestEditionLayout
+                    href={"#digest/" + e.number}
+                    onOpen={() => (historyState.selected = e.number)}
+                    title={e.title}
+                    date={editionRange(e)}
+                    unread={unread}
+                    cover={
+                      <div className="digest-cover">
+                        <img src={cover(e.number)} alt="" />
+                      </div>
+                    }
+                    introduction={e.intro}
+                    metadata={issue(e) + " · " + meta(e)}
+                  />
+                </div>
+              )}
             </Fragment>
           );
         })}

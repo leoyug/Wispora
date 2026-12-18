@@ -1,4 +1,3 @@
-.press-list,
 .press-reader,
 .press-overlay,
 .press-prefs {
@@ -65,55 +64,16 @@
   grid-template-columns: 51% 49%;
   align-items: center;
 }
-.press-card .press-dateline,
-.press-card .press-stats {
-  font-size: var(--text-control);
-  line-height: 1.5;
-}
-.press-dateline,
-.press-dateline span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-card-section);
-}
-.press-dateline {
-  flex-wrap: wrap;
-  column-gap: calc(var(--space-card-section) * 2);
-}
-.press-dateline span {
-  white-space: nowrap;
-}
-.press-dateline i {
-  width: calc(var(--space-card-content) * 1.5);
-  aspect-ratio: 1;
-  border-radius: var(--radius-pill);
-  background: var(--color-feedback-info-content);
-}
-.press-hero .press-dateline span:first-child {
-  color: var(--color-content-primary);
-  font-weight: 500;
-}
-.press-card .press-stats {
-  margin-top: auto;
-}
 .press-frame .press-hero img {
   height: 100%;
   min-height: 0;
   object-fit: cover;
 }
-.press-hero h2 {
-  margin: calc(var(--space-card-section) * 1.5) 0;
-}
-.press-hero p {
-  font-size: var(--text-prose);
-  line-height: 1.75;
-  text-wrap: pretty;
-  color: var(--color-content-secondary);
-  margin: 0 0 calc(var(--space-card-section) * 1.5);
-}
+.press-hero .digest-edition-copy::before { display: none; }
+.press-hero .digest-edition-copy p { display: block; }
 .press-read.button {
   align-self: flex-start;
-  margin-top: calc(var(--space-card-section) * 2.5);
+  margin-top: var(--space-card-content);
   font-size: var(--text-body);
 }
 html:has(.press-reader) {
@@ -491,9 +451,6 @@ body:has(.press-reader),
   flex: none;
 }
 @media (hover: hover) {
-  .press-frame.card:hover {
-    box-shadow: var(--shadow-floating);
-  }
   .press-reader a:hover,
   .press-reader aside button:hover {
     text-decoration-color: currentColor;
@@ -561,12 +518,7 @@ body:has(.press-reader),
     transition: none;
   }
 }
-.press-list.library-page {
-  max-width: 1036px;
-  margin-inline: auto;
-}
 .press-frame.card {
-  box-shadow: var(--shadow-surface-border);
   overflow: hidden;
 }
 .press-frame.lead,
@@ -582,23 +534,6 @@ body:has(.press-reader),
   box-shadow: none;
   border-radius: 0;
   margin: 0;
-}
-.press-frame .digest-edition-meta,
-.press-frame .digest-edition-copy .press-dateline {
-  font-size: var(--text-label);
-}
-.press-lead-copy {
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--space-card-section) * 3) clamp(calc(var(--space-card-section) * 3), 2.6vw, 38px);
-}
-.press-hero h2 {
-  font:
-    400 clamp(var(--text-heading), 2.5vw, calc(var(--text-heading) * 1.5))/1.32 "Iowan Old Style",
-    Palatino,
-    "Songti SC",
-    SimSun,
-    serif;
 }
 .press-reader article header small {
   display: block;
@@ -672,9 +607,7 @@ body:has(.press-reader),
     letter-spacing: normal;
     text-wrap: balance;
   }
-  .press-hero > div {
-    padding: 22px;
-  }
+
   .press-dock {
     width: min(306px, 100vw - 32px);
   }
