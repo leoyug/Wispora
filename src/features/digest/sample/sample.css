@@ -134,7 +134,7 @@ body:has(.press-reader),
 .press-reader article {
   max-width: 684px;
   margin: auto;
-  font: 400 var(--text-body)/1.8 var(--font-system);
+  font: 400 var(--text-title)/1.8 var(--font-system);
 }
 .press-reader article header {
   text-align: center;
@@ -165,11 +165,8 @@ body:has(.press-reader),
   font: inherit;
 }
 .press-reader .press-lead {
-  max-width: 608px;
-  margin: auto;
   color: var(--color-content-primary);
-  font-size: var(--text-body);
-  line-height: 1.8;
+
   text-wrap: pretty;
 }
 .press-reader section {
@@ -187,16 +184,15 @@ body:has(.press-reader),
   align-items: center;
   font-size: var(--text-label);
   color: var(--color-content-primary);
-  margin-bottom: calc(var(--space-card-section) * 3);
+  margin-bottom: calc(var(--space-card-section) * 2);
 }
 .press-reader h2 small {
-  font-size: var(--text-label);
   white-space: nowrap;
 }
 .press-reader .press-intro {
   color: var(--color-content-tertiary);
-  margin-bottom: 32px;
-  text-wrap: balance;
+  margin-bottom: calc(var(--space-card-section) * 3);
+  text-wrap: pretty;
 }
 .press-entry {
   scroll-margin-top: 104px;
@@ -223,7 +219,7 @@ body:has(.press-reader),
 .press-entry-heading {
   grid-column: 1 / -1;
   justify-content: space-between;
-  margin-bottom: var(--space-card-section);
+  margin-bottom: calc(var(--space-card-section) * 1.5);
 }
 .press-reader h3 {
   margin: 0;
@@ -231,10 +227,7 @@ body:has(.press-reader),
   font: 400 var(--text-heading)/1.32 "Iowan Old Style", Palatino, "Songti SC", SimSun, serif;
 }
 .press-entry-heading .button {
-  color: var(--color-content-tertiary);
-  font: 400 var(--text-body)/1.5 var(--font-system);
   flex: none;
-  padding-inline: 0;
 }
 .press-reader a,
 .press-reader aside button,
@@ -281,7 +274,6 @@ body:has(.press-reader),
   margin-top: 18px;
   border-left: 2px solid var(--color-border-surface);
   padding-left: 18px;
-  font-size: var(--text-body);
 }
 .press-reader .press-closing {
   margin: 88px 0 64px;
@@ -527,11 +519,10 @@ body:has(.press-reader),
 }
 .press-reader article header small {
   display: block;
-  font:
-    400 var(--text-control)/1.6 ui-monospace,
-    monospace;
 }
-.press-reader article header small:last-child {
+.press-reader article header small,
+.press-reader article h2,
+.press-reader article h2 small {
   font: 400 var(--text-label)/1.6 "Space Grotesk", var(--font-system);
   font-variant-numeric: normal;
   letter-spacing: normal;
@@ -544,7 +535,6 @@ body:has(.press-reader),
   padding: 4px 10px;
   line-height: 1.4;
   color: var(--color-content-secondary);
-  letter-spacing: 0.12em;
 }
 .press-reader section:first-of-type {
   margin-top: calc(var(--space-card-section) * 7);

@@ -332,4 +332,4 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 
 ### 0.8.8 简报排版例外
 
-简报刊头大标题和 24px 收藏标题使用 Iowan Old Style、Palatino、宋体与系统衬线回退。导读及正文使用 14px 系统字体，分组标题 12px。仅刊头日期与阅读统计行使用本地 Space Grotesk 400（12px，中文回退系统字体，正常字距）。收藏详情文字按钮在标题行右端。列表与阅读页沿用工作台画布 `--color-background-canvas`。期刊卡片复用 Card 的面板底色和圆角，阅读页表面统一使用 `--shadow-surface-border`，分隔线使用 `--color-border-surface`。封面和截图按内容素材保留原色。
+简报刊头大标题和 24px 收藏标题使用 Iowan Old Style、Palatino、宋体与系统衬线回退。导读、分组导语和正文使用 16px 系统字体。刊号、日期、阅读统计、分组标题和数量使用本地 Space Grotesk 400（12px，中文回退系统字体，正常字距）。收藏详情使用共享 secondary 文字按钮，在标题行右端。列表与阅读页沿用工作台画布 `--color-background-canvas`。期刊卡片复用 Card 的面板底色和圆角，阅读页表面统一使用 `--shadow-surface-border`，分隔线使用 `--color-border-surface`。封面和截图按内容素材保留原色。

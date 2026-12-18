@@ -109,7 +109,7 @@ export function Reader({ edition }: { edition: Edition }) {
       <article>
         <header>
           <small>
-            {t("一周简报")}　/　{issue(edition)}
+            {t("一周简报")} / {issue(edition)}
           </small>
           <h1>{edition.title}</h1>
           <small>
@@ -134,8 +134,7 @@ export function Reader({ edition }: { edition: Edition }) {
                     </a>
                   </h3>
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="secondary"
                     aria-label={tf("查看 {name} 收藏详情", { name: item.name })}
                     onPress={() => setOverlay({ kind: "detail", entry: item })}
                   >
