@@ -85,16 +85,19 @@ function History() {
                 >
                   <img src={cover(e.number)} alt="" />
                   <div>
-                    <small>
-                      {hero && e.number === 29 ? t("最新一期") + "　·　" : ""}
-                      {issue(e)} {unread && <span className="digest-unread-dot" aria-label={t("未读")} />}　
-                      {dateLabel(e)}
+                    <small className="press-dateline">
+                      {hero && e.number === 29 && <span>{t("最新一期")}</span>}
+                      <span>
+                        {issue(e)}
+                        {unread && <i aria-label={t("未读")} role="img" />}
+                      </span>
+                      <span>{dateLabel(e)}</span>
                     </small>
                     <h2>{e.title}</h2>
                     {hero && <p>{e.intro}</p>}
-                    <small>{meta(e)}</small>
+                    <small className="press-stats">{meta(e)}</small>
                     {hero && (
-                      <span className="press-read">
+                      <span className="press-read button button-contrast button-md">
                         {Number(pos) > 150 ? t("继续阅读") : unread ? t("开始阅读") : t("再次阅读")}
                         <ArrowRight size={17} />
                       </span>

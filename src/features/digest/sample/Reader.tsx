@@ -17,6 +17,7 @@ export function Reader({ edition }: { edition: Edition }) {
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState(false);
   const [active, setActive] = useState(0);
+  const viewport = useRef<HTMLElement>(null);
   const dock = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLProgressElement>(null);
@@ -35,15 +36,16 @@ export function Reader({ edition }: { edition: Edition }) {
     (group ? target?.closest("section") : target)?.scrollIntoView({ behavior: reduced() ? "instant" : "smooth" });
   }
   useLayoutEffect(() => {
+    const reader = viewport.current!;
     const key = positionKey(edition);
     const nodes = entries(edition).map((item) => document.getElementById("entry-" + item.id)!);
     const track = () => {
-      setStarted(scrollY > 120);
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (progress.current) progress.current.value = scrollY / Math.max(1, max);
+      setStarted(reader.scrollTop > 120);
+      const max = reader.scrollHeight - reader.clientHeight;
+      if (progress.current) progress.current.value = reader.scrollTop / Math.max(1, max);
       if (pinned.current === null) {
-        const next = nodes.findIndex((node) => node.getBoundingClientRect().top > innerHeight * 0.32);
-        setActive(scrollY >= max - 1 || next < 0 ? nodes.length - 1 : Math.max(0, next - 1));
+        const next = nodes.findIndex((node) => node.getBoundingClientRect().top > reader.clientHeight * 0.32);
+        setActive(reader.scrollTop >= max - 1 || next < 0 ? nodes.length - 1 : Math.max(0, next - 1));
       }
     };
     const reset = () => {
@@ -53,12 +55,13 @@ export function Reader({ edition }: { edition: Edition }) {
       if (["PageDown", "PageUp", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(e.key) && !e.defaultPrevented)
         reset();
     };
-    window.scrollTo({ top: Number(localStorage.getItem(key)), behavior: "instant" });
-    const save = () => localStorage.setItem(key, String(scrollY));
+    reader.focus({ preventScroll: true });
+    reader.scrollTo({ top: Number(localStorage.getItem(key)), behavior: "instant" });
+    const save = () => localStorage.setItem(key, String(reader.scrollTop));
     track();
     save();
-    window.addEventListener("scroll", track);
-    window.addEventListener("scrollend", save);
+    reader.addEventListener("scroll", track);
+    reader.addEventListener("scrollend", save);
     window.addEventListener("pagehide", save);
     window.addEventListener("resize", track);
     window.addEventListener("wheel", reset);
@@ -66,8 +69,8 @@ export function Reader({ edition }: { edition: Edition }) {
     window.addEventListener("keydown", onKey);
     return () => {
       save();
-      window.removeEventListener("scroll", track);
-      window.removeEventListener("scrollend", save);
+      reader.removeEventListener("scroll", track);
+      reader.removeEventListener("scrollend", save);
       window.removeEventListener("pagehide", save);
       window.removeEventListener("resize", track);
       window.removeEventListener("wheel", reset);
@@ -87,7 +90,7 @@ export function Reader({ edition }: { edition: Edition }) {
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
   return (
-    <main className="press-reader">
+    <main tabIndex={-1} ref={viewport} className="press-reader">
       <header className="press-top">
         <Button variant="ghost" onPress={() => (location.hash = "digests")}>
           <ArrowLeft size={18} />
@@ -217,7 +220,9 @@ export function Reader({ edition }: { edition: Edition }) {
             </strong>
             {edition.groups.map((group) => (
               <div key={group.title}>
-                <button className="press-group" onClick={() => jump(items.indexOf(group.items[0]!), true)}>{group.title}</button>
+                <button className="press-group" onClick={() => jump(items.indexOf(group.items[0]!), true)}>
+                  {group.title}
+                </button>
                 {group.items.map((item) => (
                   <button key={item.id} aria-current={items[active] === item} onClick={() => jump(items.indexOf(item))}>
                     {item.name}
