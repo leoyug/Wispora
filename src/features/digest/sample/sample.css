@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./space-grotesk-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
 .press-reader,
 .press-overlay,
 .press-prefs {
@@ -9,7 +15,7 @@
 .press-dock,
 .press-toggle,
 .press-prefs footer,
-.press-reader h3,
+.press-entry-heading,
 .press-reader article footer {
   display: flex;
   align-items: center;
@@ -128,12 +134,7 @@ body:has(.press-reader),
 .press-reader article {
   max-width: 684px;
   margin: auto;
-  font:
-    400 var(--text-section-heading)/1.9 "Iowan Old Style",
-    Palatino,
-    "Songti SC",
-    SimSun,
-    serif;
+  font: 400 var(--text-body)/1.8 var(--font-system);
 }
 .press-reader article header {
   text-align: center;
@@ -167,7 +168,7 @@ body:has(.press-reader),
   max-width: 608px;
   margin: auto;
   color: var(--color-content-primary);
-  font-size: 1.16em;
+  font-size: var(--text-body);
   line-height: 1.8;
   text-wrap: pretty;
 }
@@ -184,19 +185,18 @@ body:has(.press-reader),
   display: flex;
   gap: 16px;
   align-items: center;
-  font-size: var(--text-heading);
+  font-size: var(--text-label);
   color: var(--color-content-primary);
   margin-bottom: calc(var(--space-card-section) * 3);
 }
 .press-reader h2 small {
-  font-size: var(--text-control);
+  font-size: var(--text-label);
   white-space: nowrap;
 }
 .press-reader .press-intro {
-  font: 400 var(--text-title)/1.75 var(--font-description);
   color: var(--color-content-tertiary);
   margin-bottom: 32px;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .press-entry {
   scroll-margin-top: 104px;
@@ -220,22 +220,21 @@ body:has(.press-reader),
   display: block;
   margin: 40px 0 14px;
 }
+.press-entry-heading {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  margin-bottom: var(--space-card-section);
+}
 .press-reader h3 {
-  font: 500 var(--text-heading)/1.32 var(--font-system);
-  margin: 0 0 12px;
-  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  font: 400 var(--text-heading)/1.32 "Iowan Old Style", Palatino, "Songti SC", SimSun, serif;
 }
-.press-reader .feature h3 {
-  font-size: calc(var(--text-heading) * 7 / 6);
-}
-.press-reader .brief h3,
-.press-reader .source h3 {
-  font-size: var(--text-section-heading);
-  margin-bottom: 4px;
-}
-.press-reader h3 .button {
+.press-entry-heading .button {
   color: var(--color-content-tertiary);
+  font: 400 var(--text-body)/1.5 var(--font-system);
   flex: none;
+  padding-inline: 0;
 }
 .press-reader a,
 .press-reader aside button,
@@ -282,7 +281,7 @@ body:has(.press-reader),
   margin-top: 18px;
   border-left: 2px solid var(--color-border-surface);
   padding-left: 18px;
-  font-size: var(--text-title);
+  font-size: var(--text-body);
 }
 .press-reader .press-closing {
   margin: 88px 0 64px;
@@ -486,17 +485,8 @@ body:has(.press-reader),
   .press-heading .button-icon {
     margin-left: auto;
   }
-  .press-reader article {
-    font-size: var(--text-title);
-  }
   .press-reader section {
     margin-top: 80px;
-  }
-  .press-reader h3 {
-    font-size: var(--text-section-heading);
-  }
-  .press-reader .feature h3 {
-    font-size: var(--text-heading);
   }
   .press-entry.compact {
     gap: 0 12px;
@@ -540,7 +530,11 @@ body:has(.press-reader),
   font:
     400 var(--text-control)/1.6 ui-monospace,
     monospace;
-  letter-spacing: 0.07em;
+}
+.press-reader article header small:last-child {
+  font: 400 var(--text-label)/1.6 "Space Grotesk", var(--font-system);
+  font-variant-numeric: normal;
+  letter-spacing: normal;
 }
 .press-reader article header small:first-child {
   width: fit-content;
@@ -562,10 +556,7 @@ body:has(.press-reader),
   background: var(--color-border-surface);
 }
 
-.press-reader h3 .button {
-  box-shadow: var(--shadow-surface-border);
-  border-radius: 50%;
-}
+
 .feature .press-shot {
   padding: min(5.5vw, 55px) min(8vw, 81px);
   overflow: hidden;
@@ -603,8 +594,7 @@ body:has(.press-reader),
     margin-top: 44px;
   }
   .press-reader article header small:last-child {
-    font: 400 var(--text-label)/1.6 var(--font-system);
-    letter-spacing: normal;
+
     text-wrap: balance;
   }
 

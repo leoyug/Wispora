@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpenText, ChevronDown, ChevronUp, Image } from "kubai-icons-react/line";
+import { ArrowLeft, ChevronDown, ChevronUp, Image } from "kubai-icons-react/line";
 import { Button, CloseButton } from "@/src/components/ui/Button";
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
-import { Tooltip } from "@/src/components/ui/Tooltip";
 import { t, tf } from "@/src/i18n/ui";
 import dimensions from "./dimensions.json";
 import { dateLabel, editions, entries, issue, cover, meta, photo, positionKey, type Edition, type Entry } from "./data";
@@ -114,7 +113,7 @@ export function Reader({ edition }: { edition: Edition }) {
           </small>
           <h1>{edition.title}</h1>
           <small>
-            2026 · {dateLabel(edition)}　·　{meta(edition)}
+            2026 · {dateLabel(edition)} · {meta(edition)}
           </small>
         </header>
         <p className="press-lead">{edition.intro}</p>
@@ -128,24 +127,22 @@ export function Reader({ edition }: { edition: Edition }) {
             {group.items.map((item, n) => (
               <div key={item.id} className={"press-entry " + item.level} id={"entry-" + item.id}>
                 {item.level === "source" && group.items[n - 1]?.level !== "source" && <small>{t("延伸阅读")}</small>}
-                <div>
+                <div className="press-entry-heading">
                   <h3>
                     <a href={"https://" + item.url} target="_blank" rel="noopener noreferrer">
                       {item.name}
                     </a>
-                    <Tooltip content={t("收藏详情")}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={tf("查看 {name} 收藏详情", { name: item.name })}
-                        onPress={() => setOverlay({ kind: "detail", entry: item })}
-                      >
-                        <BookOpenText size={19} />
-                      </Button>
-                    </Tooltip>
                   </h3>
-                  {item.comment && <p>{item.comment}</p>}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={tf("查看 {name} 收藏详情", { name: item.name })}
+                    onPress={() => setOverlay({ kind: "detail", entry: item })}
+                  >
+                    {t("收藏详情")}
+                  </Button>
                 </div>
+                {item.comment && <p>{item.comment}</p>}
                 {photo(item) && (
                   <button
                     className="press-shot"
