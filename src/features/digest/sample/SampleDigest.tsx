@@ -76,7 +76,7 @@ function History() {
           return (
             <Fragment key={e.number}>
               {index === 1 && <h2>{t("往期简报")}</h2>}
-              <Card interactive className={hero ? "press-frame lead" : "press-frame"} key={e.number}>
+              <Card interactive className={hero ? "press-frame lead" : "press-frame digest-edition-card"} key={e.number}>
                 <a
                   className={hero ? "press-card press-hero" : "press-card"}
                   href={"#digest/" + e.number}
@@ -84,7 +84,7 @@ function History() {
                   onClick={() => (historyState.selected = e.number)}
                 >
                   <img src={cover(e.number)} alt="" />
-                  <div>
+                  <div className={hero ? "press-lead-copy" : "digest-edition-copy"}>
                     <small className="press-dateline">
                       {hero && e.number === 29 && <span>{t("最新一期")}</span>}
                       <span>
@@ -94,8 +94,8 @@ function History() {
                       <span>{dateLabel(e)}</span>
                     </small>
                     <h2>{e.title}</h2>
-                    {hero && <p>{e.intro}</p>}
-                    <small className="press-stats">{meta(e)}</small>
+                    <p>{e.intro}</p>
+                    <small className={hero ? "press-stats" : "digest-edition-meta"}>{meta(e)}</small>
                     {hero && (
                       <span className="press-read button button-contrast button-md">
                         {Number(pos) > 150 ? t("继续阅读") : unread ? t("开始阅读") : t("再次阅读")}

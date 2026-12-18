@@ -16,7 +16,6 @@
   --color-border-on-primary: color-mix(in display-p3, var(--color-neutral-25) 20%, transparent);
   --color-background-overlay: color-mix(in display-p3, var(--color-neutral-900) 38%, transparent);
   --color-background-overlay-strong: color-mix(in display-p3, var(--color-neutral-900) 46%, transparent);
-  --color-background-digest-paper: var(--color-brand-25);
   --color-background-canvas: var(--color-neutral-50);
   --color-background-field: var(--color-neutral-25);
   --color-background-field-hover: var(--color-neutral-100);

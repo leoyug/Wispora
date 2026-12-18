@@ -10,7 +10,6 @@ export const semanticColorUsage: Record<string, string> = {
   "--color-background-media": "封面与媒体的底色",
   "--color-background-overlay": "弹窗后方的页面遮罩",
   "--color-background-overlay-strong": "确认弹窗后方的加强遮罩",
-  "--color-background-digest-paper": "简报列表与阅读页的纸张底色",
   "--color-background-canvas": "工作台页面底色",
   "--color-background-field": "文字输入框的悬停底色，以及搜索框与下拉触发器的默认底色",
   "--color-background-field-hover": "下拉触发器和部分按钮的悬停底色，也用于下拉展开时",

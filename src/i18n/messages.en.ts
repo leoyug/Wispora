@@ -46,7 +46,6 @@ export const enUS: Record<string, string> = {
   "轻松分享": "Casual",
   "返回简报列表": "Back to digests",
   "往期简报": "Past issues",
-  "简报列表与阅读页的纸张底色": "Paper background for the digest list and reader",
   "在设置中查看收藏总数和本地空间占用估算，了解封面图片、网页正文和内容简报各占多少空间。": "See your saved item count and estimated local storage use, including cover images, page text and digests.",
   "一键下载 ZIP，保存收藏、灵感集、标签、封面图片、网页正文、内容简报和常用偏好。备份不含 AI 密钥。": "Download a ZIP with saved items, collections, tags, cover images, page text, digests and preferences. AI keys are excluded.",
   "默认每月提醒一次，有变化时才提示。也可以改为每周、每两周或关闭提醒。": "Get a monthly reminder only when something has changed. Switch to weekly or every two weeks, or turn reminders off.",

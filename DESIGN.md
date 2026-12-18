@@ -332,4 +332,4 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 
 ### 0.8.8 简报排版例外
 
-按[简报设计](docs/design/ai-digest.md)限定在主推主题、刊头、导读及点评中使用 Iowan Old Style、Palatino、宋体与系统衬线回退。刊号和日期允许系统等宽字体。收藏标题与功能控件沿用系统无衬线。列表与阅读页纸面使用 `--color-background-digest-paper`，浅色引用 `--color-brand-25`，深色引用 `--color-neutral-950`。封面和截图按内容素材保留原色。
+按[简报设计](docs/design/ai-digest.md)限定在主推主题、刊头、导读及点评中使用 Iowan Old Style、Palatino、宋体与系统衬线回退。刊号和日期允许系统等宽字体。收藏标题与功能控件沿用系统无衬线。列表与阅读页沿用工作台画布 `--color-background-canvas`。期刊卡片复用 Card 的面板底色和圆角，阅读页表面统一使用 `--shadow-surface-border`，分隔线使用 `--color-border-surface`。封面和截图按内容素材保留原色。
