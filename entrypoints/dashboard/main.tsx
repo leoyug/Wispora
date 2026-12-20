@@ -1,7 +1,7 @@
 import { initializeGeneral } from "@/src/lib/generalPreferences";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@/src/design-system/tokens.css";
+import "@/src/design-system/dashboard.css";
 import "@/src/design-system/theme.css";
 import { ToastProvider } from "@/src/components/ui/Toast";
 import { initializeTheme } from "@/src/lib/themePreferences";
@@ -12,5 +12,13 @@ import { App } from "./App";
 
 await Promise.all([initializeGeneral(), initializeTheme(), initializeLanguage(), initializeSidebarPreferences()]);
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode><LocaleProvider><ToastProvider><App /></ToastProvider></LocaleProvider></React.StrictMode>,
+  <React.StrictMode>
+    <LocaleProvider>
+      <ToastProvider>
+        <React.Suspense fallback={null}>
+          <App />
+        </React.Suspense>
+      </ToastProvider>
+    </LocaleProvider>
+  </React.StrictMode>,
 );

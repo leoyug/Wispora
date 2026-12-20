@@ -1,12 +1,4 @@
-@import "tailwindcss";
 @import "./primitives.css";
-@import "./command-menu.css";
-@import "./checkbox.css";
-@import "./toggle-group.css";
-@import "./tabs.css";
-@import "./scroll-area.css";
-@import "./keyboard-shortcut.css";
-@import "./styles.css";
 
 /* Semantic colors and shapes exposed to Tailwind utilities. */
 @theme static {

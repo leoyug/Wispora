@@ -258,6 +258,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     if (place.kind === "collections") params.set("view", "collections");
     if (place.kind === "collection") params.set("collection", place.id);
     if (!libraryPanelActive) rememberBrowse(params);
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has("digestDemo")) params.set("digestDemo", "1");
     const next = params.size ? `?${params}` : location.pathname;
     history.replaceState(null, "", next + location.hash);
   }, [prefs, libraryPanelActive, activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);

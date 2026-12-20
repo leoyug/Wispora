@@ -13,7 +13,7 @@ import {
   ImportIcon,
   InfoCircleIcon,
   SparklesIcon,
-  RefreshIcon,
+  LinkIcon,
   SettingsIcon,
   BookmarkIcon,
 } from "@/src/components/ui/icons";
@@ -49,7 +49,7 @@ import { t, tf } from "@/src/i18n/ui";
 import { formatUiDate } from "@/src/i18n/date";
 import { SettingsHeader, SettingsSectionHeading, SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
 import { DigestSettings } from "@/src/features/digest/DigestSettings";
-import type { DigestFrequency } from "@/src/features/digest/digestPreferences";
+
 import { LegacyViewMigration } from "./LegacyViewMigration";
 import { displayUpdateVersion, productVersion } from "@/src/lib/extensionVersion";
 import { ChangelogSettings } from "./ChangelogSettings";
@@ -240,12 +240,12 @@ function AiSettings() {
           setConnectionState("idle");
           setConnectionMessage("");
         }} placeholder="https://api.openai.com/v1" />} />
-        <AiModelSelect key={settings.provider} settings={settings} apiKey={apiKey} provider={settings.provider} value={settings.model} onChange={(model) => { setConnectionState("idle"); setConnectionMessage(""); setSettings((current) => ({ ...current, model })); }} />
+        <AiModelSelect onCatalog={media => setSettings(current => ({ ...current, media }))} key={settings.provider} settings={settings} apiKey={apiKey} provider={settings.provider} value={settings.model} onChange={(model) => { setConnectionState("idle"); setConnectionMessage(""); setSettings((current) => ({ ...current, model })); }} />
         {!local && <SettingsRow title={t("API 密钥")} description={hasApiKey ? t("留空可继续使用已保存的密钥。") : t("使用所选服务商提供的密钥。")} control={<Field className="field-reset-background" label={t("API 密钥")} type="password" value={apiKey} onChange={(key) => { setDraftKey({ provider: settings.provider, endpoint: settings.endpoint, value: key }); setKeyError(false); }} placeholder={hasApiKey ? t("已保存") : t("输入 API 密钥")} isInvalid={keyError && settings.enabled} aria-describedby={keyError && settings.enabled ? "ai-key-save-error" : undefined} />}>
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
         </SettingsRow>}
         {!local && <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />}
-        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><RefreshIcon size={18} />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button>} >{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}</SettingsRow>
+        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<div className="ai-connection-test">{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><LinkIcon size={18} aria-hidden="true" />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button></div>} />
       </SettingsCard>
     </section>
     <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
@@ -436,7 +436,7 @@ const settingsGroups = [
 ] as const;
 type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
 
-export function SettingsPage({ initialSection = "appearance", digestFrequency }: { initialSection?: SettingsSection; digestFrequency?: DigestFrequency }) {
+export function SettingsPage({ initialSection = "appearance" }: { initialSection?: SettingsSection }) {
   const [section, setSection] = useState(initialSection);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousSection = useRef(section);
@@ -455,7 +455,7 @@ export function SettingsPage({ initialSection = "appearance", digestFrequency }:
     return () => animations.forEach((animation) => animation.cancel());
   }, [selectedSection]);
 
-  const sectionContent = selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings frequency={digestFrequency} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("ai")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}

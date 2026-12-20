@@ -10,7 +10,7 @@ export class AiProviderError extends Error {
   }
 }
 
-function completionUrl(endpoint: string) {
+export function completionUrl(endpoint: string) {
   const normalized = assertSecureAiEndpoint(endpoint).href.replace(/\/$/, "");
   return normalized.endsWith("/chat/completions") ? normalized : `${normalized}/chat/completions`;
 }

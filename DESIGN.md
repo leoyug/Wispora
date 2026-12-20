@@ -289,7 +289,7 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 
 默认卡片、搜索入口、筛选按钮、设置表单控件与开关滑块使用 `--shadow-control-raised`。卡片、搜索入口与部分按钮的悬停态，以及菜单和提示气泡使用 `--shadow-floating`。搜索面板、收藏详情、快速收藏浮层与对话框使用 `--shadow-window`。侧栏分隔线及设置列表的行分隔线使用 `--color-border-elevated` 和 1px 宽度，设置列表及平面容器使用完整的 `--shadow-surface-border`。通知沿用与超椭圆裁剪一致的 SVG 路径，描边使用 `--color-border-elevated` 与 `--border-width-floating`，投影使用 `--shadow-floating-drop`。焦点、错误、选中状态和媒体边界沿用相应的语义颜色。
 
-往期简报卡片与内容卡片共用悬停上移 `2px` 和浮层阴影。开启减少动态效果时仅切换阴影。简报封面与正文的交界使用 `--color-border-elevated` 绘制 `0.5px` 表面描边。
+往期简报卡片与内容卡片共用悬停上移 `2px` 和浮层阴影。开启减少动态效果时仅切换阴影。往期简报与收藏卡共用 Card 外圆角，封面使用 `--radius-panel` 和 `--border-width-half` 的 `--color-border-media` 描边。
 
 ### 深色主题
 
@@ -328,4 +328,20 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 - 可通过 `props`、`variant`、`size`、`className` 扩展时不得复制组件。
 - 新增视觉状态先写入语义 token 或现有组件 variant，再进入页面。
 - 图标按钮必须有可访问名称，卡片支持键盘聚焦和 Enter 打开。
-- 语义变量集中在 `src/design-system/tokens.css`，基础值定义在 `primitives.css`，深色引用定义在 `theme.css`。通用及页面样式由 `styles.css` 承载。开发目录的 `preview.css` 仅随设计系统路由加载。页面不能直接写颜色；主按钮文字、添加按钮边界、弹窗遮罩与各类阴影统一引用语义变量，新增颜色同时提供 sRGB 回退与 Display-P3 值。媒体圆角 `radius-media` 复用 `radius-panel`，同色同用途的变量通过别名引用。
+- 语义变量集中在 `src/design-system/tokens.css`，基础值定义在 `primitives.css`，深色引用定义在 `theme.css`。工作台通过 `dashboard.css` 引入全局和页面样式，快速收藏浮层通过 `capture.css` 仅引入所需样式。两者共用 `shared-controls.css` 的基础样式、按钮和表单控件，工作台专用规则保留在 `styles.css`。开发目录的 `preview.css` 仅随设计系统路由加载。页面不能直接写颜色；主按钮文字、添加按钮边界、弹窗遮罩与各类阴影统一引用语义变量，新增颜色同时提供 sRGB 回退与 Display-P3 值。媒体圆角 `radius-media` 复用 `radius-panel`，同色同用途的变量通过别名引用。
+
+### 0.8.8 简报排版例外
+
+Weekly Digest 刊头和收藏标题使用 Iowan Old Style、Palatino、宋体与系统衬线回退，字重 500。收藏标题 22px，延伸阅读标题 15px，结语 16px。条目正文使用 16px，导读、分组导语和辅助描述使用 14px，均为系统字体，字重 350，中文行高 1.8，英文 1.6。分组标题和日期统计使用 Space Grotesk 14px/400，中文回退系统字体。刊头与正文间距 64px，组间距 96px，分组导语与首项相距 24px。条目标题与正文间距 16px，延伸阅读保留 4px。结语与正文同样排版，有结语时在目录末尾显示「写在最后」。目录条目使用系统字体。标题链接悬停变品牌色并显示下划线。
+
+列表与阅读页沿用工作台画布 `--color-background-canvas`。期刊卡片复用 Card 的面板底色和圆角，阅读页表面使用 `--shadow-surface-border`，分隔线使用 `--color-border-surface`。封面和截图按内容素材保留原色。精选与普通截图使用相同的放大尺寸与圆角。
+
+列表拼贴封面按 [Figma 模板](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=10184-4) 等比缩放，画幅 984 × 600。字标、双图、花饰与纸纹为内容素材。期号专用本地 DINish Bold 700（Fontsource 5.2.1，许可见 public/assets/covers/digest/dinish-OFL.txt），主题、年份与日期沿用 Space Grotesk 500，中文回退系统字体。周刊使用 Weekly Digest 矢量字标（48,32，276×72），日刊使用 [Daily Digest 矢量字标](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=10371-235)（48,32，228×72）。纵排关键词距画布顶部 136px，字距为 0，按各期插画深色印墨的 80% 显示，期号用同色 50%。底栏沿用 `--color-neutral-900`，底栏文字 60%，分隔线 20%。浅深主题保持一致。缺图使用本地插画补位。
+
+列表标题统一使用系统字体和 500 字重，最新一期为 Heading 24px，往期和搜索结果为 Section Heading 18px。最新一期采用通栏刊头，品牌色燕尾 Badge 以点线连接双切口票根，票根内用竖虚线分隔日期与刊别期号，下方并排显示阅读统计与高对比阅读按钮。整卡为一个链接，键盘焦点与悬停时强调入口。卡片宽度不超过 740px 时改为上图下文。往期和搜索结果使用普通卡片。封面画幅统一为 984 × 600，顶部与两侧各留 8px，画面铺满内框。日期与刊别期号（如日报 004、周刊 029）用点线连接，摘要按全文自然换行，超过三行显示省略号，统计与阅读箭头底部对齐。
+
+最新一期打开即已读，票根红点原位镂空打孔，按钮从「开始阅读」切换为「再次阅读」。不展示阅读进度或已读文字。
+
+票根统一使用中性底色，首次打开时下压，180ms 时打孔并弹出圆纸屑，500ms 时静止，780ms 后进入阅读页。已读保留镂空圆孔，再次打开或启用减少动态效果时跳过打孔。
+
+最新一期卡片内边距随容器宽度在 8–16px 之间调整，封面与往期共用圆角和媒体描边。保留刊头点线，阅读按钮上方不加分割线。

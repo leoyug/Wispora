@@ -1,15 +1,22 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { syncDigests } from "@/src/ai/client";
+import { defaultDigestOptions } from "@/src/domain/digestOptions";
+import { lazy, startTransition, Suspense, useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { LibraryPage } from "@/src/features/library/LibraryPage";
-import { SettingsPage } from "@/src/features/settings/SettingsPage";
-import { DigestHistoryPage } from "@/src/features/digest/DigestHistoryPage";
-import { DigestReaderPage } from "@/src/features/digest/DigestReaderPage";
 import { digestRepository } from "@/src/db/digestRepository";
 import { useDigestDate } from "@/src/features/digest/useDigestDate";
 import { digestSeenKey, writeDigestPreference } from "@/src/features/digest/digestPreferences";
 import { useDigestPreferences } from "@/src/features/digest/useDigestPreferences";
 import "@/src/features/digest/digest.css";
+import "@/src/features/digest/weekly.css";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
+
+const SettingsPage = lazy(() => import("@/src/features/settings/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const DigestHistoryPage = lazy(() => import("@/src/features/digest/DigestHistoryPage").then((module) => ({ default: module.DigestHistoryPage })));
+const DigestReaderPage = lazy(() => import("@/src/features/digest/DigestReaderPage").then((module) => ({ default: module.DigestReaderPage })));
+
+const sampleMode = import.meta.env.DEV && new URLSearchParams(location.search).has("digestDemo");
+const SampleDigest = import.meta.env.DEV ? lazy(() => import("@/src/features/digest/sample/SampleDigest")) : null;
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("@/src/features/design-system/DesignSystemPage").then((module) => ({ default: module.DesignSystemPage })))
@@ -20,7 +27,7 @@ export function App() {
   const digestDate = useDigestDate();
   const [route, setRoute] = useState(window.location.hash);
   const preferences = useDigestPreferences();
-  const { frequency, since } = preferences?.schedule ?? {};
+  const { frequency, since, options = defaultDigestOptions } = preferences?.schedule ?? {};
   const latest = useLiveQuery(() => digestRepository.latest(), []);
   const lastPublished = latest?.createdAt ?? 0;
   const digestRoute = /^#(?:digests(?:\/(?:daily|weekly))?|settings\/digest\/(?:daily|weekly))$/.test(route);
@@ -30,21 +37,62 @@ export function App() {
 
   useEffect(() => {
     setDigestError(false);
-    if (!frequency || frequency === "off") return;
+    if (sampleMode || !frequency || frequency === "off") return;
     let current = true;
-    void digestRepository.ensureScheduledDigests(frequency, Date.now(), since)
+    void syncDigests(() => digestRepository.ensureScheduledDigests(frequency, Date.now(), since, options))
       .catch(() => { if (current) setDigestError(true); });
     return () => { current = false; };
-  }, [digestDate, frequency, since, retry]);
+  }, [digestDate, frequency, since, retry, options]);
 
   useEffect(() => {
-    if (digestRoute && hasNewDigest) void writeDigestPreference(digestSeenKey, lastPublished).catch(() => undefined);
+    if (!sampleMode && digestRoute && hasNewDigest) void writeDigestPreference(digestSeenKey, lastPublished).catch(() => undefined);
   }, [digestRoute, hasNewDigest, lastPublished]);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(window.location.hash);
+    let opening: ViewTransition | undefined;
+    const onHashChange = () => {
+      opening?.skipTransition();
+      const next = window.location.hash;
+      if (
+        !next.startsWith("#digest/") ||
+        !document.querySelector(".digest-library-page") ||
+        !document.startViewTransition ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        startTransition(() => setRoute(next));
+        return;
+      }
+
+      const transition = document.startViewTransition(async () => {
+        if (location.hash !== next) return;
+        startTransition(() => setRoute(next));
+        // Wait for both the reader chunk and its IndexedDB query before capture.
+        const ready = () =>
+          document.querySelector(".press-reader") ||
+          (document.querySelector(".digest-reader") && !document.querySelector(".digest-reader [role=status]"));
+        await new Promise<void>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (ready() || location.hash !== next) finish();
+          });
+          const timeout = window.setTimeout(finish, 180);
+          function finish() {
+            clearTimeout(timeout);
+            observer.disconnect();
+            resolve();
+          }
+          observer.observe(document.body, { childList: true, subtree: true });
+        });
+      });
+      opening = transition;
+      void transition.finished.finally(() => {
+        if (opening === transition) opening = undefined;
+      });
+    };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      opening?.skipTransition();
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 
   const openLibrary = () => { window.location.hash = ""; };
@@ -54,12 +102,17 @@ export function App() {
     return <Suspense fallback={null}><DesignSystemPage onBack={openLibrary} currentChapter={designSystemRoute[1]} /></Suspense>;
   }
 
-  if (route.startsWith("#digest/")) {
-    const [path] = route.slice(8).split("?");
-    return <DigestReaderPage id={path ?? ""} />;
+  if (sampleMode && SampleDigest && (digestRoute || route.startsWith("#digest/"))) {
+    const page = <SampleDigest key={route} route={route} />;
+    return <Suspense fallback={null}>{digestRoute ? <LibraryPage digests={page} /> : page}</Suspense>;
   }
 
-  const digests = digestRoute ? <DigestHistoryPage hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
-  if (route === "#settings" || route === "#settings/digest") return <SettingsPage key={route} initialSection={route.endsWith("/digest") ? "digest" : "appearance"} digestFrequency={frequency} />;
+  if (route.startsWith("#digest/")) {
+    const [path] = route.slice(8).split("?");
+    return <DigestReaderPage key={path} id={path ?? ""} />;
+  }
+
+  const digests = digestRoute ? <DigestHistoryPage disabled={frequency === "off"} hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
+  if (route === "#settings" || route === "#settings/digest") return <SettingsPage key={route} initialSection={route.endsWith("/digest") ? "digest" : "appearance"} />;
   return <LibraryPage digests={digests} hasNewDigest={hasNewDigest && !digestRoute} />;
 }

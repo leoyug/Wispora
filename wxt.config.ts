@@ -15,7 +15,7 @@ export default defineConfig({
     version: toManifestVersion(version),
     version_name: version,
     description,
-    permissions: ["activeTab", "scripting", "storage"],
+    permissions: ["activeTab", "scripting", "storage", "alarms"],
     optional_host_permissions: ["http://*/*", "https://*/*"],
     icons: {
       16: "icon/16.png",
@@ -38,6 +38,21 @@ export default defineConfig({
         matches: ["http://*/*", "https://*/*"],
       },
     ],
+  },
+  hooks: {
+    "vite:build:extendConfig"(entries, config) {
+      // Only the dashboard can load shared modules. Injected scripts stay self-contained.
+      if (!entries.some((entry) => entry.name === "dashboard")) return;
+      const output = config.build?.rollupOptions?.output;
+      if (!output || Array.isArray(output)) return;
+      output.codeSplitting = {
+        groups: [
+          { name: "react-runtime", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          { name: "accessibility", test: /[\\/]node_modules[\\/](@react-aria|@react-stately|react-aria|react-stately|react-aria-components)[\\/]/ },
+          { name: "database", test: /[\\/]node_modules[\\/]dexie[\\/]/ },
+        ],
+      };
+    },
   },
   vite: () => ({ plugins: [tailwindcss()] }),
 });

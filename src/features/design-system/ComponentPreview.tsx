@@ -9,7 +9,7 @@ import { ContextMenu } from "@/src/components/ui/ContextMenu";
 import { Dialog, FormDialogHeader, FormDialogFooter, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
 import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
-import { TagInput } from "@/src/components/ui/TagInput";
+import { KeywordInput, TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { Field } from "@/src/components/ui/Field";
@@ -42,6 +42,7 @@ export function ComponentPreview() {
   const [formName, setFormName] = useState("");
   const [dialog, setDialog] = useState<"form" | "confirm" | null>(null);
   const [context, setContext] = useState<{ x: number; y: number } | null>(null);
+  const [keywords, setKeywords] = useState("Design Motion");
   const [favorite, setFavorite] = useState(false);
   const [html, setHtml] = useState("");
   const [enrich, setEnrich] = useState(false);
@@ -71,6 +72,7 @@ export function ComponentPreview() {
       ))}
     </div>
     <TagInput label={t("标签")} tags={tags} options={tagsOptions} onChange={setTags} />
+    <KeywordInput label={t("关注方向")} placeholder={t("留空时自动提炼重点")} defaultValue={keywords} maxLength={300} onChange={setKeywords} />
     <TagInput collections placement="inline" label={t("加入灵感集")} tags={folders} options={tagsOptions} onChange={setFolders} />
     <SelectedTagBar tags={selectedTags} onRemove={(tag) => setSelectedTags((current) => current.filter((item) => item !== tag))} />
     <CompactSearchField aria-label={t("搜索示例")} placeholder={t("搜索标签")} value={query} onChange={setQuery} />
@@ -90,7 +92,7 @@ export function ComponentPreview() {
     </div>
     <p role="status">{t(feedback)}</p>
     {context ? <ContextMenu label={t("菜单示例")} position={context} onClose={closeContext} actions={[{ id: "edit", label: t("编辑名称"), icon: <PencilIcon size={18} />, onAction: () => setFeedback("编辑名称") }, { id: "disabled", label: t("禁用选项"), icon: <PencilIcon size={18} />, disabled: true, onAction: () => undefined }, { id: "delete", label: t("删除"), icon: <TrashIcon size={18} />, separatorBefore: true, danger: true, onAction: () => setDialog("confirm") }]} /> : null}
-    <ConfirmDialog isOpen={dialog === "confirm"} title={t("删除示例？")} description={t("此操作只演示组件，不会修改收藏库。")} onClose={() => setDialog(null)} onConfirm={() => setFeedback("操作已完成")} />
+    <ConfirmDialog pendingLabel={t("删除中…")} isOpen={dialog === "confirm"} title={t("删除示例？")} description={t("此操作只演示组件，不会修改收藏库。")} onClose={() => setDialog(null)} onConfirm={() => setFeedback("操作已完成")} />
     <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon={<PencilIcon size={20} />} closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
     <h3>{t("图标、封面与标签展开")}</h3>
     <div className="component-row preview-favorite"><FavoriteButton isFavorite={favorite} onToggle={() => setFavorite((value) => !value)} showLabel /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} variant="avatar" /><SiteIcon item={{ url: "" }} /></div>

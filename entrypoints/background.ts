@@ -1,3 +1,6 @@
+import { digestAlarm, runDigestCycle } from "@/src/ai/digestRunner";
+import { digestScheduleKey } from "@/src/features/digest/digestPreferences";
+import { previewDigest } from "@/src/ai/digestService";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
 import { endpointPermissionPattern, getAiSettings, getAiTestCredentials, hardenAiCredentialStorage } from "@/src/ai/config";
 import { drainUnusedHostPermissions, hostPermissionPort, saveAiSettingsWithPermission, withHostPermissionUse } from "@/src/ai/hostPermissions";
@@ -184,15 +187,32 @@ async function captureRemoteBatch(request: Extract<ExtensionRequest, { type: "ca
 }
 
 export default defineBackground(() => {
+  const initialized = inspirationRepository.initialize();
   void Promise.all([
     hardenAiCredentialStorage(),
-    inspirationRepository.initialize(),
+    initialized,
     inspirationRepository.recoverInterruptedCaptureTasks(),
     inspirationRepository.recoverInterruptedAiTasks(),
   ]).then(() => processAiQueue()).catch((error) => console.error("Wispora 初始化失败", error));
 
   const cleanHostPermissions = () => { void drainUnusedHostPermissions().catch(() => undefined); };
   const runHostOperation = <T>(operation: () => Promise<T>) => withHostPermissionUse(operation).finally(cleanHostPermissions);
+  let queue = Promise.resolve();
+  const retries = new Set<string>();
+  function syncDigests(id?: string) {
+    if (id && retries.has(id)) return Promise.resolve(false);
+    if (id) retries.add(id);
+    const task = queue.then(() => initialized).then(() => runHostOperation(() => runDigestCycle(id)));
+    queue = task.catch(() => undefined);
+    return task.then(() => true).finally(() => { if (id) retries.delete(id); });
+  }
+  const wakeDigests = () => { void syncDigests().catch(() => undefined); };
+  browser.runtime.onStartup.addListener(wakeDigests);
+  browser.runtime.onInstalled.addListener(wakeDigests);
+  browser.alarms.onAlarm.addListener(alarm => { if (alarm.name === digestAlarm) wakeDigests(); });
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && digestScheduleKey in changes) wakeDigests();
+  });
   browser.runtime.onStartup.addListener(cleanHostPermissions);
   browser.runtime.onInstalled.addListener(cleanHostPermissions);
   browser.permissions.onAdded.addListener(cleanHostPermissions);
@@ -248,6 +268,9 @@ export default defineBackground(() => {
     if (request.type === "capture:retry") return retryCurrentPage(request, sender.tab);
     if (request.type === "capture:remote") return runHostOperation(() => captureRemotePage(request));
     if (request.type === "capture:remote-batch") return runHostOperation(() => captureRemoteBatch(request));
+    if (request.type === "ai:digest:sync") return syncDigests();
+    if (request.type === "ai:digest:retry" && typeof request.id === "string") return syncDigests(request.id);
+    if (request.type === "ai:digest:preview") return runHostOperation(() => previewDigest(request.confirmation, () => inspirationRepository.listLibraryItems())).catch(() => null);
     if (request.type === "ai:config:get") return getAiSettings();
     if (request.type === "ai:config:save") {
       return runHostOperation(() => saveAiSettingsWithPermission(request.settings)).then((settings) => {

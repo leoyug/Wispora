@@ -1,3 +1,4 @@
+import { mediaCatalogSchema } from "./mediaCapabilities";
 import type { AiSettings, AiSettingsView, ApiKeyStorage } from "./types";
 import { excludedHosts, preferenceSchema, validatePreferences } from "./preferences";
 import { inferProvider, isAiProviderId } from "./presets";
@@ -38,7 +39,8 @@ function cleanSettings(value: Partial<AiSettings> | undefined): AiSettings {
   const provider = isAiProviderId(value?.provider)
     ? value.provider
     : inferProvider(endpoint);
-  return { ...(value?.preferences ? { preferences: preferenceSchema.parse(value.preferences) } : {}), enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
+  const media = mediaCatalogSchema.safeParse(value?.media).data;
+  return { ...(media?.endpoint === endpoint ? { media } : {}), ...(value?.preferences ? { preferences: preferenceSchema.parse(value.preferences) } : {}), enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
 }
 
 export async function getAiSettings(): Promise<AiSettingsView> {
@@ -77,6 +79,13 @@ async function readCredential(stored: Record<string, unknown>) {
   const credential = value as ScopedKey | undefined;
   const apiKey = typeof credential?.apiKey === "string" && canReuseAiKey(credential, settings) ? credential.apiKey : "";
   return { settings, apiKey };
+}
+
+/** For independent features. The caller must verify its own grant before sending. */
+export async function getDigestCredentials() {
+  const credential = await getStoredCredential();
+  validateEndpoint(credential.settings);
+  return credential.settings.model && (credential.apiKey || isLocalProvider(credential.settings.provider)) ? credential : null;
 }
 
 export async function getAiCredentials(): Promise<{ settings: AiSettings; apiKey: string } | null> {
