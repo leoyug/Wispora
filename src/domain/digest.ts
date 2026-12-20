@@ -1,8 +1,11 @@
+import { matchPast, type DigestConnection } from "./digestConnections";
 import type { CoverData, LibraryItem, SavedItemKind } from "./inspiration";
 
 export type DigestKind = "daily" | "weekly";
 export interface DigestEntry {
   id: string;
+  duplicateIds?: string[];
+  connection?: DigestConnection;
   kind: SavedItemKind;
   title: string;
   url: string;
@@ -16,6 +19,9 @@ export interface DigestEntry {
   createdAt: number;
 }
 export interface ContentDigest {
+  generatedCover?: string;
+  coverStyle?: "collage"|"art";
+  editorial?: import("./digestEdition").Editorial;
   id: string;
   kind: DigestKind;
   periodStart: number;
@@ -27,6 +33,17 @@ export interface ContentDigest {
   retrospective: DigestEntry[];
   createdAt: number;
   readAt?: number;
+}
+
+// Repository order is newest first. Number the full history before applying search.
+export function digestIssueNumbers(history: readonly Pick<ContentDigest, "id" | "kind">[]) {
+  const counts: Record<DigestKind, number> = { daily: 0, weekly: 0 };
+  const numbers = new Map<string, number>();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const { id, kind } = history[i]!;
+    numbers.set(id, ++counts[kind]);
+  }
+  return numbers;
 }
 
 export function localDateKey(timestamp: number) {
@@ -55,12 +72,13 @@ export function safeDigestUrl(url: string) {
 }
 function summarize(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= 180) return clean;
-  const excerpt = clean.slice(0, 180);
-  const boundary = Math.max(excerpt.lastIndexOf("。"), excerpt.lastIndexOf("！"), excerpt.lastIndexOf("？"));
+  const limit = /[一-鿿]/u.test(clean) ? 240 : 480;
+  if (clean.length <= limit) return clean;
+  const excerpt = clean.slice(0, limit);
+  const boundary = Math.max(excerpt.lastIndexOf("。"), excerpt.lastIndexOf("！"), excerpt.lastIndexOf("？"), excerpt.lastIndexOf(". "), excerpt.lastIndexOf("! "), excerpt.lastIndexOf("? "));
   return boundary >= 60 ? excerpt.slice(0, boundary + 1) : `${excerpt.trimEnd()}…`;
 }
-function snapshot(item: LibraryItem): DigestEntry {
+export function snapshotDigestEntry(item: LibraryItem): DigestEntry {
   return {
     id: item.id, kind: item.kind, title: item.title, url: item.url, siteHost: item.siteHost,
     description: summarize(item.description), tags: [...item.tags], cover: { ...item.cover },
@@ -69,29 +87,50 @@ function snapshot(item: LibraryItem): DigestEntry {
   };
 }
 
-export function buildDigest(kind: DigestKind, periodStart: number, items: LibraryItem[], now = Date.now(), includeRetrospective = kind === "weekly"): ContentDigest {
+export function rankDigestEntries<T extends Pick<DigestEntry, "id" | "title" | "tags">>(current: T[], focus: string) {
+  if (!focus.trim()) return current;
+  const terms = [...new Set(focus.toLowerCase().split(/[\s,，、]+/).filter(Boolean))];
+  const scores = new Map(current.map(entry => {
+    const text = [entry.title, ...entry.tags].join(" ").toLowerCase();
+    return [entry.id, terms.filter(term => text.includes(term)).length];
+  }));
+  return current.sort((a,b) => scores.get(b.id)! - scores.get(a.id)!);
+}
+
+export function buildDigest(kind: DigestKind, periodStart: number, items: LibraryItem[], now = Date.now(), includeRetrospective = kind === "weekly", selection: { focus?: string; previewLimit?: number } = {}): ContentDigest {
   const period = digestPeriod(kind, periodStart);
   const active = items.filter((item) => !item.archivedAt && safeDigestUrl(item.url));
-  const current = active.filter((item) => item.createdAt >= period.start && item.createdAt < period.end)
+  const candidates = active.filter((item) => item.createdAt >= period.start && item.createdAt < period.end)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-  const currentUrls = new Set(current.map((item) => item.canonicalUrl));
-  const old = includeRetrospective ? active.filter((item) => item.createdAt < period.start && !currentUrls.has(item.canonicalUrl))
-    .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.createdAt - a.createdAt || a.id.localeCompare(b.id)) : [];
-  const retrospective: LibraryItem[] = [];
-  const seen = new Set<string>();
-  for (const item of old) {
-    if (seen.has(item.canonicalUrl)) continue;
-    retrospective.push(item); seen.add(item.canonicalUrl);
-    if (retrospective.length === 3) break;
+  const current: LibraryItem[] = [];
+  const currentUrls = new Set<string>();
+  const duplicates = new Map<string, string[]>();
+  for (const item of candidates) {
+    if (currentUrls.has(item.canonicalUrl)) {
+      const ids = duplicates.get(item.canonicalUrl) ?? [];
+      ids.push(item.id);
+      duplicates.set(item.canonicalUrl, ids);
+    } else {
+      currentUrls.add(item.canonicalUrl);
+      current.push(item);
+    }
   }
+  const focus = selection.focus ?? "";
+  if (selection.previewLimit) {
+    rankDigestEntries(current, focus);
+    current.splice(selection.previewLimit);
+  }
+  const retrospective = includeRetrospective && current.length ? matchPast(current,
+    active.filter(item => item.createdAt < period.start && !currentUrls.has(item.canonicalUrl)),
+    focus, !!selection.previewLimit).map(({entry,connection}) => ({...snapshotDigestEntry(entry),connection})) : [];
   const topics = new Map<string, number>();
   for (const item of current) for (const tag of new Set(item.tags)) topics.set(tag, (topics.get(tag) ?? 0) + 1);
   const themes = [...topics].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2).map(([name]) => name);
   const title = themes.length ? `${themes.join("与")}的新发现` : kind === "daily" ? "这一天收藏的灵感" : "这一周，值得留住的灵感";
   const subject = kind === "daily" ? "这一天" : "这一周";
   const introduction = current.length
-    ? `${subject}新增了 ${current.length} 条收藏${themes.length ? `，内容围绕${themes.join("、")}展开` : ""}。按网站、文章与关注源整理，方便继续阅读与探索。${retrospective.length ? `最后还有 ${retrospective.length} 条过往收藏，值得再看一遍。` : ""}`
+    ? `${subject}新增了 ${current.length} 条收藏${themes.length ? `，内容围绕${themes.join("、")}展开` : ""}。按网站、文章与关注源整理，方便继续阅读与探索。${retrospective.length ? `本期关联了 ${retrospective.length} 条过往收藏。` : ""}`
     : `${subject}还没有新增收藏。${retrospective.length ? `这次回顾 ${retrospective.length} 条过往收藏，从已有灵感中重新出发。` : "遇到喜欢的内容时，先把链接留在库里。"}`;
   return { id: digestId(kind, period.start), kind, periodStart: period.start, periodEnd: period.end, title, introduction,
-    author: "Leo", entries: current.map(snapshot), retrospective: retrospective.map(snapshot), createdAt: now };
+    author: "Leo", entries: current.map(item => ({ ...snapshotDigestEntry(item), duplicateIds: duplicates.get(item.canonicalUrl) })), retrospective, createdAt: now };
 }

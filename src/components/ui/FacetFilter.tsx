@@ -28,13 +28,25 @@ interface FacetFilterProps {
   disallowEmptySelection?: boolean;
 }
 
-export function FacetFilter({ label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover", disallowEmptySelection = false }: FacetFilterProps) {
+// Keep the query mounted with the trigger, even while the popover is closed.
+export function useFacetSearch<T extends { label: string }>(options: readonly T[], label: string, searchPlaceholder?: string) {
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const visibleOptions = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     return normalized ? options.filter((option) => option.label.toLocaleLowerCase().includes(normalized)) : options;
   }, [options, query]);
+
+  const searchField = searchPlaceholder ? (
+    <CompactSearchField className="facet-filter-search" value={query} onChange={setQuery} aria-label={tf("搜索{name}", { name: label })} placeholder={searchPlaceholder} clearLabel={tf("清除{name}搜索", { name: label })} inputRef={searchInputRef} iconSize={15} />
+  ) : null;
+  return { query, visibleOptions, searchField, searchInputRef };
+}
+
+export function FacetFilter({ label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover", disallowEmptySelection = false }: FacetFilterProps) {
+  const { query, visibleOptions, searchField, searchInputRef } = useFacetSearch(
+    options, label, searchable ? t(searchPlaceholder) : undefined,
+  );
 
   const toggleOption = (id: string) => {
     const removing = selectedValues.includes(id);
@@ -67,9 +79,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
       </Button>}
       <Popover className={select ? "popover-surface facet-filter-popover facet-select-popover" : "popover-surface facet-filter-popover"} placement={select ? "bottom end" : "bottom start"} offset={select ? 6 : 8} UNSTABLE_portalContainer={portalContainer ?? undefined}>
         <Dialog className="facet-filter-dialog" aria-label={select ? label : tf("筛选{name}", { name: label })}>
-          {searchable ? (
-            <CompactSearchField className="facet-filter-search" value={query} onChange={setQuery} aria-label={tf("搜索{name}", { name: label })} placeholder={t(searchPlaceholder)} clearLabel={tf("清除{name}搜索", { name: label })} inputRef={searchInputRef} iconSize={15} />
-          ) : null}
+          {searchField}
           <div className="facet-filter-options">
             {visibleOptions.map((option) => (
               <FacetFilterOption key={option.id} label={<OptionMatch text={option.label} query={query.trim()} />} count={option.count} isDisabled={disallowEmptySelection && selectedValues.length === 1 && selectedValues.includes(option.id) || option.disabled && !selectedValues.includes(option.id)} isSelected={selectedValues.includes(option.id)} onChange={() => toggleOption(option.id)} />

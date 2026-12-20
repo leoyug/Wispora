@@ -11,6 +11,7 @@ interface ConfirmDialogProps {
   embedded?: boolean;
   variant?: "danger" | "primary";
   confirmLabel?: string;
+  pendingLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "删除",
+  pendingLabel,
   cancelLabel = "取消",
   onConfirm,
   onClose,
@@ -55,7 +57,7 @@ export function ConfirmDialog({
           {t(cancelLabel)}
         </Button>
         <Button variant={variant} isDisabled={isPending} onPress={() => void confirm()}>
-          {isPending ? (variant === "danger" ? t("删除中…") : t("正在保存")) : t(confirmLabel)}
+          {isPending ? pendingLabel ?? (variant === "danger" ? t("删除中…") : t("正在保存")) : t(confirmLabel)}
         </Button>
       </div>
     </>

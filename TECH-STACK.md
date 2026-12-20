@@ -48,6 +48,8 @@ pnpm + Biome
 | 端到端测试 | Playwright | 加载真实 MV3 扩展并验证完整流程 |
 | 工具链 | pnpm + Biome | 依赖管理、格式化和静态检查 |
 
+工作台按路由加载设置、简报列表和阅读页。切换时用 React 过渡保留当前界面，进入阅读页时等待页面模块和本地期刊就绪，视图过渡最多等待 180 毫秒。生产构建只对工作台拆分 React 运行时、无障碍控件依赖和 Dexie。快速收藏浮层保持单脚本注入，Shadow DOM 内的样式入口不扫描工作台工具类。
+
 WXT 官方支持 React、Vue、Svelte 和 Solid，能为不同浏览器生成扩展，并提供文件式入口。对当前项目而言，它比直接维护 Manifest 和多个 Vite 入口更简单。Intent UI 面向 React、使用 Tailwind CSS v4，并通过 shadcn registry 将组件源码复制进项目；因此它可以运行在 WXT 的 React 入口中，不依赖 Next.js 或服务端能力。
 
 参考：[WXT](https://wxt.dev/)、[WXT 前端框架支持](https://wxt.dev/guide/essentials/frontend-frameworks.html)、[Chrome Manifest V3](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)、[Intent UI 介绍](https://intentui.com/docs/getting-started/introduction)、[Intent UI 安装](https://intentui.com/docs/getting-started/installation)
@@ -205,9 +207,11 @@ V1 建议权限：
 
 ```json
 {
-  "permissions": ["activeTab", "scripting", "storage"]
+  "permissions": ["activeTab", "scripting", "storage", "alarms"]
 }
 ```
+
+`alarms` 用于按本地日历唤醒简报任务，浏览器启动时重建计划并补齐已结束的刊期。
 
 `activeTab` 在用户主动点击扩展时才临时授予当前页面访问权，可避免 V1 直接申请 `<all_urls>`。Manifest 另声明 `https://*/*` 为可选 Host Permission，但不会在安装时授予；手动补全和 AI Provider 只在用户操作后请求对应单一域名，任务结束或配置失效后撤销。
 

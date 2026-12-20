@@ -62,6 +62,7 @@ import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { t, tf } from "@/src/i18n/ui";
 import "./preview.css";
 
+const dailyPreview = buildDigest("daily", inspirationItems[0]!.createdAt, inspirationItems);
 const digestPreview = buildDigest("weekly", inspirationItems[0]!.createdAt, inspirationItems);
 const previewReadingKey = "wispora.designSystem.readingPosition";
 
@@ -199,7 +200,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const { showToast, showUndoToast, updateToast, clearToasts } = useToast();
   const [activePreviewDestination, setActivePreviewDestination] = useState<"library" | "read-later" | "collections" | "digests">("collections");
   const [previewTags, setPreviewTags] = useState<string[]>(["design"]);
-  const [previewModel, setPreviewModel] = useState("gemini-3.8-flash");
+  const [previewModel, setPreviewModel] = useState("gpt-4.1-mini");
   const [previewSort, setPreviewSort] = useState<"newest" | "oldest">("newest");
   const [previewSwitch, setPreviewSwitch] = useState(true);
   const [previewStorage, setPreviewStorage] = useState<"session" | "local">("session");
@@ -304,7 +305,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 </SettingsRow>
                 <SettingsRow title={t("整理范围")} control={<FacetFilter presentation="select" label={t("整理范围")} disallowEmptySelection selectedValues={previewKinds} onChange={setPreviewKinds} options={[{ id: "website", label: t("网站") }, { id: "article", label: t("文章") }, { id: "follow", label: t("关注源") }]} />} />
                 <SettingsRow title="Endpoint" control={<Field label="Endpoint" defaultValue="https://generativelanguage.googleapis.com/v1beta/openai" />} />
-                <AiModelSelect provider="gemini" value={previewModel} onChange={setPreviewModel} />
+                <AiModelSelect provider="openai" value={previewModel} onChange={setPreviewModel} />
                 <SettingsRow title={t("测试连接")} description={t("发送最小请求，不保存当前表单或 API Key。")} control={<Button variant="quiet" size="sm"><RefreshIcon size={18} aria-hidden="true" />{t("测试连接")}</Button>} />
               </SettingsCard>
               <SelectedTagBar tags={["设计", "React", "动效", "组件库", "可访问性"]} onRemove={() => undefined} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm">{t("清除全部")}</Button></div>} />
@@ -404,10 +405,12 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             />
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="digest" description={t("往期简报与内容卡片共用悬停反馈，封面与正文之间有 0.5px 表面描边。红点表示未读。")}>
+          <PreviewSection activeChapter={activeChapter} chapter="digest" description={t("往期简报使用横版封面，日期与期号之间用点线连接。红点表示未读。")}>
+            <DigestEditionCard number={29} featured digest={digestPreview} href="?digestDemo#digest/29" />
             <div className="digest-edition-grid">
-              <DigestEditionCard digest={digestPreview} href="#design-system" />
-              <DigestEditionCard digest={{ ...digestPreview, readAt: Date.now() }} href="#design-system" />
+              <DigestEditionCard number={28} digest={{ ...dailyPreview, entries: dailyPreview.entries.slice(0, 1) }} href="#design-system" />
+              <DigestEditionCard number={28} digest={{ ...digestPreview, coverStyle: "art" }} href="#design-system" />
+              <DigestEditionCard number={27} digest={{ ...digestPreview, entries: [], retrospective: [], readAt: Date.now() }} href="#design-system" />
             </div>
             <DigestReadingRail preview visible sections={[{ id: "preview-websites", label: t("网站"), entries: digestPreview.entries.slice(0, 3) }, { id: "preview-articles", label: t("文章"), entries: digestPreview.entries.slice(3, 5) }]} activeSectionId="preview-websites" activeAnchorId={digestEntryAnchor("preview-websites", digestPreview.entries[0]!.id)} />
           </PreviewSection>

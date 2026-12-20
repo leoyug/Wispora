@@ -1,6 +1,25 @@
-import { buildDigest, digestId, digestPeriod, type ContentDigest, type DigestKind } from "@/src/domain/digest";
+import {applyLocalPreferences} from "@/src/domain/localEdition"
+import type {DigestOptions as Preferences} from "@/src/domain/digestOptions"
+import {getAppLanguageSnapshot} from "@/src/i18n/language"
+import { localOnlyDigest, generatedCoverSchema, editorialSchema, validDigestSources } from "@/src/domain/digestEdition";
+import type { SavedItemKind } from "@/src/domain/inspiration";
+import { z } from "zod";
+import { buildDigest, digestId, digestPeriod, type ContentDigest, type DigestEntry, type DigestKind } from "@/src/domain/digest";
 import { db, type WisporaDatabase } from "./database";
 import { InspirationRepository } from "./repository";
+
+const editionResult = z.object({
+  title: z.string().trim().min(1).max(300),
+  introduction: z.string().trim().min(1).max(4000),
+  editorial: editorialSchema,
+  generatedCover: generatedCoverSchema.optional(),
+});
+
+interface DigestOptions {
+  kinds?: readonly SavedItemKind[];
+  includePast?: boolean;
+  ai?: boolean;
+}
 
 export class DigestRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
@@ -10,6 +29,13 @@ export class DigestRepository {
   }
   latest() { return this.database.digests.orderBy("createdAt").last(); }
   get(id: string) { return this.database.digests.get(id); }
+  async availableSources(entries: DigestEntry[]) {
+    const rows = await this.database.savedItems.bulkGet(entries.map(entry => entry.id));
+    return new Map(entries.map(({ id }, index) => {
+      const row = rows[index];
+      return [id, !row ? "deleted" : row.archivedAt ? "archived" : "active"] as const;
+    }));
+  }
   async markRead(id: string) {
     await this.database.transaction("rw", this.database.digests, async () => {
       const digest = await this.database.digests.get(id);
@@ -23,30 +49,101 @@ export class DigestRepository {
     if (existing) return existing;
     const items = await new InspirationRepository(this.database).listLibraryItems();
     const digest = buildDigest(kind, start, items);
-    // An atomic snapshot is the only persisted outcome. Interrupted local generation can be retried.
-    return this.database.transaction("rw", this.database.digests, async () => {
-      const saved = await this.get(id);
+    if (!digest.entries.length) throw new Error("Empty digest period");
+    return this.saveNew(digest);
+  }
+
+  private saveNew(digest: ContentDigest, grant?: number) {
+    const { digests, digestJobs } = this.database;
+    return this.database.transaction("rw", digests, digestJobs, async () => {
+      const saved = await this.get(digest.id);
       if (saved) return saved;
-      await this.database.digests.add(digest);
+      await digests.add(digest);
+      if (grant) await digestJobs.add({ id: digest.id, status: "pending", grant });
       return digest;
     });
   }
+
+  jobs() { return this.database.digestJobs.toArray(); }
+
+  discardObsoleteJobs(grant?: number) {
+    return this.database.digestJobs.filter(job=>!grant || job.grant!==grant).delete();
+  }
+
+  async claim(id: string, grant?: number) {
+    const jobs = this.database.digestJobs;
+    return this.database.transaction("rw", jobs, async () => {
+      const job = await jobs.get(id);
+      const now = Date.now();
+      if (!job || (grant !== undefined && job.grant !== grant) || job.status === "failed" || (job.status === "running" && job.expiresAt > now)) return;
+      // A lost response may already have been billed. Only a user can retry it.
+      if (job.status === "running" && job.dispatched) {
+        await jobs.put({ id, grant: job.grant, status: "failed" });
+        return;
+      }
+      const token = crypto.randomUUID();
+      await jobs.put({ id, grant: job.grant, status: "running", token, expiresAt: now + 5 * 60_000 });
+      return token;
+    });
+  }
+
+  async markDispatched(id: string, token: string) {
+    const jobs = this.database.digestJobs;
+    return this.database.transaction("rw", jobs, async () => {
+      const job = await jobs.get(id);
+      if (job?.status !== "running" || job.token !== token || job.dispatched || job.expiresAt <= Date.now()) return false;
+      await jobs.put({ ...job, dispatched: true });
+      return true;
+    });
+  }
+
+  async retry(id: string) {
+    const jobs = this.database.digestJobs;
+    return this.database.transaction("rw", jobs, async () => {
+      const job = await jobs.get(id);
+      if (job?.status !== "failed") return false;
+      await jobs.put({ ...job, status: "pending" });
+      return true;
+    });
+  }
+
+  async finish(id: string, token: string, result: unknown) {
+    const { digests, digestJobs } = this.database;
+    return this.database.transaction("rw", digests, digestJobs, async () => {
+      const job = await digestJobs.get(id);
+      if (job?.status !== "running" || job.token !== token || job.expiresAt <= Date.now()) return false;
+      const edition = await digests.get(id);
+      if (!edition || edition.editorial || result === localOnlyDigest) {
+        await digestJobs.delete(id);
+        return false;
+      }
+      const parsed = editionResult.safeParse(result);
+      if (!parsed.success || !validDigestSources({ ...edition, editorial: parsed.data.editorial })) {
+        await digestJobs.put({ id, grant: job.grant, status: "failed" });
+        return false;
+      }
+      const cited = new Set(parsed.data.editorial.groups.flatMap(group => group.items.map(item => item.related?.entryId)));
+      await digests.update(id, {...parsed.data, retrospective: edition.retrospective.filter(e=>cited.has(e.id))});
+      await digestJobs.delete(id);
+      return true;
+    });
+  }
+
   ensureWeeklyDigests(now = Date.now()) { return this.ensureScheduledDigests("weekly", now); }
 
-  async ensureScheduledDigests(kind: DigestKind, now = Date.now(), since?: number) {
+  async ensureScheduledDigests(kind: DigestKind, now = Date.now(), since?: number, options: DigestOptions | Preferences = {}, automaticSince?: number, english = getAppLanguageSnapshot()==="en-US") {
     const currentStart = digestPeriod(kind, now).start;
     const firstStart = since === undefined ? -Infinity : digestPeriod(kind, since).start;
-    const items = (await new InspirationRepository(this.database).listLibraryItems()).filter((item) => !item.archivedAt);
+    const items = (await new InspirationRepository(this.database).listLibraryItems()).filter((item) => !item.archivedAt && (!options.kinds || options.kinds.includes(item.kind)));
     const completedStarts = new Set(items.filter((item) => item.createdAt >= firstStart && item.createdAt < currentStart).map((item) => digestPeriod(kind, item.createdAt).start));
-    const previousStart = digestPeriod(kind, currentStart - 1).start;
-    if (kind === "weekly" && previousStart >= firstStart && items.some((item) => item.createdAt < currentStart)) completedStarts.add(previousStart);
     const existing = new Set((await this.list(kind)).map((digest) => digest.id));
     for (const start of [...completedStarts].sort((a, b) => b - a)) {
       if (existing.has(digestId(kind, start))) continue;
-      const digest = buildDigest(kind, start, items, now, true);
-      await this.database.transaction("rw", this.database.digests, async () => {
-        if (!await this.get(digest.id)) await this.database.digests.add(digest);
-      });
+      const digest = buildDigest(kind, start, items, now, options.includePast ?? true, {focus: "focus" in options ? options.focus : ""});
+      if (digest.entries.length) await this.saveNew(
+        "style" in options ? applyLocalPreferences(digest,options,english) : digest,
+        options.ai && automaticSince && digest.periodEnd > automaticSince ? automaticSince : undefined,
+      );
     }
   }
 }

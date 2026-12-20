@@ -8,6 +8,7 @@ import { normalizeCoverColors } from "./coverColors";
 export const DATABASE_NAME = "wanderland";
 
 export class WisporaDatabase extends Dexie {
+  digestJobs!: import("dexie").Table<import("@/src/domain/digestEdition").DigestJob, string>;
   digests!: EntityTable<ContentDigest, "id">;
   savedItems!: EntityTable<SavedItem, "id">;
   snapshots!: EntityTable<Snapshot, "id">;
@@ -139,6 +140,7 @@ export class WisporaDatabase extends Dexie {
     this.version(10).upgrade(async (transaction) => {
       await transaction.table("tags").toCollection().modify({ aliases: undefined });
     });
+    this.version(11).stores({ digestJobs: "id,status,expiresAt" });
   }
 }
 

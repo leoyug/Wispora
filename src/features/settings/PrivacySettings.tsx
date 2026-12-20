@@ -88,7 +88,7 @@ function AccessDialog({ access, error, close, refresh }: {
   }
 
   const aiSelected = selected && (inferProvider(selected) !== "custom" || selected === access?.aiOrigin);
-  const aiRestore = t("在「AI 助手」中选择该服务，开启「启用 AI 整理」，点击「保存设置」并允许访问。");
+  const aiRestore = t("在「AI 助手」中开启 AI 整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
   const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全，并在浏览器中允许访问。");
   const aiWarning = t("AI 整理和简报将停止使用此服务。密钥、设置和收藏会保留，已发送的数据无法撤回。");
   const siteWarning = t("Wispora 将停止从这个网站获取标题和封面。已有收藏不受影响。");

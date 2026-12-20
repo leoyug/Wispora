@@ -1,7 +1,16 @@
+import { digestOptions, type DigestOptions } from "@/src/domain/digestOptions";
 import type { DigestKind } from "@/src/domain/digest";
 
 export type DigestFrequency = "off" | DigestKind;
-export type DigestSchedule = { frequency: DigestFrequency; since?: number };
+export type DigestSchedule = {
+  frequency: DigestFrequency;
+  since?: number;
+  options?: DigestOptions;
+  authorization?: string;
+  visionGrant?: string;
+  imageGrant?: string;
+  automaticSince?: number;
+};
 
 export const digestScheduleKey = "wispora.digest.schedule";
 export const digestSeenKey = "wispora.digest.seenThrough";
@@ -47,5 +56,50 @@ export function normalizeDigestSchedule(value: unknown): DigestSchedule {
   const frequency = schedule?.frequency;
   if (frequency !== "off" && frequency !== "daily" && frequency !== "weekly") return { frequency: "weekly" };
   const since = schedule?.since;
-  return { frequency, since: typeof since === "number" && Number.isFinite(since) ? since : undefined };
+  const raw = schedule?.options;
+  const parsed = digestOptions.safeParse(raw);
+  const options = parsed.success ? parsed.data : undefined;
+  // Legacy preview flags and invalid scope defaults never grant permission.
+  const authorization =
+    typeof schedule?.authorization === "string" &&
+    raw?.ai === true &&
+    typeof raw.includePast === "boolean" &&
+    Array.isArray(raw.kinds) &&
+    raw.kinds.length &&
+    raw.kinds.every((kind) => ["website", "article", "follow"].includes(kind))
+      ? schedule.authorization
+      : undefined;
+  if (options && !authorization) Object.assign(options, { ai: false, vision: false, generation: "local" });
+  // Previous versions saved display preferences without consent to send images.
+  const visionGrant =
+    authorization && options?.vision && schedule?.visionGrant === authorization ? authorization : undefined;
+  const imageGrant =
+    authorization &&
+    options?.generation === "ai" &&
+    raw?.imageModel === options.imageModel &&
+    schedule?.imageGrant === JSON.stringify([authorization, options.imageModel])
+      ? schedule.imageGrant
+      : undefined;
+  if (options && !visionGrant) options.vision = false;
+  if (options && !imageGrant) options.generation = "local";
+  const start = schedule?.automaticSince;
+  const automaticSince =
+    authorization &&
+    options?.automatic &&
+    frequency !== "off" &&
+    typeof start === "number" &&
+    Number.isFinite(start) &&
+    start > 0
+      ? start
+      : undefined;
+  if (options && !automaticSince) options.automatic = false;
+  return {
+    frequency,
+    ...(visionGrant ? { visionGrant } : {}),
+    ...(imageGrant ? { imageGrant } : {}),
+    ...(automaticSince ? { automaticSince } : {}),
+    ...(options ? { options } : {}),
+    ...(authorization ? { authorization } : {}),
+    since: typeof since === "number" && Number.isFinite(since) ? since : undefined,
+  };
 }

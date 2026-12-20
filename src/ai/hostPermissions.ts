@@ -95,6 +95,23 @@ export async function revokeAccess(origin: string) {
   });
 }
 
+// Browser settings can remove access without going through the privacy dialog.
+// Recheck after any in-flight save or explicit revocation has released the lock.
+export async function reconcileRemovedAccess(origins: string[]) {
+  if (!origins.length) return;
+  // An exclusive waiter can deadlock nested shared operations across contexts.
+  while (!await navigator.locks.request(lockName, { ifAvailable: true }, async lock => {
+    if (!lock) return false;
+    const { origin, enabled } = await configuredAccess();
+    if (!enabled || !origin || !origins.includes(origin)) return true;
+    if (!await browser.permissions.contains({ origins: [origin] })) await pauseRevokedService(origin);
+    return true;
+  })) {
+    await new Promise<void>(resolve => setTimeout(resolve, 500));
+    await browser.permissions.getAll();
+  }
+}
+
 export function watchAccess(refresh: () => void) {
   const changed = () => refresh();
   browser.permissions.onAdded.addListener(changed);

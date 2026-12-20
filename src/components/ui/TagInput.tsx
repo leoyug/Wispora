@@ -338,3 +338,54 @@ export function TagInput({
     </div>
   );
 }
+
+// Free-form keywords share the tag control without creating library tags.
+export function KeywordInput({ label, placeholder, defaultValue, maxLength, onChange }: {
+  label: string;
+  placeholder: string;
+  defaultValue: string;
+  maxLength: number;
+  onChange: (value: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [committed, setCommitted] = useState(() => [...new Set(defaultValue.split(/[\s,，、]+/).filter(Boolean))]);
+  const publish = (tags: string[], text: string) => {
+    const unique = [...new Set(tags.filter(Boolean))];
+    setCommitted(unique);
+    setQuery(text);
+    onChange([...new Set([...unique, text].filter(Boolean))].join(" "));
+  };
+  const split = (text: string, finish = false) => {
+    const parts = text.split(/[\s,，、]+/);
+    const tail = finish ? "" : parts.pop() ?? "";
+    publish([...committed, ...parts], tail);
+  };
+  return (
+    <div className="tag-input-control" onClick={() => input.current?.focus()}>
+      {committed.map((word) => (
+        <Badge key={word} className="tag-input-chip" removable aria-label={tf("移除关键词 {name}", { name: word })}
+          onPress={() => publish(committed.filter((item) => item !== word), query)}>
+          {word}
+        </Badge>
+      ))}
+      <input ref={input} aria-label={label} placeholder={committed.length ? t("继续添加") : placeholder}
+        maxLength={Math.max(0, maxLength - committed.join(" ").length - Number(!!committed.length))}
+        value={query}
+        onChange={(event) => {
+          if ((event.nativeEvent as InputEvent).isComposing) setQuery(event.target.value);
+          else split(event.target.value);
+        }}
+        onCompositionEnd={(event) => split(event.currentTarget.value)}
+        onBlur={() => { if (query) split(query, true); }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            split(query, true);
+          } else if (event.key === "Backspace" && !query) publish(committed.slice(0, -1), "");
+        }}
+      />
+    </div>
+  );
+}

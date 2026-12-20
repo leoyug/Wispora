@@ -28,9 +28,10 @@ export interface AiProvider {
 }
 
 export type ApiKeyStorage = "local" | "session";
-export type AiProviderId = "openai" | "deepseek" | "gemini" | "qwen" | "moonshot" | "openrouter" | "claude" | "glm" | "siliconflow" | "doubao" | "minimax" | "ollama" | "custom";
+export type AiProviderId = "openai" | "deepseek" | "gemini" | "qwen" | "moonshot" | "openrouter" | "claude" | "glm" | "siliconflow" | "doubao" | "minimax" | "ollama" | "zenmux" | "custom";
 
 export interface AiSettings {
+  media?: { endpoint: string; vision: string[]; images: string[] };
   preferences?: Preferences;
   enabled: boolean;
   provider: AiProviderId;
@@ -52,6 +53,8 @@ export interface AiTaskSummary {
 
 /** Provider-supplied metadata; only id is sent in generation requests. */
 export interface AiModelOption {
+  input?: string[];
+  output?: string[];
   id: string;
   name?: string;
 }

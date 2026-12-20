@@ -30,10 +30,16 @@ export async function fetchModelCatalog(endpoint: string, apiKey: string, timeou
       if (!entry || typeof entry !== "object" || typeof entry.id !== "string") continue;
       const id = entry.id.trim();
       if (!id || id.length > 256) continue;
-      const name = typeof entry.name === "string" ? entry.name.trim().slice(0, 256) : undefined;
+      const display = entry.name ?? entry.display_name;
+      const name = typeof display === "string" ? display.trim().slice(0, 256) : undefined;
+      const input = entry.input_modalities ?? entry.architecture?.input_modalities;
+      const output = entry.output_modalities ?? entry.architecture?.output_modalities;
+      const modalities = Array.isArray(input) && Array.isArray(output)
+        ? { input: input.filter(x => typeof x === "string"), output: output.filter(x => typeof x === "string") }
+        : {};
       const previous = models.get(id);
       models.set(id, {
-        model: name ? { id, name } : previous?.model ?? { id },
+        model: { ...(previous?.model ?? { id }), ...(name ? { name } : {}), ...modalities },
         created: typeof entry.created === "number" && Number.isFinite(entry.created) ? entry.created : previous?.created ?? 0,
       });
     }

@@ -1,3 +1,6 @@
+import { digestScheduleKey, normalizeDigestSchedule } from "@/src/features/digest/digestPreferences";
+import { authorizedDigest } from "./digestAccess";
+import { mediaCatalogSchema } from "./mediaCapabilities";
 import type { AiSettings, AiSettingsView, ApiKeyStorage } from "./types";
 import { excludedHosts, preferenceSchema, validatePreferences } from "./preferences";
 import { inferProvider, isAiProviderId } from "./presets";
@@ -38,7 +41,8 @@ function cleanSettings(value: Partial<AiSettings> | undefined): AiSettings {
   const provider = isAiProviderId(value?.provider)
     ? value.provider
     : inferProvider(endpoint);
-  return { ...(value?.preferences ? { preferences: preferenceSchema.parse(value.preferences) } : {}), enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
+  const media = mediaCatalogSchema.safeParse(value?.media).data;
+  return { ...(media?.endpoint === endpoint ? { media } : {}), ...(value?.preferences ? { preferences: preferenceSchema.parse(value.preferences) } : {}), enabled: value?.enabled === true, provider, endpoint, model, apiKeyStorage };
 }
 
 export async function getAiSettings(): Promise<AiSettingsView> {
@@ -77,6 +81,13 @@ async function readCredential(stored: Record<string, unknown>) {
   const credential = value as ScopedKey | undefined;
   const apiKey = typeof credential?.apiKey === "string" && canReuseAiKey(credential, settings) ? credential.apiKey : "";
   return { settings, apiKey };
+}
+
+/** For independent features. The caller must verify its own grant before sending. */
+export async function getDigestCredentials() {
+  const credential = await getStoredCredential();
+  validateEndpoint(credential.settings);
+  return credential.settings.model && (credential.apiKey || isLocalProvider(credential.settings.provider)) ? credential : null;
 }
 
 export async function getAiCredentials(): Promise<{ settings: AiSettings; apiKey: string } | null> {
@@ -166,18 +177,31 @@ export function endpointPermissionPattern(endpoint: string) {
 
 // Revoking a host must not erase or rotate credentials. A later temporary
 // permission for the same site must not silently resume automatic analysis.
-export async function configuredAccess() {
-  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as StoredSettings | undefined;
-  const { enabled, endpoint } = cleanSettings(stored);
+async function readServiceAccess() {
+  const values = await browser.storage.local.get([SETTINGS_KEY, digestScheduleKey]);
+  const stored = values[SETTINGS_KEY] as StoredSettings | undefined;
+  const settings = cleanSettings(stored);
+  const schedule = normalizeDigestSchedule(values[digestScheduleKey]);
   let origin: string | undefined;
-  try { origin = endpointPermissionPattern(endpoint); }
+  try { origin = endpointPermissionPattern(settings.endpoint); }
   catch { /* An invalid legacy URL cannot identify an authorized host. */ }
-  return { enabled, origin };
+  return { stored, origin, schedule, digest: authorizedDigest(schedule, settings) };
+}
+
+export async function configuredAccess() {
+  const { stored, origin, digest } = await readServiceAccess();
+  return { enabled: stored?.enabled === true || digest, origin };
 }
 
 export async function pauseRevokedService(origin: string) {
-  const stored = (await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as StoredSettings | undefined;
-  if (stored?.enabled && stored.endpoint && endpointPermissionPattern(stored.endpoint) === origin) {
-    await browser.storage.local.set({ [SETTINGS_KEY]: { ...stored, enabled: false } });
+  const access = await readServiceAccess();
+  if (access.origin !== origin) return;
+  const { stored, schedule, digest } = access;
+  const updates: Record<string, unknown> = {};
+  if (stored?.enabled) updates[SETTINGS_KEY] = { ...stored, enabled: false };
+  if (digest) {
+    // Keep editorial preferences and local publication, drop all AI grants together.
+    updates[digestScheduleKey] = normalizeDigestSchedule({ ...schedule, authorization: undefined });
   }
+  if (Object.keys(updates).length) await browser.storage.local.set(updates);
 }
