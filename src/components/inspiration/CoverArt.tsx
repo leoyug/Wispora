@@ -7,7 +7,7 @@ import { useLayoutEffect, useState } from "react";
 // consumer unmounts. Never keep user images in a permanent URL cache.
 const localImages = new WeakMap<Blob, { url: string; users: number }>();
 
-function useLocalImage(blob?: Blob) {
+export function useLocalImage(blob?: Blob) {
   const [current, setCurrent] = useState<{ blob: Blob; url: string }>();
   useLayoutEffect(() => {
     if (!blob) {

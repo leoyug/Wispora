@@ -2,7 +2,8 @@
 .digest-unread-dot { flex: 0 0 auto; display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--color-feedback-error-content); corner-shape: round; }
 .digest-error-row { display: flex; align-items: center; gap: 12px; }
 .digest-edition-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.digest-edition-grid > div { min-width: 0; }
+.digest-edition-grid > div { display: flex; flex-direction: column; min-width: 0; }
+.digest-edition-grid > div > .digest-edition-card { flex: 1; height: auto; }
 .digest-edition-card { height: 100%; overflow: hidden; }
 .digest-edition-card > a { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
 .digest-edition-card > a:focus-visible { outline-offset: -3px; }
@@ -11,7 +12,7 @@
 .digest-edition-copy { position: relative; display: flex; flex-direction: column; flex: 1; padding: 18px; gap: 12px; }
 .digest-edition-copy::before { content: ""; position: absolute; inset: 0 0 auto; height: 0.5px; background: var(--color-border-elevated); pointer-events: none; }
 .digest-edition-date { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--color-content-tertiary); font-family: var(--font-metadata); font-size: var(--text-label); }
-.digest-edition-copy h2 { margin: 0; color: var(--color-content-primary); font-size: var(--text-section-heading); font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
+.digest-edition-copy h2 { margin: 0; font-family: var(--font-system); color: var(--color-content-primary); font-size: var(--text-section-heading); font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
 .digest-edition-copy p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-description); font-size: var(--text-body); line-height: 1.7; color: var(--color-content-tertiary); }
 .digest-edition-meta { margin-top: auto; padding-top: 10px; color: var(--color-content-tertiary); font-size: var(--text-label); line-height: 1.6; }
 .digest-loading { padding: 64px 16px; text-align: center; }
@@ -107,3 +108,5 @@
 }
 .digest-settings .segmented-control { width: 172px; }
 .digest-settings .segmented-option { padding-inline: 4px; font-size: var(--text-control); white-space: nowrap; }
+
+.press-grid .digest-error-row { margin-top: 12px; flex-wrap: wrap; }

@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import tokensCss from "@/src/design-system/tokens.css?inline";
+import captureCss from "@/src/design-system/capture.css?inline";
 import { CapturePanel } from "@/src/features/capture/CapturePanel";
 import { LocaleProvider } from "@/src/components/ui/LocaleProvider";
 import panelCss from "@/src/features/capture/capture-panel.css?inline";
@@ -29,7 +29,7 @@ export default defineUnlistedScript({
       shadow.addEventListener(type, containKeyboardEvent);
     }
     const style = document.createElement("style");
-    style.textContent = `${tokensCss.replaceAll(":root", ":host")}\n${panelCss}`;
+    style.textContent = `${captureCss.replaceAll(":root", ":host")}\n${panelCss}`;
     const container = document.createElement("div");
     container.className = "capture-overlay-root";
     shadow.append(style, container);

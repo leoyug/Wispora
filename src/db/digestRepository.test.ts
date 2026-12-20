@@ -1,3 +1,4 @@
+import { defaultDigestOptions } from "@/src/domain/digestOptions";
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
@@ -98,9 +99,9 @@ it("recovers expired jobs, rejects stale writes and retries invalid citations on
   const digests = new DigestRepository(db);
   const { item } = await repo.createSavedItem({ kind: "article", url: "https://example.com/one" });
   await db.savedItems.update(item.id, { createdAt: date(24) });
-  await digests.ensureScheduledDigests("daily", date(25), undefined, { kinds: ["website"], aiEnabled: true });
+  await digests.ensureScheduledDigests("daily", date(25), undefined, { kinds: ["website"], ai: true });
   expect(await db.digests.count()).toBe(0);
-  const schedule = () => digests.ensureScheduledDigests("daily", date(25), undefined, { includePast: false, aiEnabled: true });
+  const schedule = () => digests.ensureScheduledDigests("daily", date(25), undefined, { includePast: false, ai: true }, date(24));
   await Promise.all([schedule(), schedule()]);
   const local = (await digests.list())[0]!;
   const id = local.id;
@@ -133,5 +134,82 @@ it("recovers expired jobs, rejects stale writes and retries invalid citations on
   expect(await digests.list()).toMatchObject([{ id, readAt, ...result([entry]) }]);
   expect(await digests.retry(id)).toBe(false);
   expect(await db.digestJobs.count()).toBe(0);
+  db.close();
+});
+
+it("keeps the saved cover when scheduled preferences change", async () => {
+  const db = database();
+  const { item } = await new InspirationRepository(db).createSavedItem({ kind: "article", url: "https://example.com/one" });
+  await db.savedItems.update(item.id, { createdAt: date(24) });
+  const repository = new DigestRepository(db);
+  await repository.ensureScheduledDigests("daily", date(25), undefined, {
+    ...defaultDigestOptions, style: "art", language: "en", kinds: ["article"], includePast: false,
+  });
+  await repository.ensureScheduledDigests("daily", date(25), undefined, defaultDigestOptions);
+  expect((await db.digests.toArray()).map(issue => issue.coverStyle)).toEqual(["art"]);
+  expect(await db.digestJobs.count()).toBe(0);
+  db.close();
+});
+
+describe("digest connections", () => {
+  it("ranks focus and shared concepts above recency and unrelated favorites", () => {
+    const recent = item("current", 23, { title: "Design systems", tags: ["CSS", "排版"] });
+    const rows = [
+      recent,
+      item("favorite", 19, { title: "Cooking", tags: ["Food"], isFavorite: true }),
+      item("new", 20, { title: "Styles", tags: ["css"] }),
+      item("older", 1, { title: "中文排版", tags: ["排版"] }),
+      item("archived", 10, { tags: ["排版"], archivedAt: date(11) }),
+      item("duplicate", 8, { tags: ["排版"], canonicalUrl: recent.canonicalUrl, isFavorite:true }),
+    ];
+    const edition = buildDigest("weekly",date(23),rows,Date.now(),true,{focus:"排版"});
+    expect(edition.retrospective).toMatchObject([{id:"older",connection:{currentId:"current",via:"focus",term:"排版"}}]);
+    expect(buildDigest("weekly",date(23),rows,Date.now(),false).retrospective).toEqual([]);
+    expect(buildDigest("weekly",date(23),rows.slice(0,2)).retrospective).toEqual([]);
+  });
+
+  it("matches bilingual titles without tags and only links entries included in the preview", async () => {
+    const rows = [item("a", 23, {title:"Animation",tags:[]}),item("b",23,{title:"Typography 排版",tags:[]}),
+      item("c",19,{title:"Animation guide",tags:[],isFavorite:true}),item("d",18,{title:"Typography layouts",tags:[]})];
+    const edition=buildDigest("daily",date(23),rows,Date.now(),true,{focus:"排版",previewLimit:1});
+    expect(edition.retrospective).toMatchObject([{id:"d",connection:{currentId:"b",via:"title"}}]);
+    const {readingGroups}=await import("@/src/features/digest/editionView");
+    const story=readingGroups(edition)[0]!.items[0]!;
+    expect(story.related?.reason).toContain("Typography");
+    expect(story.related?.entry.savedDate).toBe("2026.09.18");
+  });
+});
+
+it("keeps snapshot text while distinguishing live, archived and deleted original saves", async () => {
+  const db = database();
+  const repo = new InspirationRepository(db);
+  const digests = new DigestRepository(db);
+  const { item } = await repo.createSavedItem({ kind: "website", title: "Original", url: "https://example.com/grid" });
+  const digest = await digests.generate("daily", item.createdAt);
+  const state = async () => (await digests.availableSources(digest.entries)).get(item.id);
+  expect(await state()).toBe("active");
+  await repo.setArchived(item.id, true);
+  expect(await state()).toBe("archived");
+  await db.savedItems.delete(item.id);
+  expect(await state()).toBe("deleted");
+  expect((await digests.get(digest.id))?.entries[0]?.title).toBe("Original");
+});
+
+it("requires explicit retry after shutdown with a potentially billed request", async () => {
+  const db = database();
+  const repo = new DigestRepository(db);
+  const id = "interrupted";
+  await db.digestJobs.put({ id, status: "pending", grant: 1 });
+  const token = (await repo.claim(id, 1))!;
+  expect(await repo.markDispatched(id, "stale")).toBe(false);
+  expect(await repo.markDispatched(id, token)).toBe(true);
+  expect(await repo.markDispatched(id, token)).toBe(false);
+  db.close();
+  await db.open();
+  await db.digestJobs.update(id, job => { if (job.status === "running") job.expiresAt = 0; });
+  expect(await repo.claim(id, 1)).toBeUndefined();
+  expect(await repo.jobs()).toEqual([{ id, status: "failed", grant: 1 }]);
+  expect(await repo.retry(id)).toBe(true);
+  expect(await repo.claim(id, 1)).toBeTruthy();
   db.close();
 });

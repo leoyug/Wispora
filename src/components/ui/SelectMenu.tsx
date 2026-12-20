@@ -1,6 +1,9 @@
 import { CheckIcon, ChevronDownIcon } from "@/src/components/ui/icons";
-import type { ReactNode } from "react";
-import { Button, ListBox, ListBoxItem, Popover, Select, SelectValue } from "react-aria-components";
+import { useState, type ReactNode } from "react";
+import { useFacetSearch } from "./FacetFilter";
+import { OptionMatch } from "./OptionMatch";
+import { t } from "@/src/i18n/ui";
+import { FieldInputContext, Dialog, DialogTrigger, Button, ListBox, ListBoxItem, Popover, Select, SelectValue } from "react-aria-components";
 import { cn } from "@/src/lib/cn";
 
 interface SelectMenuOption<T extends string> {
@@ -17,11 +20,41 @@ interface SelectMenuProps<T extends string> {
   onChange: (value: T) => void;
   icon?: ReactNode;
   className?: string;
+  searchPlaceholder?: string;
   variant?: "default" | "visual";
 }
 
-export function SelectMenu<T extends string>({ label, value, options, onChange, icon, className, variant = "default" }: SelectMenuProps<T>) {
+export function SelectMenu<T extends string>({ label, value, options, onChange, icon, className, searchPlaceholder, variant = "default" }: SelectMenuProps<T>) {
   const selected = options.find((option) => option.value === value);
+  const { query, visibleOptions, searchField } = useFacetSearch(options, label, searchPlaceholder);
+  const [open, setOpen] = useState(false);
+  if (searchPlaceholder) {
+    return <FieldInputContext.Provider value={null}><div className={cn("select-menu", className)}>
+      <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+        <Button className="toolbar-trigger select-menu-trigger" aria-label={label + " · " + (selected?.label ?? value)}>
+          <span>{selected?.label ?? value}</span>
+          <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
+        </Button>
+        <Popover className="popover-surface facet-filter-popover searchable-select" placement="bottom end" offset={6}>
+          <Dialog className="facet-filter-dialog" aria-label={label}>
+            {searchField}
+              <ListBox className="select-menu-list" aria-label={label} selectionMode="single"
+                selectedKeys={[value]} items={visibleOptions} disallowEmptySelection onSelectionChange={keys => {
+                  if (keys === "all" || !keys.size) return;
+                  const key = [...keys][0];
+                  onChange(String(key) as T);
+                  setOpen(false);
+                }} renderEmptyState={() => <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}>
+                {option => <ListBoxItem id={option.value} className="select-menu-option" textValue={option.label}>
+                  <span className="select-menu-option-label"><OptionMatch text={option.label} query={query.trim()} /></span>
+                  <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
+                </ListBoxItem>}
+              </ListBox>
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
+    </div></FieldInputContext.Provider>;
+  }
   return (
     <Select className={cn("select-menu", className)} aria-label={label} selectedKey={value} onSelectionChange={(key) => key !== null && onChange(String(key) as T)}>
       <Button className="toolbar-trigger select-menu-trigger" aria-label={label}>

@@ -1,0 +1,836 @@
+[
+  {
+    "number": 29,
+    "title": "From a blank canvas to the first mark.",
+    "intro": "Where do you begin when the page is empty? This week we follow a line from the edge of a drawing board into code, type and colour.",
+    "closing": "Next time the canvas feels too big, start with one circle. Give it a colour, then teach it to follow your hand.",
+    "date": "12 月 14 日 – 20 日",
+    "groups": [
+      {
+        "title": "The first move",
+        "intro": "Paper puts the tools at the edges. Spline opens with a finished scene. Each gives you a different clue about where to start.",
+        "items": [
+          {
+            "id": "w24",
+            "name": "Paper",
+            "url": "paper.design",
+            "image": "a0",
+            "level": "feature",
+            "comment": "Paper is a design canvas for arranging type, images and interface elements. I like the narrow toolbars at either edge. Drop a single photo in the middle and you already have the beginnings of a page.",
+            "related": false
+          },
+          {
+            "id": "w25",
+            "name": "Spline",
+            "url": "spline.design",
+            "image": "a5",
+            "level": "feature",
+            "comment": "Spline lets you build interactive 3D scenes in a browser. I’d start with an existing scene and move a single light. Watch how the same sphere can look like plastic one moment and metal the next.",
+            "related": false
+          },
+          {
+            "id": "w26",
+            "name": "Notion",
+            "url": "notion.com",
+            "image": "a11",
+            "level": "compact",
+            "comment": "Notion brings notes, tables and boards together in a project workspace. My favourite way to start a shared template is with a question that the next person can answer immediately.",
+            "related": false
+          },
+          {
+            "id": "w27",
+            "name": "Linear",
+            "url": "linear.app",
+            "image": "a1",
+            "level": "compact",
+            "comment": "Linear tracks issues, assignments and releases. The part I’d borrow is the issue list. Start each title with a verb and a quick scan tells you what to do next.",
+            "related": false
+          },
+          {
+            "id": "w28",
+            "name": "Excalidraw",
+            "url": "excalidraw.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Excalidraw is a whiteboard for sketching flows and rough interfaces. I prefer it for early reviews because a slightly wobbly line feels easy to redraw.",
+            "related": false
+          },
+          {
+            "id": "w29",
+            "name": "tldraw",
+            "url": "www.tldraw.com",
+            "image": "",
+            "level": "brief",
+            "comment": "tldraw gives a team a shared canvas for mapping ideas. On a call, I’d much rather slide two boxes into place than explain their positions out loud.",
+            "related": false
+          },
+          {
+            "id": "w30",
+            "name": "FigJam",
+            "url": "www.figma.com/figjam/",
+            "image": "",
+            "level": "brief",
+            "comment": "FigJam combines sticky notes, voting and diagrams. I like starting a workshop with one note per person so everyone has a thought on the board before discussion starts.",
+            "related": false
+          },
+          {
+            "id": "w31",
+            "name": "Recognition Rather Than Recall",
+            "url": "www.nngroup.com/articles/recognition-and-recall/",
+            "image": "",
+            "level": "source",
+            "comment": "A look at why visible options are easier to use than remembered commands. Recent searches are a good place to try the idea.",
+            "related": false
+          },
+          {
+            "id": "w32",
+            "name": "Progressive Disclosure",
+            "url": "www.nngroup.com/articles/progressive-disclosure/",
+            "image": "",
+            "level": "source",
+            "comment": "This article explains when to reveal advanced controls. I’d keep it handy when trimming a crowded settings page.",
+            "related": false
+          },
+          {
+            "id": "w33",
+            "name": "Usability 101",
+            "url": "www.nngroup.com/articles/usability-101-introduction-to-usability/",
+            "image": "",
+            "level": "source",
+            "comment": "A primer on planning tasks and observing people using a product. My favourite exercise is to hold back the first hint and see where someone pauses.",
+            "related": false
+          },
+          {
+            "id": "w34",
+            "name": "Maggie Appleton",
+            "url": "maggieappleton.com",
+            "image": "",
+            "level": "source",
+            "comment": "Maggie Appleton illustrates essays on digital gardens and tools for thought. I come back for the drawings that make an abstract idea concrete.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "Space for a headline",
+        "intro": "Shrink each page to phone width and notice which words you read first. The space around a headline can matter as much as its size.",
+        "items": [
+          {
+            "id": "w35",
+            "name": "Readymag",
+            "url": "readymag.com",
+            "image": "a4",
+            "level": "feature",
+            "comment": "Readymag is a visual website builder for portfolios and digital magazines. Its homepage mixes oversized letters, photos and scraps of paper. I like the quiet patch in the middle where a single line still gets your full attention.",
+            "related": false
+          },
+          {
+            "id": "w36",
+            "name": "Framer",
+            "url": "framer.com",
+            "image": "a3",
+            "level": "compact",
+            "comment": "Framer lets you design and publish responsive sites from a visual canvas. A sliver of blue light peeks out below the headline. Next to Readymag’s busy opening, I like how little it takes here to invite a scroll.",
+            "related": true
+          },
+          {
+            "id": "w37",
+            "name": "Vercel",
+            "url": "vercel.com",
+            "image": "a9",
+            "level": "compact",
+            "comment": "Vercel hosts web projects and creates previews for changes. My favourite use is opening a preview on my phone to see exactly where a long headline breaks.",
+            "related": false
+          },
+          {
+            "id": "w38",
+            "name": "Land-book",
+            "url": "land-book.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Land-book groups web designs by site type. I like comparing a few studios side by side to see whether they lead with a client, a product or a problem.",
+            "related": false
+          },
+          {
+            "id": "w39",
+            "name": "Godly",
+            "url": "godly.website",
+            "image": "",
+            "level": "brief",
+            "comment": "Godly collects expressive sites with unusual interactions. Before borrowing a motion idea, I like to check what the page communicates while the pointer is still.",
+            "related": false
+          },
+          {
+            "id": "w40",
+            "name": "Siteinspire",
+            "url": "www.siteinspire.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Siteinspire filters sites by style, subject and type. Combining those filters is my quickest route to a small set of minimalist architecture portfolios.",
+            "related": false
+          },
+          {
+            "id": "w41",
+            "name": "One Page Love",
+            "url": "onepagelove.com",
+            "image": "",
+            "level": "brief",
+            "comment": "One Page Love collects single-page sites. It’s a good place to trace a product pitch from opening line to purchase, especially where the price first appears.",
+            "related": false
+          },
+          {
+            "id": "w42",
+            "name": "How Users Read on the Web",
+            "url": "www.nngroup.com/articles/how-users-read-on-the-web/",
+            "image": "",
+            "level": "source",
+            "comment": "A study of how people scan web pages. Try reading just the headings before revising the copy.",
+            "related": false
+          },
+          {
+            "id": "w43",
+            "name": "F-Shaped Pattern of Reading on the Web",
+            "url": "www.nngroup.com/articles/f-shaped-pattern-reading-web-content/",
+            "image": "",
+            "level": "source",
+            "comment": "Eye-tracking examples explain the F-shaped scanning pattern. The takeaway I use is to put meaningful words at the start of a paragraph.",
+            "related": false
+          },
+          {
+            "id": "w44",
+            "name": "Writing for the Web",
+            "url": "www.nngroup.com/articles/concise-scannable-and-objective-how-to-write-for-the-web/",
+            "image": "",
+            "level": "source",
+            "comment": "Several versions of the same web copy make a useful editing exercise. I’d start by cutting vague adjectives.",
+            "related": false
+          },
+          {
+            "id": "w45",
+            "name": "A List Apart",
+            "url": "alistapart.com",
+            "image": "",
+            "level": "source",
+            "comment": "An editorial archive covering design, development and content strategy. I particularly like the accounts of trade-offs on real projects.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "A circle in motion",
+        "items": [
+          {
+            "id": "w46",
+            "name": "p5.js",
+            "url": "p5js.org",
+            "image": "4",
+            "level": "feature",
+            "comment": "p5.js is a JavaScript library for drawing and interaction. Make a circle follow the pointer, then paint a translucent white layer over each frame. My favourite part is tuning how long the trail lingers with a single number.",
+            "related": false
+          },
+          {
+            "id": "w47",
+            "name": "Three.js",
+            "url": "threejs.org",
+            "image": "5",
+            "level": "compact",
+            "comment": "Three.js brings 3D scenes to the web with JavaScript. Start with a rotating cube and move the camera closer. It’s a neat little exercise in how perspective changes the feel of a space.",
+            "related": false
+          },
+          {
+            "id": "w48",
+            "name": "Processing",
+            "url": "processing.org",
+            "image": "6",
+            "level": "compact",
+            "comment": "Processing pairs a code editor with a canvas for generative sketches. I like starting with evenly spaced circles and changing one parameter at a time to see where a pattern breaks.",
+            "related": false
+          },
+          {
+            "id": "w49",
+            "name": "CodePen",
+            "url": "codepen.io",
+            "image": "",
+            "level": "brief",
+            "comment": "CodePen puts HTML, CSS and JavaScript next to a live result. I like forking a button animation and removing code until only the lines that give it character remain.",
+            "related": false
+          },
+          {
+            "id": "w50",
+            "name": "Easings",
+            "url": "easings.net",
+            "image": "",
+            "level": "brief",
+            "comment": "Easings shows timing curves as small moving examples. When choosing a transition for a dialog, I watch the last few frames most closely.",
+            "related": false
+          },
+          {
+            "id": "w51",
+            "name": "The Book of Shaders",
+            "url": "thebookofshaders.com",
+            "image": "",
+            "level": "brief",
+            "comment": "An interactive shader book with editable examples. I’d start with the colour chapter to understand how gradients are drawn.",
+            "related": false
+          },
+          {
+            "id": "w52",
+            "name": "Basic animations",
+            "url": "developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Basic_animations",
+            "image": "",
+            "level": "source",
+            "comment": "This Canvas tutorial breaks down clearing and redrawing each frame. It’s a useful reference for diagnosing unwanted trails.",
+            "related": false
+          },
+          {
+            "id": "w53",
+            "name": "Using CSS animations",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations",
+            "image": "",
+            "level": "source",
+            "comment": "A guide to CSS keyframes, timing and repetition. I find it especially handy for getting a one-off entrance right.",
+            "related": false
+          },
+          {
+            "id": "w54",
+            "name": "The Coding Train",
+            "url": "thecodingtrain.com",
+            "image": "",
+            "level": "source",
+            "comment": "Daniel Shiffman teaches creative coding through live sketches. I like pausing to predict what the next change will do.",
+            "related": false
+          }
+        ],
+        "intro": "A circle can trace a line or turn into a sphere. Try changing one number at a time to see what gives it a sense of motion."
+      },
+      {
+        "title": "Type in context",
+        "intro": "Set the same headline and paragraph in two typefaces. Watch what happens to the line breaks, punctuation and numbers.",
+        "items": [
+          {
+            "id": "w55",
+            "name": "Fontshare",
+            "url": "fontshare.com",
+            "image": "11",
+            "level": "feature",
+            "comment": "Fontshare offers typefaces and pairing examples. I’d try a real project name in two widths. A slightly narrower face can leave just enough breathing room at the end of a line.",
+            "related": false
+          },
+          {
+            "id": "w56",
+            "name": "Google Fonts",
+            "url": "fonts.google.com",
+            "image": "10",
+            "level": "compact",
+            "comment": "Google Fonts lets you filter by language and category and preview your own text. I like testing a long headline alongside a date because the numerals can make or break a pairing.",
+            "related": false
+          },
+          {
+            "id": "w57",
+            "name": "Realtime Colors",
+            "url": "www.realtimecolors.com",
+            "image": "8",
+            "level": "compact",
+            "comment": "Realtime Colors applies a palette to a sample page with text, backgrounds and buttons. I use it to check small captions. Weak contrast is much easier to spot here than on a row of swatches.",
+            "related": false
+          },
+          {
+            "id": "w58",
+            "name": "Type Scale",
+            "url": "typescale.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Type Scale generates a sequence of sizes from a ratio. I set the body size first and check whether neighbouring headings are easy to tell apart.",
+            "related": false
+          },
+          {
+            "id": "w59",
+            "name": "Wakamai Fondue",
+            "url": "wakamaifondue.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Wakamai Fondue inspects glyphs, features and variable axes in a font file. The first thing I check is support for tabular figures.",
+            "related": false
+          },
+          {
+            "id": "w60",
+            "name": "Web typography",
+            "url": "web.dev/learn/design/typography",
+            "image": "",
+            "level": "source",
+            "comment": "A lesson on line length, leading and type size. Try the examples with a paragraph from your own page.",
+            "related": false
+          },
+          {
+            "id": "w61",
+            "name": "Variable fonts guide",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_fonts/Variable_fonts_guide",
+            "image": "",
+            "level": "source",
+            "comment": "A guide to weight, width and other variable font axes. I’d keep it open while tuning a responsive headline.",
+            "related": false
+          },
+          {
+            "id": "w62",
+            "name": "Best practices for fonts",
+            "url": "web.dev/articles/font-best-practices",
+            "image": "",
+            "level": "source",
+            "comment": "An overview of web font loading. The section on fallback fonts is a good starting point for reducing layout shifts.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "Collecting references",
+        "items": [
+          {
+            "id": "w63",
+            "name": "Awwwards",
+            "url": "www.awwwards.com",
+            "image": "12",
+            "level": "compact",
+            "comment": "Awwwards showcases sites with distinctive visuals and interactions. I watch the transition from a portfolio grid to a project page, especially how the cover becomes part of the story.",
+            "related": false
+          },
+          {
+            "id": "w64",
+            "name": "Minimal Gallery",
+            "url": "minimal.gallery",
+            "image": "a14",
+            "level": "compact",
+            "comment": "Minimal Gallery collects pared-back websites. Looking at it alongside Awwwards makes me notice the space under a heading and how small an image can be while still carrying the page.",
+            "related": false
+          },
+          {
+            "id": "w65",
+            "name": "Are.na",
+            "url": "www.are.na",
+            "image": "",
+            "level": "brief",
+            "comment": "Are.na organises images, text and links into connected channels. I like following one image into someone else’s collection to see what they’ve placed beside it.",
+            "related": false
+          },
+          {
+            "id": "w66",
+            "name": "Milanote",
+            "url": "milanote.com",
+            "image": "",
+            "level": "brief",
+            "comment": "Milanote combines images, notes and links on a freeform board. I like leaving a sentence beside each reference so I can still remember what caught my eye weeks later.",
+            "related": false
+          },
+          {
+            "id": "w67",
+            "name": "Responsive images",
+            "url": "web.dev/learn/design/responsive-images",
+            "image": "",
+            "level": "source",
+            "comment": "A guide to how browsers choose image sizes. I use it to check whether phones are downloading oversized covers.",
+            "related": false
+          },
+          {
+            "id": "w68",
+            "name": "Image performance",
+            "url": "web.dev/learn/performance/image-performance",
+            "image": "",
+            "level": "source",
+            "comment": "A practical look at image formats, sizing and loading. I’d use it as a checklist for an image-heavy portfolio.",
+            "related": false
+          }
+        ],
+        "intro": "Put a few references side by side and give each one a note about what caught your eye."
+      },
+      {
+        "title": "Colour beyond the screen",
+        "items": [
+          {
+            "id": "w69",
+            "name": "The Public Domain Review",
+            "url": "publicdomainreview.org",
+            "image": "",
+            "level": "brief",
+            "comment": "Themed essays bring together public-domain prints, manuscripts and photographs. Old illustrations are my favourite source of palettes here.",
+            "related": false
+          },
+          {
+            "id": "w70",
+            "name": "Color theory",
+            "url": "www.interaction-design.org/literature/topics/color-theory",
+            "image": "",
+            "level": "source",
+            "comment": "An introduction to colour relationships. Compare neighbouring and complementary hues before choosing an accent.",
+            "related": false
+          },
+          {
+            "id": "w71",
+            "name": "Applying color to HTML elements",
+            "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_colors/Applying_color",
+            "image": "",
+            "level": "source",
+            "comment": "A CSS guide to colouring text, borders and backgrounds. It’s useful when moving a palette onto a real page.",
+            "related": false
+          },
+          {
+            "id": "w72",
+            "name": "The Met Collection",
+            "url": "www.metmuseum.org/art/collection",
+            "image": "",
+            "level": "source",
+            "comment": "The Met’s collection can be explored by period and material. I particularly like looking at textiles for pattern ideas.",
+            "related": false
+          },
+          {
+            "id": "w73",
+            "name": "Smithsonian Open Access",
+            "url": "www.si.edu/openaccess",
+            "image": "",
+            "level": "source",
+            "comment": "Smithsonian Open Access offers images and 3D models. For a research collage, I’d start with objects that have detailed catalogue notes.",
+            "related": false
+          }
+        ],
+        "intro": "Look at the paper behind an old print. Its colour changes how bright the ink appears."
+      }
+    ]
+  },
+  {
+    "number": 28,
+    "title": "Readymag and the art of leaving room.",
+    "intro": "Five ways to give a busy composition a quiet centre.",
+    "closing": "Try removing one detail near the headline before shrinking the type.",
+    "date": "12 月 7 日 – 13 日",
+    "groups": [
+      {
+        "title": "The opening frame",
+        "intro": "",
+        "items": [
+          {
+            "id": "a4",
+            "name": "Readymag",
+            "url": "readymag.com",
+            "image": "a4",
+            "level": "feature",
+            "comment": "Readymag is a visual website builder for portfolios and digital magazines. Its homepage mixes oversized letters, photos and scraps of paper. I like the quiet patch in the middle where a single line still gets your full attention.",
+            "related": false
+          },
+          {
+            "id": "a3",
+            "name": "Framer",
+            "url": "framer.com",
+            "image": "a3",
+            "level": "compact",
+            "comment": "Framer lets you design and publish responsive sites from a visual canvas. A sliver of blue light peeks out below the headline. Next to Readymag’s busy opening, I like how little it takes here to invite a scroll.",
+            "related": true
+          },
+          {
+            "id": "a0",
+            "name": "Paper",
+            "url": "paper.design",
+            "image": "a0",
+            "level": "compact",
+            "comment": "Paper is a design canvas for arranging type, images and interface elements. I like the narrow toolbars at either edge. Drop a single photo in the middle and you already have the beginnings of a page.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "Looking for references",
+        "intro": "",
+        "items": [
+          {
+            "id": "12",
+            "name": "Awwwards",
+            "url": "www.awwwards.com",
+            "image": "12",
+            "level": "feature",
+            "comment": "Awwwards showcases sites with distinctive visuals and interactions. I watch the transition from a portfolio grid to a project page, especially how the cover becomes part of the story.",
+            "related": false
+          },
+          {
+            "id": "a14",
+            "name": "Minimal Gallery",
+            "url": "minimal.gallery",
+            "image": "a14",
+            "level": "compact",
+            "comment": "Minimal Gallery collects pared-back websites. Looking at it alongside Awwwards makes me notice the space under a heading and how small an image can be while still carrying the page.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 27,
+    "title": "Drawing with code.",
+    "intro": "A small sketch can be a good way into a large subject. Start with light and depth, then draw a line that moves.",
+    "closing": "Change a single number and watch what changes on the canvas.",
+    "date": "11 月 30 日 – 12 月 6 日",
+    "groups": [
+      {
+        "title": "Working in three dimensions",
+        "intro": "",
+        "items": [
+          {
+            "id": "5",
+            "name": "Three.js",
+            "url": "threejs.org",
+            "image": "5",
+            "level": "feature",
+            "comment": "Three.js brings 3D scenes to the web with JavaScript. Start with a rotating cube and move the camera closer. It’s a neat little exercise in how perspective changes the feel of a space.",
+            "related": false
+          },
+          {
+            "id": "a5",
+            "name": "Spline",
+            "url": "spline.design",
+            "image": "a5",
+            "level": "compact",
+            "comment": "Spline lets you build interactive 3D scenes in a browser. I’d start with an existing scene and move a single light. Watch how the same sphere can look like plastic one moment and metal the next.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "Sketching in two",
+        "intro": "",
+        "items": [
+          {
+            "id": "4",
+            "name": "p5.js",
+            "url": "p5js.org",
+            "image": "4",
+            "level": "feature",
+            "comment": "p5.js is a JavaScript library for drawing and interaction. Make a circle follow the pointer, then paint a translucent white layer over each frame. My favourite part is tuning how long the trail lingers with a single number.",
+            "related": false
+          },
+          {
+            "id": "6",
+            "name": "Processing",
+            "url": "processing.org",
+            "image": "6",
+            "level": "compact",
+            "comment": "Processing pairs a code editor with a canvas for generative sketches. I like starting with evenly spaced circles and changing one parameter at a time to see where a pattern breaks.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 26,
+    "title": "From a national park to a small garden.",
+    "intro": "Three guides to looking more closely at the living world, from a walking route to a single plant.",
+    "closing": "What would a field guide to your own street look like?",
+    "date": "11 月 23 日 – 29 日",
+    "groups": [
+      {
+        "title": "Field notes",
+        "intro": "",
+        "items": [
+          {
+            "id": "n3",
+            "name": "National Park Service",
+            "url": "www.nps.gov",
+            "image": "n3",
+            "level": "feature",
+            "comment": "The National Park Service gathers routes, opening information and alerts for each park. I’d check trail closures first, then pick the most scenic walk that’s actually open.",
+            "related": false
+          },
+          {
+            "id": "n2",
+            "name": "Royal Horticultural Society",
+            "url": "www.rhs.org.uk",
+            "image": "n2",
+            "level": "compact",
+            "comment": "The Royal Horticultural Society offers plant profiles and care advice. For a balcony garden, I’d narrow the list by available sunlight before choosing flower colours.",
+            "related": false
+          },
+          {
+            "id": "n9",
+            "name": "WWF UK",
+            "url": "www.wwf.org.uk",
+            "image": "n9",
+            "level": "compact",
+            "comment": "WWF UK pairs wildlife photography with stories about habitats. I like following one animal into the forests or rivers it depends on. It changes what I notice in the next landscape.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 25,
+    "title": "A fitting room for type.",
+    "intro": "A family looks different in a specimen, a sentence and a working interface. Here are three places to test it.",
+    "closing": "Keep a few lines of real copy ready for the next type trial.",
+    "date": "11 月 16 日 – 22 日",
+    "groups": [
+      {
+        "title": "Testing a typeface",
+        "intro": "",
+        "items": [
+          {
+            "id": "11",
+            "name": "Fontshare",
+            "url": "fontshare.com",
+            "image": "11",
+            "level": "feature",
+            "comment": "Fontshare offers typefaces and pairing examples. I’d try a real project name in two widths. A slightly narrower face can leave just enough breathing room at the end of a line.",
+            "related": false
+          },
+          {
+            "id": "10",
+            "name": "Google Fonts",
+            "url": "fonts.google.com",
+            "image": "10",
+            "level": "compact",
+            "comment": "Google Fonts lets you filter by language and category and preview your own text. I like testing a long headline alongside a date because the numerals can make or break a pairing.",
+            "related": false
+          },
+          {
+            "id": "8",
+            "name": "Realtime Colors",
+            "url": "www.realtimecolors.com",
+            "image": "8",
+            "level": "compact",
+            "comment": "Realtime Colors applies a palette to a sample page with text, backgrounds and buttons. I use it to check small captions. Weak contrast is much easier to spot here than on a row of swatches.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 24,
+    "title": "A walk through the solar system.",
+    "intro": "Two views of space, one organised by destination and the other by discovery.",
+    "closing": "Choose a planet, then follow the mission that took us there.",
+    "date": "11 月 9 日 – 15 日",
+    "groups": [
+      {
+        "title": "Space and scale",
+        "intro": "",
+        "items": [
+          {
+            "id": "17",
+            "name": "Solar System Exploration",
+            "url": "science.nasa.gov/solar-system/",
+            "image": "17",
+            "level": "feature",
+            "comment": "NASA’s solar system guide connects planets, moons and missions. I like comparing the size and orbital period of two similar-looking planets to get a sense of scale.",
+            "related": false
+          },
+          {
+            "id": "16",
+            "name": "NASA",
+            "url": "www.nasa.gov",
+            "image": "16",
+            "level": "compact",
+            "comment": "NASA brings together mission updates, imagery and science stories. I always linger over the captions. Knowing where the camera was can change the way a photograph reads.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 23,
+    "title": "Stripe, Linear and the colour of a brand.",
+    "intro": "How much colour does a page need? Three homepages offer three different answers.",
+    "closing": "Look for the point where a brand colour gives way to the work itself.",
+    "date": "11 月 2 日 – 8 日",
+    "groups": [
+      {
+        "title": "Colour and contrast",
+        "intro": "",
+        "items": [
+          {
+            "id": "a8",
+            "name": "Stripe",
+            "url": "stripe.com",
+            "image": "a8",
+            "level": "feature",
+            "comment": "Stripe offers tools for payments and subscriptions. Its homepage is a useful study in explaining a complex product. I like how the colour stays near the edges, leaving the headline and first action in clear view.",
+            "related": false
+          },
+          {
+            "id": "a9",
+            "name": "Vercel",
+            "url": "vercel.com",
+            "image": "a9",
+            "level": "compact",
+            "comment": "Vercel hosts web projects and creates previews for changes. My favourite use is opening a preview on my phone to see exactly where a long headline breaks.",
+            "related": false
+          },
+          {
+            "id": "a1",
+            "name": "Linear",
+            "url": "linear.app",
+            "image": "a1",
+            "level": "compact",
+            "comment": "Linear tracks issues, assignments and releases. The part I’d borrow is the issue list. Start each title with a verb and a quick scan tells you what to do next.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "number": 22,
+    "title": "A reading list you can return to.",
+    "intro": "Good articles are easier to find again when you remember the question they helped answer.",
+    "closing": "Save a question alongside the next link you keep.",
+    "date": "10 月 26 日 – 11 月 1 日",
+    "groups": [
+      {
+        "title": "Finding good writing",
+        "intro": "",
+        "items": [
+          {
+            "id": "14",
+            "name": "Smashing Magazine",
+            "url": "www.smashingmagazine.com",
+            "image": "14",
+            "level": "feature",
+            "comment": "Smashing Magazine covers design, accessibility and front-end development. I favour the longer articles with working examples that I can try on a page of my own.",
+            "related": false
+          },
+          {
+            "id": "13",
+            "name": "Stefan Judis",
+            "url": "www.stefanjudis.com",
+            "image": "13",
+            "level": "compact",
+            "comment": "Stefan Judis writes about CSS, JavaScript and browser behaviour. I like the short notes that isolate one problem in a tiny example I can try over lunch.",
+            "related": false
+          }
+        ]
+      },
+      {
+        "title": "Keeping it close",
+        "intro": "",
+        "items": [
+          {
+            "id": "15",
+            "name": "web.dev",
+            "url": "web.dev",
+            "image": "15",
+            "level": "compact",
+            "comment": "web.dev organises performance, accessibility and responsive design into courses and guides. When a layout jumps during loading, I like comparing the examples with my own page to narrow down the cause.",
+            "related": false
+          },
+          {
+            "id": "a11",
+            "name": "Notion",
+            "url": "notion.com",
+            "image": "a11",
+            "level": "compact",
+            "comment": "Notion brings notes, tables and boards together in a project workspace. My favourite way to start a shared template is with a question that the next person can answer immediately.",
+            "related": false
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -126,6 +126,24 @@ describe("local backup", () => {
 });
 
 describe("digest backup", () => {
+  it("keeps the historical link after deletion and rejects orphaned links on restore", async () => {
+    const { DigestRepository } = await import("./digestRepository");
+    const source = makeDatabase();
+    const repository = new InspirationRepository(source);
+    const old = await repository.createSavedItem({kind:"website",url:"https://example.com/old",title:"Typography examples"});
+    await source.savedItems.update(old.item.id,{createdAt:Date.now()-14*86400000});
+    const current = await repository.createSavedItem({kind:"article",url:"https://example.org/new",title:"Typography studies"});
+    const digest = await new DigestRepository(source).generate("weekly");
+    await repository.deleteSavedItem(old.item.id);
+    const exported = JSON.parse(JSON.stringify(await createBackup(source)));
+    const target = makeDatabase();
+    await restoreBackup(parseBackup(exported),target);
+    const restored = await target.digests.get(digest.id);
+    expect(restored?.retrospective).toMatchObject([{id:old.item.id,connection:{currentId:current.item.id,term:"Typography"}}]);
+    exported.digests[0].retrospective[0].connection.currentId="unknown";
+    expect(()=>parseBackup(exported)).toThrow();
+  });
+
   it("round-trips saved editions and blobs without replacing existing editions", async () => {
     const { DigestRepository } = await import("./digestRepository");
     const source = makeDatabase();
@@ -143,7 +161,8 @@ describe("digest backup", () => {
       language: "en", length: "standard",
       groups: [{ title: "Reading", items: [{ entryId: created.item.id, level: "title" }] }],
     };
-    await source.digests.update(digest.id, { editorial });
+    const generatedCover = "data:image/jpeg;base64,/9j/2Q==";
+    await source.digests.update(digest.id, { editorial, generatedCover });
     await digests.markRead(digest.id);
     const exported = parseBackup(JSON.parse(JSON.stringify(await createBackup(source))));
     expect(exported.digests?.[0]?.entries[0]?.cover.blob).toMatch(/^data:image\/png;base64,/);
@@ -151,6 +170,7 @@ describe("digest backup", () => {
     await restoreBackup(exported, target);
     const restored = await target.digests.get(digest.id);
     expect(restored?.editorial).toEqual(editorial);
+    expect(restored?.generatedCover).toBe(generatedCover);
     expect(restored?.readAt).toBeTypeOf("number");
     const currentColors = { background: "var(--color-background-label-emphasis)", foreground: "var(--color-action-primary)" };
     expect((await target.savedItems.get(created.item.id))?.cover).toMatchObject(currentColors);

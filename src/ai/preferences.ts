@@ -35,7 +35,10 @@ export function validatePreferences(p: Preferences) {
 }
 export function permits(p: Preferences, input: Pick<AiAnalysisInput, "url" | "kind" | "originalUrl">) {
   if ((!p.description && !p.tags) || !p.kinds.includes(input.kind)) return false;
-  const blocked = excludedHosts(p.excluded);
+  return permitsWebsite(p.excluded, input);
+}
+export function permitsWebsite(excluded: string, input: Pick<AiAnalysisInput, "url" | "originalUrl">) {
+  const blocked = excludedHosts(excluded);
   return [input.url, input.originalUrl].every((url) => {
     if (!url) return true;
     let host: string;

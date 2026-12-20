@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "@/src/lib/cn";
 
-const buttonStyles = cva("button", {
+export const buttonStyles = cva("button", {
   variants: {
     variant: {
       primary: "button-primary",

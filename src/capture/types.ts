@@ -26,6 +26,9 @@ export type ExtensionRequest =
   | { type: "capture:retry"; itemId: string }
   | { type: "capture:remote"; itemId: string; url: string; permissionPattern: string; refreshArticleCover?: boolean }
   | { type: "capture:remote-batch"; items: Array<{ itemId: string; url: string; permissionPattern: string }> }
+  | { type: "ai:digest:sync" }
+  | { type: "ai:digest:retry"; id: string }
+  | { type: "ai:digest:preview"; confirmation: string }
   | { type: "ai:config:get" }
   | { type: "ai:config:save"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:models:list"; settings: AiSettings & { apiKey?: string } }

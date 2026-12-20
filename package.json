@@ -8,7 +8,7 @@
   "bugs": {
     "url": "https://github.com/leoyug/Wispora/issues"
   },
-  "version": "0.8.7",
+  "version": "0.8.8",
   "private": true,
   "type": "module",
   "scripts": {

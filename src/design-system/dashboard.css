@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./command-menu.css";
+@import "./checkbox.css";
+@import "./toggle-group.css";
+@import "./tabs.css";
+@import "./scroll-area.css";
+@import "./keyboard-shortcut.css";
+@import "./shared-controls.css";
+@import "./styles.css";

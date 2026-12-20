@@ -16,7 +16,7 @@
             "url": "paper.design",
             "image": "a0",
             "level": "feature",
-            "comment": "打开一个新文件，最难的常常是落下第一笔。看 Paper 这张图，左右两排工具像桌子边缘摆好的笔和尺，中间那块地方就放心留给了作品。做编辑器的空白页时，我也想试试只在画布边上留一两个动作。",
+            "comment": "Paper 是一款界面设计工具，可以在画布上排文字、摆图片、试布局。我喜欢它把工具收在两侧的做法，中间留出一整块空白，随手放张图就能开始排第一屏。",
             "related": false
           },
           {
@@ -25,7 +25,7 @@
             "url": "spline.design",
             "image": "a5",
             "level": "feature",
-            "comment": "立体的形状有个好处，哪怕还没学过建模，也能凭着光泽和阴影猜出它的材质。给新手准备第一份示例文件时，可以只放一个这样的物件。让人先试着改一改颜色，再慢慢认识旁边那一长列参数。",
+            "comment": "Spline 可以在浏览器里搭建三维场景，给物体加材质、灯光和交互。第一次用，我更推荐挑个现成场景，只挪动一盏灯，看看同一个球怎么从塑料变得像金属。",
             "related": false
           },
           {
@@ -34,7 +34,7 @@
             "url": "notion.com",
             "image": "a11",
             "level": "compact",
-            "comment": "文档也有空白页。给团队做模板时，我会在第一个小标题下面留一句问题，接手的人可以直接从回答开始。",
+            "comment": "Notion 把文档、表格和看板放在一起，整理项目资料时尤其方便。我会在项目模板的第一行留个问题，接手的人打开页面就知道先写什么。",
             "related": false
           },
           {
@@ -43,7 +43,7 @@
             "url": "linear.app",
             "image": "a1",
             "level": "compact",
-            "comment": "试着把项目计划缩到一条任务的大小。标题写清楚下一步要做什么，其余信息都可以稍后再补。",
+            "comment": "Linear 用来记录问题、分派任务和跟进版本进度。我最想借鉴的是它的任务列表，把要做的动作写进标题，扫一眼就知道今天从哪件事开始。",
             "related": false
           },
           {
@@ -52,7 +52,7 @@
             "url": "excalidraw.com",
             "image": "",
             "level": "brief",
-            "comment": "手绘线条给还没定稿的流程图留了余地。",
+            "comment": "Excalidraw 是个手绘风格的在线白板，画流程图和界面草图都很快。我偏爱用它讨论早期方案，歪一点的线条让人更愿意直接动手改。",
             "related": false
           },
           {
@@ -61,7 +61,7 @@
             "url": "www.tldraw.com",
             "image": "",
             "level": "brief",
-            "comment": "把几张草图摊开，适合一起标注和讨论。",
+            "comment": "tldraw 是个打开就能画的在线白板，适合把讨论中的几个想法连成图。远程沟通时，我觉得一起挪动几个方框比来回解释位置快得多。",
             "related": false
           },
           {
@@ -70,7 +70,7 @@
             "url": "www.figma.com/figjam/",
             "image": "",
             "level": "brief",
-            "comment": "开会前先在白板上贴出今天的三个问题。",
+            "comment": "FigJam 把便签、投票和连线放在同一块白板上。开会前先请每个人写一张便签，这个小动作往往比直接问大家有什么想法更管用。",
             "related": false
           },
           {
@@ -79,7 +79,7 @@
             "url": "www.nngroup.com/articles/recognition-and-recall/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "文章用界面实例解释为什么看见选项比回忆指令容易，改搜索框时尤其值得看看最近记录的用法。",
             "related": false
           },
           {
@@ -88,7 +88,7 @@
             "url": "www.nngroup.com/articles/progressive-disclosure/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这篇文章讲哪些功能可以晚一步出现，拿它检查选项繁多的设置页，很容易发现哪些内容可以先收起来。",
             "related": false
           },
           {
@@ -97,7 +97,7 @@
             "url": "www.nngroup.com/articles/usability-101-introduction-to-usability/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "一篇可用性测试入门，讲怎样安排任务、观察用户操作。最值得试的是忍住提示，看看对方先卡在哪里。",
             "related": false
           },
           {
@@ -106,7 +106,7 @@
             "url": "maggieappleton.com",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "Maggie Appleton 用插画解释数字花园和思考工具，我喜欢看她怎样用一张图把抽象概念讲明白。",
             "related": false
           }
         ]
@@ -121,7 +121,7 @@
             "url": "readymag.com",
             "image": "a4",
             "level": "feature",
-            "comment": "Readymag 把照片和大字铺到了画面边缘，偏偏在正中间放了一张白纸。试着用手遮住它，整页一下就少了个落脚点。下次给展览做海报，倒可以先把时间、地点和订票入口排成这么一张小卡片。",
+            "comment": "Readymag 是一款可视化建站工具，适合做作品集和在线杂志。首页把大字、照片和小纸条拼在一起，我最喜欢中间那点留白，图片再多也能一眼找到要读的那句话。",
             "related": false
           },
           {
@@ -130,7 +130,7 @@
             "url": "framer.com",
             "image": "a3",
             "level": "compact",
-            "comment": "深色背景下沿透出一截蓝光。把这张图放在 Readymag 旁边看，像是把热闹的部分往下推了半屏。",
+            "comment": "Framer 可以直接在画布上设计、调试和发布响应式网站。它的首页只在深色背景下露出一截蓝光，和 Readymag 放在一起看，我更喜欢这种让人想往下滚一点的开场。",
             "related": true
           },
           {
@@ -139,7 +139,7 @@
             "url": "vercel.com",
             "image": "a9",
             "level": "compact",
-            "comment": "看 Vercel 时可以留意标题和按钮之间的距离。主张写得越短，越容易看出紧跟着的动作是否合适。",
+            "comment": "Vercel 是部署网站和预览代码改动的平台。我觉得最实用的是每次改动都能单独预览，拿手机打开链接，就能检查长标题到底在哪个字换行。",
             "related": false
           },
           {
@@ -148,7 +148,7 @@
             "url": "land-book.com",
             "image": "",
             "level": "brief",
-            "comment": "挑三张同类首页，只比较第一句话。",
+            "comment": "Land-book 按网站类型整理网页设计案例。我会挑几家同行的首页并排看，比较它们第一句话先讲客户、产品，还是使用场景。",
             "related": false
           },
           {
@@ -157,7 +157,7 @@
             "url": "godly.website",
             "image": "",
             "level": "brief",
-            "comment": "寻找跳出常规网格的首屏构图。",
+            "comment": "Godly 收集视觉和交互都很有个性的网站。想给首屏加动效时，我会先看这些案例在鼠标还没动之前展示了什么。",
             "related": false
           },
           {
@@ -166,7 +166,7 @@
             "url": "www.siteinspire.com",
             "image": "",
             "level": "brief",
-            "comment": "按风格找参考，顺手记下导航的位置。",
+            "comment": "Siteinspire 可以按风格、主题和网站类型筛选设计案例。找极简建筑事务所网站时，几项条件叠起来比翻一整页推荐更快。",
             "related": false
           },
           {
@@ -175,7 +175,7 @@
             "url": "onepagelove.com",
             "image": "",
             "level": "brief",
-            "comment": "看看单页网站如何从开场过渡到正文。",
+            "comment": "One Page Love 专收单页网站，适合顺着页面看一款产品怎么从介绍讲到购买。我尤其留意价格第一次出现的位置。",
             "related": false
           },
           {
@@ -184,7 +184,7 @@
             "url": "www.nngroup.com/articles/how-users-read-on-the-web/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这篇研究讨论读者怎样扫读网页，改首页文案前，我会先试试只读小标题能不能看懂整页。",
             "related": false
           },
           {
@@ -193,7 +193,7 @@
             "url": "www.nngroup.com/articles/f-shaped-pattern-reading-web-content/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "文章借眼动图解释 F 形扫读，最有用的提醒是把段落开头留给真正有信息量的词。",
             "related": false
           },
           {
@@ -202,7 +202,7 @@
             "url": "www.nngroup.com/articles/concise-scannable-and-objective-how-to-write-for-the-web/",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "同一段网页文案换几种写法再比较效果，很适合拿来练习删掉空泛的形容词。",
             "related": false
           },
           {
@@ -211,7 +211,7 @@
             "url": "alistapart.com",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这本在线刊物收录网页设计、开发和内容策略文章，我尤其喜欢作者把设计取舍写进真实项目的案例。",
             "related": false
           }
         ]
@@ -225,7 +225,7 @@
             "url": "p5js.org",
             "image": "4",
             "level": "feature",
-            "comment": "想动手的时候，我喜欢从一个圆开始。在 p5.js 里让圆心跟着鼠标走，再把每一帧擦干净的背景换成一层半透明的白色。刚刚走过的路径就慢慢浮出来了。只改一个数值，试试看笔迹能在画布上停留多久。",
+            "comment": "p5.js 是一套用 JavaScript 画图和做交互的创意编程库。可以先让圆心跟着鼠标走，再给每一帧铺一层半透明的白色。我最喜欢调透明度这一步，一个数字就能改变笔迹停留的时间。",
             "related": false
           },
           {
@@ -234,7 +234,7 @@
             "url": "threejs.org",
             "image": "5",
             "level": "compact",
-            "comment": "到了三维空间，先把物体留在原地，只移动相机。绕上一圈，很容易看出哪些轮廓值得多停一会儿。",
+            "comment": "Three.js 可以用 JavaScript 在网页里搭三维场景。从一个旋转的方块开始，试着把相机拉近一点，我觉得这是理解透视和空间关系最快的小练习。",
             "related": false
           },
           {
@@ -243,7 +243,7 @@
             "url": "processing.org",
             "image": "6",
             "level": "compact",
-            "comment": "把同一张草图连续画上几十遍，每次只改一点间距。排成一张大图看，比来回调滑杆更容易挑出喜欢的版本。",
+            "comment": "Processing 把写代码和看画面放在一个创作环境里，适合练习生成图形。我喜欢从一排等距的圆开始，每次只改一个参数，规律和意外都看得很清楚。",
             "related": false
           },
           {
@@ -252,7 +252,7 @@
             "url": "codepen.io",
             "image": "",
             "level": "brief",
-            "comment": "把一段动画拆出来，单独调它的速度。",
+            "comment": "CodePen 可以在线编辑 HTML、CSS 和 JavaScript，边改边看结果。遇到喜欢的按钮动效，我习惯复制一份，把代码删到只剩最关键的几行。",
             "related": false
           },
           {
@@ -261,7 +261,7 @@
             "url": "easings.net",
             "image": "",
             "level": "brief",
-            "comment": "并排看几条缓动曲线的收尾。",
+            "comment": "Easings 把不同缓动曲线做成可以对照的小动画。给弹窗挑过渡时，我会先看最后一小段怎么停下来。",
             "related": false
           },
           {
@@ -270,7 +270,7 @@
             "url": "thebookofshaders.com",
             "image": "",
             "level": "brief",
-            "comment": "从一块渐变开始写自己的着色器。",
+            "comment": "一本可以边读边改代码的着色器教程，想弄明白渐变怎么画出来，我会先从颜色那一章读起。",
             "related": false
           },
           {
@@ -279,7 +279,7 @@
             "url": "developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Basic_animations",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这篇 Canvas 教程拆开讲每一帧的清除和重绘，很适合排查动画里多出来的残影。",
             "related": false
           },
           {
@@ -288,7 +288,7 @@
             "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这份 CSS 动画指南讲关键帧、时长和循环，做一个只播放一次的入场效果时查起来很方便。",
             "related": false
           },
           {
@@ -297,10 +297,11 @@
             "url": "thecodingtrain.com",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "Daniel Shiffman 边写代码边演示创意编程，我喜欢先暂停视频猜一猜，改完这一行图形会怎么动。",
             "related": false
           }
-        ]
+        ],
+        "intro": "同一个圆，跟着鼠标走是一条线，绕着光源转又有了体积，下面几个例子可以直接动手改。"
       },
       {
         "title": "一套字，放进真实页面",
@@ -312,7 +313,7 @@
             "url": "fontshare.com",
             "image": "11",
             "level": "feature",
-            "comment": "在 Fontshare 挑中一款字之后，我会把样张上的英文换成项目里最长的一条标题，再试一行日期和价格。尤其是数字 1、7 和小写字母 l，放在订单编号里还能不能一眼分清？这一轮下来，候选名单往往就短了一半。",
+            "comment": "Fontshare 提供字体浏览和搭配示例，做作品集时可以先拿项目名试排。我喜欢把同一个标题换成两种字宽，有时只窄一点，整行就能多留出一块舒服的空白。",
             "related": false
           },
           {
@@ -321,7 +322,7 @@
             "url": "fonts.google.com",
             "image": "10",
             "level": "compact",
-            "comment": "试字时别忘了带上标点。拿同一段中英混排的正文试两款字体，看看引号、括号和数字能不能落在舒服的位置。",
+            "comment": "Google Fonts 可以按字体类别和语言筛选，也能输入自己的文案预览。我会把最长的标题和一行数字放在一起试，字母漂亮的字体，排起日期来未必顺眼。",
             "related": false
           },
           {
@@ -330,7 +331,7 @@
             "url": "www.realtimecolors.com",
             "image": "8",
             "level": "compact",
-            "comment": "颜色也适合放回页面里看。在 Realtime Colors 里换掉背景色后，我会先去找页面上最淡的那一行说明。",
+            "comment": "Realtime Colors 把选好的颜色直接放到示例网页上，让你同时看到背景、文字和按钮。我最常用它检查浅色小字，色板里看不出的对比问题，放进页面就明显了。",
             "related": false
           },
           {
@@ -339,7 +340,7 @@
             "url": "typescale.com",
             "image": "",
             "level": "brief",
-            "comment": "把正文和三级标题排成一条字号阶梯。",
+            "comment": "Type Scale 可以按比例生成一组字号，还能直接预览标题和正文。我会先定好正文字号，再看相邻两级标题能不能一眼分开。",
             "related": false
           },
           {
@@ -348,7 +349,7 @@
             "url": "wakamaifondue.com",
             "image": "",
             "level": "brief",
-            "comment": "看看手上的字体文件藏了哪些排版选项。",
+            "comment": "Wakamai Fondue 能查看字体文件里的字形、特性和可变轴。拿到新字体，我最先查的是有没有适合排表格的等宽数字。",
             "related": false
           },
           {
@@ -357,7 +358,7 @@
             "url": "web.dev/learn/design/typography",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这节网页排版课把行宽、行高和字号放在一起讲，我会拿一段真实正文跟着调一遍。",
             "related": false
           },
           {
@@ -366,7 +367,7 @@
             "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_fonts/Variable_fonts_guide",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这份指南解释可变字体的字重、字宽等调节轴，做响应式标题时很值得对照着试。",
             "related": false
           },
           {
@@ -375,7 +376,7 @@
             "url": "web.dev/articles/font-best-practices",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "文章梳理了网页字体的加载策略，想减少字体切换时的页面跳动，可以先看回退字体的部分。",
             "related": false
           }
         ]
@@ -389,7 +390,7 @@
             "url": "www.awwwards.com",
             "image": "12",
             "level": "compact",
-            "comment": "翻 Awwwards 时，试着只存三个方向明显不同的项目。给每张图写一句喜欢它的原因，下一次提案时就有了开场白。",
+            "comment": "Awwwards 收录了不少强调交互和视觉表现的网站。逛作品集时，我喜欢看从首页进入项目页的那几秒，尤其是封面图怎么顺势变成正文的一部分。",
             "related": false
           },
           {
@@ -398,7 +399,7 @@
             "url": "minimal.gallery",
             "image": "a14",
             "level": "compact",
-            "comment": "Minimal Gallery 把各式首页缩到相近的尺寸。连看几排，哪些靠图片撑起画面、哪些靠文字，一眼就分得开。",
+            "comment": "Minimal Gallery 收集简洁克制的网页设计。和 Awwwards 放在一起看，我更容易注意到标题下面留了多少空白，以及一张图究竟需要多大才够。",
             "related": false
           },
           {
@@ -407,7 +408,7 @@
             "url": "www.are.na",
             "image": "",
             "level": "brief",
-            "comment": "把文字、照片和链接放进同一个频道。",
+            "comment": "Are.na 可以把图片、文字和链接收进不同频道，同一条内容也能连到多个主题。我喜欢顺着一张图去看别人把它和什么放在一起，常常能找到意料之外的参考。",
             "related": false
           },
           {
@@ -416,7 +417,7 @@
             "url": "milanote.com",
             "image": "",
             "level": "brief",
-            "comment": "适合把参考图和手边的批注排在一起。",
+            "comment": "Milanote 可以把参考图、便签和链接自由摆在一块看板上。整理情绪板时，我会在每张图旁边留一句喜欢它的原因，过几周再看也记得当初想借鉴什么。",
             "related": false
           },
           {
@@ -425,7 +426,7 @@
             "url": "web.dev/learn/design/responsive-images",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这份响应式图片指南讲浏览器怎样选择图片尺寸，我会拿它检查手机端有没有加载过大的封面。",
             "related": false
           },
           {
@@ -434,10 +435,11 @@
             "url": "web.dev/learn/performance/image-performance",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "文章拆解图片格式、尺寸和加载时机，优化图多的作品集时很适合当作检查清单。",
             "related": false
           }
-        ]
+        ],
+        "intro": "把参考图并排放好，再给每张图写一句入选的理由，下一次找灵感时就知道该看哪里。"
       },
       {
         "title": "离开屏幕，换一组颜色",
@@ -448,7 +450,7 @@
             "url": "publicdomainreview.org",
             "image": "",
             "level": "brief",
-            "comment": "从一张旧版画里借一组褪色的红和绿。",
+            "comment": "这里把公共领域的版画、手稿和照片编成专题，我尤其喜欢从老插图里找配色灵感。",
             "related": false
           },
           {
@@ -457,7 +459,7 @@
             "url": "www.interaction-design.org/literature/topics/color-theory",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这篇色彩理论入门讲颜色之间的关系，挑辅助色时可以对照看看邻近色和互补色的区别。",
             "related": false
           },
           {
@@ -466,7 +468,7 @@
             "url": "developer.mozilla.org/en-US/docs/Web/CSS/CSS_colors/Applying_color",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "这份 CSS 指南列出了文字、边框和背景的着色方式，适合把一组配色真正用到网页上。",
             "related": false
           },
           {
@@ -475,7 +477,7 @@
             "url": "www.metmuseum.org/art/collection",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "大都会艺术博物馆的在线馆藏可以按年代和材质查找作品，我很喜欢用织物细节做图案参考。",
             "related": false
           },
           {
@@ -484,10 +486,11 @@
             "url": "www.si.edu/openaccess",
             "image": "",
             "level": "source",
-            "comment": "",
+            "comment": "史密森学会的开放资源里有图像和三维模型，做研究拼贴时，我会从带藏品说明的图片开始挑。",
             "related": false
           }
-        ]
+        ],
+        "intro": "把目光从网页移到旧版画和博物馆藏品上，看看纸张的底色怎样衬出画面里最亮的那一笔。"
       }
     ]
   },
@@ -508,7 +511,7 @@
             "url": "readymag.com",
             "image": "a4",
             "level": "feature",
-            "comment": "看这张图，视线很容易停在中间那张小纸条上。白底把标题和周围的拼贴隔开了。做活动页时，可以让背景热闹一点，把介绍和按钮留在一块安静的地方。",
+            "comment": "Readymag 是一款可视化建站工具，适合做作品集和在线杂志。首页把大字、照片和小纸条拼在一起，我最喜欢中间那点留白，图片再多也能一眼找到要读的那句话。",
             "related": false
           },
           {
@@ -517,7 +520,7 @@
             "url": "framer.com",
             "image": "a3",
             "level": "compact",
-            "comment": "黑色首屏底下，只露出半截蓝光。只露出一点界面，就能让人想接着往下看。",
+            "comment": "Framer 可以直接在画布上设计、调试和发布响应式网站。它的首页只在深色背景下露出一截蓝光，和 Readymag 放在一起看，我更喜欢这种让人想往下滚一点的开场。",
             "related": true
           },
           {
@@ -526,7 +529,7 @@
             "url": "paper.design",
             "image": "a0",
             "level": "compact",
-            "comment": "看 Paper 时，先别急着看画布中间。两边的工具栏，恰好讲清了这款设计工具能做什么。",
+            "comment": "Paper 是一款界面设计工具，可以在画布上排文字、摆图片、试布局。我喜欢它把工具收在两侧的做法，中间留出一整块空白，随手放张图就能开始排第一屏。",
             "related": false
           }
         ]
@@ -541,7 +544,7 @@
             "url": "www.awwwards.com",
             "image": "12",
             "level": "feature",
-            "comment": "逛 Awwwards，我会先看它给项目名留了多大地方。把项目名移出图片，标题就不再受作品明暗的限制。项目名独占一行，下面的作品再热闹也不会把它淹没。",
+            "comment": "Awwwards 收录了不少强调交互和视觉表现的网站。逛作品集时，我喜欢看从首页进入项目页的那几秒，尤其是封面图怎么顺势变成正文的一部分。",
             "related": false
           },
           {
@@ -550,7 +553,7 @@
             "url": "minimal.gallery",
             "image": "a14",
             "level": "compact",
-            "comment": "想快速找几种首页布局，可以来这里翻翻。把网站缩到一样大，反而容易看清它们各自把重点放在哪儿。",
+            "comment": "Minimal Gallery 收集简洁克制的网页设计。和 Awwwards 放在一起看，我更容易注意到标题下面留了多少空白，以及一张图究竟需要多大才够。",
             "related": false
           }
         ]
@@ -574,7 +577,7 @@
             "url": "threejs.org",
             "image": "5",
             "level": "feature",
-            "comment": "打开 Three.js，先挑一张让你想点进去的图。左侧导航只占一条窄边，作品可以铺满余下的空间。如果还没想好学什么，先找到想做出来的效果，再顺着案例往回找。",
+            "comment": "Three.js 可以用 JavaScript 在网页里搭三维场景。从一个旋转的方块开始，试着把相机拉近一点，我觉得这是理解透视和空间关系最快的小练习。",
             "related": false
           },
           {
@@ -583,7 +586,7 @@
             "url": "spline.design",
             "image": "a5",
             "level": "compact",
-            "comment": "想知道 Spline 从哪里开始画？先看编辑器。把画布和工具摆在一起，比单放一张成品更容易让人找到入口。",
+            "comment": "Spline 可以在浏览器里搭建三维场景，给物体加材质、灯光和交互。第一次用，我更推荐挑个现成场景，只挪动一盏灯，看看同一个球怎么从塑料变得像金属。",
             "related": false
           }
         ]
@@ -598,7 +601,7 @@
             "url": "p5js.org",
             "image": "4",
             "level": "feature",
-            "comment": "p5.js 开头就告诉你，刚学编程也可以来画画。首页先交代适用人群，再给出鲜明的图形标记。写入门指南时，不妨也先说明读者需要什么基础。",
+            "comment": "p5.js 是一套用 JavaScript 画图和做交互的创意编程库。可以先让圆心跟着鼠标走，再给每一帧铺一层半透明的白色。我最喜欢调透明度这一步，一个数字就能改变笔迹停留的时间。",
             "related": false
           },
           {
@@ -607,7 +610,7 @@
             "url": "processing.org",
             "image": "6",
             "level": "compact",
-            "comment": "Processing 把第一幅小作品放到了下载按钮旁边。下载之前就能看到自己可以做出什么，开始动手也就容易一些。",
+            "comment": "Processing 把写代码和看画面放在一个创作环境里，适合练习生成图形。我喜欢从一排等距的圆开始，每次只改一个参数，规律和意外都看得很清楚。",
             "related": false
           }
         ]
@@ -631,7 +634,7 @@
             "url": "www.nps.gov",
             "image": "n3",
             "level": "feature",
-            "comment": "一头站在雪里的野牛，把冬天带到了屏幕上。画面里最亮的是雪，查询入口却落在下方的深色区域。看完风景，视线刚好落到按州查找公园的入口。",
+            "comment": "美国国家公园管理局的网站把路线、开放情况和游览提醒放进各个公园的页面。准备出行时，我会先查步道有没有关闭，再去挑风景最好的那条。",
             "related": false
           },
           {
@@ -640,7 +643,7 @@
             "url": "www.rhs.org.uk",
             "image": "n2",
             "level": "compact",
-            "comment": "这里的花有远有近，像在花园里边走边看。把近景和远景交替排开，连续看几排也容易分清主题。",
+            "comment": "英国皇家园艺学会的网站可以查植物习性和养护方法。给阳台挑花时，比起先看花色，我更愿意先按日照条件把能养活的几种挑出来。",
             "related": false
           },
           {
@@ -649,7 +652,7 @@
             "url": "www.wwf.org.uk",
             "image": "n9",
             "level": "compact",
-            "comment": "企鹅旁边那片暗色，正好装得下标题。选横幅照片时，也看看哪里能放得下最长的那行字。",
+            "comment": "WWF 英国站用照片和故事介绍野生动物与栖息地。我喜欢从一种动物的页面往下读，看看它依赖怎样的森林或河流，再回头看风景照就多了一层意思。",
             "related": false
           }
         ]
@@ -673,7 +676,7 @@
             "url": "fontshare.com",
             "image": "11",
             "level": "feature",
-            "comment": "挑字体时，别只看那几个漂亮的大字。大字展示字形的性格，小字提供另一种阅读距离。把同一句话缩到正文大小，再看字母之间是不是还够松快。",
+            "comment": "Fontshare 提供字体浏览和搭配示例，做作品集时可以先拿项目名试排。我喜欢把同一个标题换成两种字宽，有时只窄一点，整行就能多留出一块舒服的空白。",
             "related": false
           },
           {
@@ -682,7 +685,7 @@
             "url": "fonts.google.com",
             "image": "10",
             "level": "compact",
-            "comment": "在 Google Fonts 里，先把样张换成自己的标题。带上数字和标点一起试，有些字形的区别这时才明显。",
+            "comment": "Google Fonts 可以按字体类别和语言筛选，也能输入自己的文案预览。我会把最长的标题和一行数字放在一起试，字母漂亮的字体，排起日期来未必顺眼。",
             "related": false
           },
           {
@@ -691,7 +694,7 @@
             "url": "www.realtimecolors.com",
             "image": "8",
             "level": "compact",
-            "comment": "色板上挺好看的颜色，放到按钮里呢？先看小字和按钮，再回头决定主色要多亮。",
+            "comment": "Realtime Colors 把选好的颜色直接放到示例网页上，让你同时看到背景、文字和按钮。我最常用它检查浅色小字，色板里看不出的对比问题，放进页面就明显了。",
             "related": false
           }
         ]
@@ -715,7 +718,7 @@
             "url": "science.nasa.gov/solar-system/",
             "image": "17",
             "level": "feature",
-            "comment": "跟着 NASA 的行星，从画面的一角读到另一角。行星的朝向把目光从近处带到画面深处。左下角留给统计数字，读者先看到整体，再读细节。",
+            "comment": "NASA 的太阳系专题把行星、卫星和探测任务串在一起。我最喜欢挑两颗看起来差不多的行星，对照它们的大小和公转周期，数字一下就有了尺度。",
             "related": false
           },
           {
@@ -724,7 +727,7 @@
             "url": "www.nasa.gov",
             "image": "16",
             "level": "compact",
-            "comment": "从太空站外的一张照片开始读新闻。更新再频繁，也可以先帮读者选出一个开始阅读的地方。",
+            "comment": "NASA 官网汇集任务进展、太空影像和科学故事。看完一张照片，我通常会多读几行图注，弄清拍摄位置和距离，往往比单看大图更有意思。",
             "related": false
           }
         ]
@@ -748,7 +751,7 @@
             "url": "stripe.com",
             "image": "a8",
             "level": "feature",
-            "comment": "Stripe 把最浓的一抹颜色推到了右上角。渐变在标题附近收住，左侧的白色仍然完整。设计横幅时，可以先框出文字需要的地方，再让颜色从边缘进来。",
+            "comment": "Stripe 提供在线支付和订阅管理工具，官网也很适合研究复杂产品怎么做介绍。我喜欢它把彩色光影留在边缘，让标题和操作入口在第一眼就能被看清。",
             "related": false
           },
           {
@@ -757,7 +760,7 @@
             "url": "vercel.com",
             "image": "a9",
             "level": "compact",
-            "comment": "一枚黑色三角形，撑起了 Vercel 的半个首屏。如果标志本身很好认，可以试着把周围的装饰拿掉。",
+            "comment": "Vercel 是部署网站和预览代码改动的平台。我觉得最实用的是每次改动都能单独预览，拿手机打开链接，就能检查长标题到底在哪个字换行。",
             "related": false
           },
           {
@@ -766,7 +769,7 @@
             "url": "linear.app",
             "image": "a1",
             "level": "compact",
-            "comment": "Linear 的深色界面，细看其实有好几层。做深色工作台时，可以把鲜艳的颜色留给需要判断的状态。",
+            "comment": "Linear 用来记录问题、分派任务和跟进版本进度。我最想借鉴的是它的任务列表，把要做的动作写进标题，扫一眼就知道今天从哪件事开始。",
             "related": false
           }
         ]
@@ -790,7 +793,7 @@
             "url": "www.smashingmagazine.com",
             "image": "14",
             "level": "feature",
-            "comment": "读 Smashing Magazine，常常先看见作者。头像、署名和标题距离很近，归属关系容易辨认。如果希望读者记住专栏作者，就把名字留在标题旁边。",
+            "comment": "Smashing Magazine 是一本面向设计师和前端开发者的在线杂志，涉及排版、无障碍和开发实践。我偏爱带完整示例的长文，读完就能拿自己的页面试一遍。",
             "related": false
           },
           {
@@ -799,7 +802,7 @@
             "url": "www.stefanjudis.com",
             "image": "13",
             "level": "compact",
-            "comment": "Stefan 的首页像一句简短的自我介绍。个人网站不知从何写起时，先说清自己最近在做什么。",
+            "comment": "Stefan Judis 的个人网站记录了不少 CSS、JavaScript 和浏览器的小技巧。我喜欢他用一个短例子讲清一个问题的方式，适合午休时挑一篇动手试试。",
             "related": false
           }
         ]
@@ -814,7 +817,7 @@
             "url": "web.dev",
             "image": "15",
             "level": "compact",
-            "comment": "在 web.dev 上，可以从一个手头的问题开始读。专题入口让文章之间多了一条按问题串联的路径。先挑一个想解决的问题，读完相关的几篇就可以停下。",
+            "comment": "web.dev 把网页性能、无障碍和响应式设计整理成课程与指南。遇到页面加载时布局跳动，我会先看它的示例，再对照自己的页面逐个排查。",
             "related": false
           },
           {
@@ -823,7 +826,7 @@
             "url": "notion.com",
             "image": "a11",
             "level": "compact",
-            "comment": "存进 Notion 之前，给下次的自己留句话。试着在笔记开头写上「我会在什么时候再找它」。",
+            "comment": "Notion 把文档、表格和看板放在一起，整理项目资料时尤其方便。我会在项目模板的第一行留个问题，接手的人打开页面就知道先写什么。",
             "related": false
           }
         ]

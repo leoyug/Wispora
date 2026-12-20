@@ -1,4 +1,6 @@
 import { endpointPermissionPattern, getAiSettings, saveAiSettings } from "./config";
+import { digestScheduleKey, normalizeDigestSchedule } from "@/src/features/digest/digestPreferences";
+import { authorizedDigest } from "./digestAccess";
 import type { AiSettings } from "./types";
 
 const lockName = "wispora.host-permissions";
@@ -13,7 +15,8 @@ export function releaseUnusedHostPermissions() {
   return navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
     if (!lock) return false;
     const settings = await getAiSettings();
-    const retained = settings.enabled
+    const stored = await browser.storage.local.get(digestScheduleKey);
+    const retained = settings.enabled || authorizedDigest(normalizeDigestSchedule(stored[digestScheduleKey]), settings)
       ? (() => {
           try { return endpointPermissionPattern(settings.endpoint); }
           catch { return undefined; }

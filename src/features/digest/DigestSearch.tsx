@@ -4,17 +4,40 @@ import { Button } from "@/src/components/ui/Button";
 import { CommandMenu, CommandMenuDescription, CommandMenuFooter, CommandMenuItem, CommandMenuKeyboardHints, CommandMenuLabel, CommandMenuList, CommandMenuSearch } from "@/src/components/ui/CommandMenu";
 import { KeyboardShortcut } from "@/src/components/ui/KeyboardShortcut";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
-import { digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
+import { issueLabel } from "@/src/i18n/digestIssue";
+import { digestIssueNumbers, digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
 import { t, tf } from "@/src/i18n/ui";
 import { primaryModifier } from "@/src/lib/platform";
 
 export function filterDigests(digests: readonly ContentDigest[], search: string) {
   const query = search.trim().toLocaleLowerCase();
-  return digests.filter((digest) => `${digest.title} ${digest.introduction} ${digestRangeLabel(digest)}`.toLocaleLowerCase().includes(query));
+  if (!query) return digests.slice();
+  const numbers = digestIssueNumbers(digests);
+  return digests.filter((digest) =>
+    [
+      issueLabel(digest.kind, numbers.get(digest.id)!),
+      digest.title,
+      digest.introduction,
+      digestRangeLabel(digest),
+      ...digest.entries.map((entry) => entry.title),
+    ].some((value) => value.toLocaleLowerCase().includes(query)),
+  );
 }
 
-export function DigestSearch({ digests, search, onSearch, onOpen }: {
+type SearchItem = { id: string; title: string };
+export function DigestSearch(props: {
   digests: readonly ContentDigest[] | undefined;
+  search: string;
+  onSearch: (search: string) => void;
+  onOpen: (id: string) => void;
+}) {
+  return <EditionSearch {...props} filter={filterDigests} range={digestRangeLabel} />;
+}
+
+export function EditionSearch<T extends SearchItem>({ digests, search, onSearch, onOpen, filter, range }: {
+  digests: readonly T[] | undefined;
+  filter: (items: readonly T[], query: string) => T[];
+  range: (item: T) => string;
   search: string;
   onSearch: (search: string) => void;
   onOpen: (id: string) => void;
@@ -25,8 +48,8 @@ export function DigestSearch({ digests, search, onSearch, onOpen }: {
   const input = useRef<HTMLInputElement>(null);
   const modifier = primaryModifier();
   const label = t("搜索往期简报");
-  const placeholder = t("搜索标题或日期…");
-  const matches = filterDigests(digests ?? [], draft ?? "");
+  const placeholder = t("搜索期号、标题或日期…");
+  const matches = draft === null ? [] : filter(digests ?? [], draft);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -77,7 +100,7 @@ export function DigestSearch({ digests, search, onSearch, onOpen }: {
             <BookIcon size={20} aria-hidden="true" />
             <div className="command-menu-item-copy">
               <CommandMenuLabel>{digest.title}</CommandMenuLabel>
-              <CommandMenuDescription><span className="command-menu-host">{digestRangeLabel(digest)}</span></CommandMenuDescription>
+              <CommandMenuDescription><span className="command-menu-host">{range(digest)}</span></CommandMenuDescription>
             </div>
             <span className="command-menu-kind">{t("内容简报")}</span>
           </CommandMenuItem>}

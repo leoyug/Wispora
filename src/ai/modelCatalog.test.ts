@@ -1,3 +1,6 @@
+import { digestTarget } from "./digestAccess";
+import { digestScheduleKey } from "@/src/features/digest/digestPreferences";
+import { defaultDigestOptions } from "@/src/domain/digestOptions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchModelCatalog, loadConfiguredModels, modelCatalogUrl } from "./modelCatalog";
 import { drainUnusedHostPermissions, releaseUnusedHostPermissions, saveAiSettingsWithPermission, withRequestedHostPermissions, withHostPermissionUse } from "./hostPermissions";
@@ -162,6 +165,20 @@ describe("model catalog", () => {
     await capture;
     expect(browser.permissions.remove).toHaveBeenCalledExactlyOnceWith({ origins: ["https://example.com/*"] });
     expect(await browser.permissions.contains({ origins: [origin] })).toBe(true);
+  });
+
+  it("retains only the independently authorized digest origin until revocation", async () => {
+    const service = { ...settings, model: "saved-model", enabled: false };
+    const browser = browserMock(service);
+    const origins = ["https://api.openai.com/*"];
+    await browser.storage.local.set({ [digestScheduleKey]: {
+      frequency: "weekly", options: { ...defaultDigestOptions, ai: true }, authorization: digestTarget(service),
+    } });
+    await withRequestedHostPermissions(origins, async () => undefined);
+    expect(await browser.permissions.contains({ origins })).toBe(true);
+    await browser.storage.local.set({ [digestScheduleKey]: { frequency: "off" } });
+    await releaseUnusedHostPermissions();
+    expect(await browser.permissions.contains({ origins })).toBe(false);
   });
 
   it("keeps the saved config unchanged if a temporary grant was already removed", async () => {

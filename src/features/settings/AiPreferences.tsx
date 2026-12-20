@@ -41,14 +41,14 @@ export function AiPreferences({ settings, change, preview }: {
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("整理偏好")} />
       <SettingsCard className="ai-settings-card">
-        <Switch label={t("自动生成描述")} isSelected={p.description} onChange={(description) => patch({ description })} />
-        {p.description && <SettingsRow title={t("描述长度")} control={
+        <Switch label={t("自动生成描述")} description={t("根据收藏内容概括主题和用途，保留手动编辑的描述。")} isSelected={p.description} onChange={(description) => patch({ description })} />
+        {p.description && <SettingsRow title={t("描述长度")} description={t("选择生成的描述要包含多少细节。")} control={
           <SegmentedControl<Preferences["length"]> label={t("描述长度")} value={p.length} onChange={(length) => patch({ length })}
             options={[{ id: "short", label: t("简短") }, { id: "medium", label: t("适中") }, { id: "long", label: t("详细") }]} />
         } />}
         <Switch label={t("自动生成标签")} description={t("只生成有内容依据的标签，没有合适的标签时留空。")} isSelected={p.tags} onChange={(tags) => patch({ tags })} />
         {p.tags && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} isSelected={p.reuse} onChange={(reuse) => patch({ reuse })} />}
-        <SettingsRow title={t("生成语言")} control={
+        <SettingsRow title={t("生成语言")} description={t("选择 AI 生成描述和标签时使用的语言。")} control={
           <SelectMenu<Preferences["language"]> label={t("生成语言")} value={p.language} onChange={(language) => patch({ language })}
             options={[{ value: "auto", label: t("跟随界面") }, { value: "zh-CN", label: t("简体中文") }, { value: "en-US", label: "English" }, { value: "original", label: t("原文语言") }]} />
         } />
@@ -78,8 +78,8 @@ export function AiPreferences({ settings, change, preview }: {
       <SettingsCard className="ai-settings-card">
         <SettingsRow title="Studio Kit · example.com" description={t("使用当前表单和内置组件库示例发起真实请求，可能产生费用。不会发送私人收藏或保存结果。")}
           control={<Button variant="quiet" size="sm" isDisabled={busy} onPress={() => void run()}>{busy ? t("生成中…") : result ? t("重新生成") : t("预览效果")}</Button>}>
-          <div role="status">{result && <><p>{result.description || (p.description ? t("未生成描述") : "")}</p>
-            <div className="ai-preview-tags">{result.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></>}</div>
+          <div role="status">{result && <div className="ai-preview-result"><p>{result.description || (p.description ? t("未生成描述") : "")}</p>
+            <div className="ai-preview-tags">{result.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></div>}</div>
           {error && <p role="alert" className="is-error">{error}</p>}
         </SettingsRow>
       </SettingsCard>
