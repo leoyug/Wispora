@@ -94,7 +94,7 @@ pnpm check
 
 ### Design Inspiration
 
-[Interfere](https://design.interfere.com/shadows/)
+[Interfere](https://design.interfere.com/shadows/) · [DEX 周刊](https://quaily.com/dingyi) · [Poche Digest](https://poche.app/digest) · [Dive Club](https://dive-club.beehiiv.com/)
 
 ### Icons & Typography
 
