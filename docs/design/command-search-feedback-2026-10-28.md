@@ -17,7 +17,7 @@
 
 面板继续宽 708px、1px 语义灰框，输入栏 56px、输入 16px；只有中间正文滚动，筛选页不显示结果或底栏。类型和时间可取消单选，精确标签多选 AND，真实字段多选 OR，未限定或选满为全部。URL、历史、预览、取消和显式提交边界保持原有行为。
 
-布局仍以 [6527:69](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6527-69)、[6534:96](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6534-96)、[6536:224](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6536-224) 为基础，具体细节由本轮用户反馈覆盖。配色、P3/sRGB token、Remix 图标和共享组件沿用项目；实际收藏结果和真实底栏操作替代参考中的占位内容。
+布局沿用默认记录、独立筛选、条件与结果三种状态。配色、P3/sRGB token、Remix 图标和共享组件沿用项目；结果区显示实际收藏，底栏提供可用操作。
 
 ## 滚动条修正与组件边界
 

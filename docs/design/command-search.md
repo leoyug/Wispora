@@ -6,21 +6,19 @@
 适用范围：工作台搜索入口、搜索面板、筛选、详情预览与完整结果\
 阅读辅助：[通俗说明](command-search-explained.md)
 
-## 当前决定与参考来源
+## 搜索状态与布局
 
 搜索面板分为默认记录、独立筛选、条件与结果三个状态。输入后先快速找，记不清名称时进入筛选页；返回结果页后逐项移除条件，再通过“查看全部结果”进入完整工作台。编辑控件与条件摘要不在同一视图重复出现。
 
-本次布局、字号层级和操作流程以用户提供的同一 Figma 文件为参考：
+| 状态 | 布局与交互 |
+| --- | --- |
+| 默认记录 | 输入、筛选按钮、最近记录与紧凑底栏 |
+| 独立筛选 | 四组胶囊的布局基础；用户后续反馈移除快捷视图组 |
+| 条件与结果 | 可移除条件、计数和结果层级 |
 
-| 参考状态 | 节点 | 采用内容 |
-| --- | --- | --- |
-| 默认记录 | [6527:69](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6527-69) | 输入、筛选按钮、最近记录与紧凑底栏 |
-| 独立筛选 | [6534:96](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6534-96) | 四组胶囊的布局基础；用户后续反馈移除快捷视图组 |
-| 条件与结果 | [6536:224](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6536-224) | 可移除条件、计数和结果层级 |
+保留 Wispora 现有暖灰、品牌橙、明暗主题、语义 P3/sRGB token、共享组件及 Remix 图标。结果来自实际收藏数据，底栏提供实际键盘提示、关闭与提交操作。使用胶囊选项，替代前一轮范围 RadioGroup、字段 Checkbox 与预设按钮；原 Checkbox 的灰边、实心橙框、白色勾线和既有动画继续用于其他消费者。
 
-保留 Wispora 现有暖灰、品牌橙、明暗主题、语义 P3/sRGB token、共享组件及 Remix 图标。参考中的图标、灰色占位结果和占位底栏文案不作为产品资源：结果来自实际收藏数据，底栏提供实际键盘提示、关闭与提交操作。用户最新指示采用参考的胶囊形态，替代前一轮范围 RadioGroup、字段 Checkbox 与预设按钮；原 Checkbox 的灰边、实心橙框、白色勾线和既有动画继续用于其他消费者。
-
-用户随后提供八张反馈图，要求移除闲置输入提示、加强标题与组名字重、字段说明紧随标题、移除搜索内快捷视图、精确标签加 `#`、统一选项与可移除条件、减小标签滚动条并调整底栏比例。以下为本次反馈后的当前规格；上一轮 [Figma 细化记录](command-search-figma-2026-10-28.md)及 70 条主验收、7 条几何补验保留历史原样，不用于证明本次修改。
+用户随后提供八张反馈图，要求移除闲置输入提示、加强标题与组名字重、字段说明紧随标题、移除搜索内快捷视图、精确标签加 `#`、统一选项与可移除条件、减小标签滚动条并调整底栏比例。以下为本次反馈后的当前规格；上一轮 [三态细化记录](command-search-figma-2026-10-28.md)及 70 条主验收、7 条几何补验保留历史原样，不用于证明本次修改。
 
 当前规格以下文为准。[一期](command-search-phase-one-validation.md)、[二期](command-search-phase-two-validation.md)、[首次修订](command-search-refinement-2026-10-28.md)、[精确标签简化](command-search-tag-simplification-2026-10-28.md)、[交互梳理](command-search-interaction-2026-10-28.md)、[视觉细化](command-search-visual-2026-10-28.md)和[复选框校正](command-search-checkbox-2026-10-28.md)保存各次行为、截图及测试数字，不作为本轮验证。原[概览图](assets/command-search/design-overview.png)和[SVG 源图](assets/command-search/design-overview.svg)保留设计阶段示意，已不代表当前控件与流程。
 
@@ -132,7 +130,7 @@ Dialog 名称为“搜索收藏”，输入有独立标签，图标按钮有可�
 
 本轮未增加依赖、浏览器权限、IndexedDB schema 或备份字段；时间查询使用已有收藏日期。AI 可选、本地优先与可重建索引边界不变。快捷视图边界见 [ADR0002](../adr/0002-fixed-content-types-and-saved-views.md)。
 
-本次八点反馈最终 pnpm check 通过 19 文件 111 测试及生产构建；搜索主流程 31 条、有界面滚动条 5 条、设计系统 8 条，合计 44 条成功断言、0 页面异常。首次完整复核仅要求修正滚动条绘制，后续单项修正获 Resolved／ship；测试浏览器和开发进程已清理，详见[反馈记录](command-search-feedback-2026-10-28.md)。上一轮 70 条主验收与 7 条几何补验只保留在[Figma 细化记录](command-search-figma-2026-10-28.md)，不与本轮累加。实际系统输入法、VoiceOver／NVDA、浏览器 200% 缩放及完整 Chrome／Edge MV3 安装、权限、升级仍待人工验收。
+本次八点反馈最终 pnpm check 通过 19 文件 111 测试及生产构建；搜索主流程 31 条、有界面滚动条 5 条、设计系统 8 条，合计 44 条成功断言、0 页面异常。首次完整复核仅要求修正滚动条绘制，后续单项修正获 Resolved／ship；测试浏览器和开发进程已清理，详见[反馈记录](command-search-feedback-2026-10-28.md)。上一轮 70 条主验收与 7 条几何补验只保留在[三态细化记录](command-search-figma-2026-10-28.md)，不与本轮累加。实际系统输入法、VoiceOver／NVDA、浏览器 200% 缩放及完整 Chrome／Edge MV3 安装、权限、升级仍待人工验收。
 
 本轮后的扩展仍不包含类型与状态交叉、排除标签、AND/OR 编辑器、AI 语义搜索、全站命令或全条件保存搜索。
 
