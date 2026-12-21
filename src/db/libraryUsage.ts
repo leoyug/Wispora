@@ -11,7 +11,7 @@ export async function libraryUsage(since = 0, database = db) {
       await table.each((row) => {
         if (table.name === "savedItems") {
           count++;
-          if (row.createdAt > since) added++;
+          if ((row.restoredAt ?? row.createdAt) > since) added++;
         }
         const category = table.name === "snapshots" || table.name === "digests" ? table.name : "other";
         const json = JSON.stringify(row, (_, value) => {

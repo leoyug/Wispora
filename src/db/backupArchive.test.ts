@@ -167,3 +167,18 @@ it("rejects a corrupted attachment before preview", async () => {
   bytes[index] = 0;
   await expect(openArchive(new Blob([bytes]))).rejects.toThrow("损坏");
 });
+
+it("counts older items newly restored to this library without exporting local merge times", async () => {
+  const { item } = await new InspirationRepository(source).createSavedItem({
+    kind: "website", url: "https://example.org/older", title: "旧收藏",
+  });
+  await source.savedItems.update(item.id, { createdAt: 100 });
+  const { backup } = await openArchive(await createArchive(await readLibrary(source), {}));
+  await restoreBackup(backup, target);
+  expect(await libraryUsage(200, target)).toMatchObject({ added: 1 });
+  const restored = await target.savedItems.get(item.id);
+  expect(restored?.createdAt).toBe(100);
+  expect((await readLibrary(target)).savedItems[0]).not.toHaveProperty("restoredAt");
+  await restoreBackup(backup, target);
+  expect(await libraryUsage(restored!.restoredAt, target)).toMatchObject({ added: 0 });
+});

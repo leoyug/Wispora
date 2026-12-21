@@ -41,7 +41,14 @@ export async function previewBackup(data: ImportedLibrary) {
   const plan = await restoreBackup(backup, undefined, "preview");
   const importSettings = await canRestorePreferences(preferences);
   const changes = plan.added + plan.memberships + plan.collections + plan.tags + plan.views + plan.digests;
-  return { data, plan, importSettings, unchanged: !changes && !importSettings };
+  // Count references even when the ZIP stores identical images only once.
+  let covers = backup.savedItems.filter((row) => row.cover.blob).length;
+  for (const digest of backup.digests ?? []) {
+    for (const entry of [...digest.entries, ...digest.retrospective]) {
+      if (entry.cover.blob) covers++;
+    }
+  }
+  return { data, plan, covers, importSettings, unchanged: !changes && !importSettings };
 }
 
 export async function inspectFile(file: File) {
@@ -57,8 +64,17 @@ export type Preview = Awaited<ReturnType<typeof inspectFile>>;
 
 export async function mergeFile(preview: Preview) {
   const { data, plan, importSettings } = preview;
-  return restoreBackup(data.backup, undefined, plan, async () => {
+  const outcome = await restoreBackup(data.backup, undefined, plan, async () => {
     if ((await canRestorePreferences(data.preferences)) !== importSettings) throw new PreviewChanged();
-    if (importSettings && data.preferences) await applyPreferences(data.preferences);
   });
+  // Extension storage cannot participate in the IndexedDB transaction.
+  if (importSettings && data.preferences) {
+    try {
+      if (!(await canRestorePreferences(data.preferences))) return { ...outcome, preferencesFailed: true };
+      await applyPreferences(data.preferences);
+    } catch {
+      return { ...outcome, preferencesFailed: true };
+    }
+  }
+  return { ...outcome, preferencesFailed: false };
 }
