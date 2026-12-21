@@ -1,3 +1,5 @@
+import { digestScheduleKey, normalizeDigestSchedule } from "@/src/features/digest/digestPreferences";
+import { authorizedDigest } from "./digestAccess";
 import { mediaCatalogSchema } from "./mediaCapabilities";
 import type { AiSettings, AiSettingsView, ApiKeyStorage } from "./types";
 import { excludedHosts, preferenceSchema, validatePreferences } from "./preferences";
@@ -171,4 +173,51 @@ export function assertSecureAiEndpoint(endpoint: string) {
 export function endpointPermissionPattern(endpoint: string) {
   const url = assertSecureAiEndpoint(endpoint);
   return `${url.protocol}//${url.hostname}/*`;
+}
+
+// Revoking a host must not erase or rotate credentials. A later temporary
+// permission for the same site must not silently resume automatic analysis.
+async function readServiceAccess() {
+  const values = await browser.storage.local.get([SETTINGS_KEY, digestScheduleKey]);
+  const stored = values[SETTINGS_KEY] as StoredSettings | undefined;
+  const settings = cleanSettings(stored);
+  const schedule = normalizeDigestSchedule(values[digestScheduleKey]);
+  let origin: string | undefined;
+  try { origin = endpointPermissionPattern(settings.endpoint); }
+  catch { /* An invalid legacy URL cannot identify an authorized host. */ }
+  return { stored, origin, schedule, digest: authorizedDigest(schedule, settings) };
+}
+
+export async function configuredAccess() {
+  const { stored, origin, digest } = await readServiceAccess();
+  return { enabled: stored?.enabled === true || digest, origin };
+}
+
+export async function pauseRevokedService(origin: string) {
+  const access = await readServiceAccess();
+  if (access.origin !== origin) return;
+  const { stored, schedule, digest } = access;
+  const updates: Record<string, unknown> = {};
+  if (stored?.enabled) updates[SETTINGS_KEY] = { ...stored, enabled: false };
+  if (digest) {
+    // Keep editorial preferences and local publication, drop all AI grants together.
+    updates[digestScheduleKey] = normalizeDigestSchedule({ ...schedule, authorization: undefined });
+  }
+  if (Object.keys(updates).length) await browser.storage.local.set(updates);
+}
+
+// Only notify other views of lost grants. Never copy service credentials into UI state.
+export function watchAiRevocations(onRevoke: (feature: "organization" | "digest") => void) {
+  if (typeof browser === "undefined" || !browser.storage?.onChanged) return;
+  const changed: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
+    if (area !== "local") return;
+    const service = changes[SETTINGS_KEY];
+    if ((service?.oldValue as StoredSettings | undefined)?.enabled &&
+        !(service?.newValue as StoredSettings | undefined)?.enabled) onRevoke("organization");
+    const digest = changes[digestScheduleKey];
+    if (digest && normalizeDigestSchedule(digest.oldValue).authorization &&
+        !normalizeDigestSchedule(digest.newValue).authorization) onRevoke("digest");
+  };
+  browser.storage.onChanged.addListener(changed);
+  return () => browser.storage.onChanged.removeListener(changed);
 }

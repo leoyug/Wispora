@@ -3,7 +3,7 @@ import { digestScheduleKey } from "@/src/features/digest/digestPreferences";
 import { previewDigest } from "@/src/ai/digestService";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
 import { endpointPermissionPattern, getAiSettings, getAiTestCredentials, hardenAiCredentialStorage } from "@/src/ai/config";
-import { drainUnusedHostPermissions, hostPermissionPort, saveAiSettingsWithPermission, withHostPermissionUse } from "@/src/ai/hostPermissions";
+import { reconcileRemovedAccess, drainUnusedHostPermissions, hostPermissionPort, saveAiSettingsWithPermission, withHostPermissionUse } from "@/src/ai/hostPermissions";
 import { isTrustedAiMessageSender } from "@/src/ai/messageSecurity";
 import { loadConfiguredModels } from "@/src/ai/modelCatalog";
 import { sample, defaultPreferences } from "@/src/ai/preferences";
@@ -216,6 +216,9 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(cleanHostPermissions);
   browser.runtime.onInstalled.addListener(cleanHostPermissions);
   browser.permissions.onAdded.addListener(cleanHostPermissions);
+  browser.permissions.onRemoved.addListener(({ origins }) => {
+    void reconcileRemovedAccess(origins ?? []).catch(() => console.error("Wispora 授权状态同步失败"));
+  });
 
   const captureLanguagePorts = new Set<Browser.runtime.Port>();
   let languageRevision = 0;

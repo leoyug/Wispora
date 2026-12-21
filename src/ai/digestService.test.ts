@@ -111,6 +111,24 @@ it("uses the saved service with single-item processing disabled and sends only p
   });
   expect(String(init.body)).not.toMatch(/PRIVATE|https:|test-key/);
 });
+it("requires fresh digest authorization after browser revocation even with temporary host access", async () => {
+  const { run, send, contains, values, schedule } = await setup();
+  const { reconcileRemovedAccess } = await import("./hostPermissions");
+  const origins = ["https://api.openai.com/*"];
+  await run();
+  expect(send).toHaveBeenCalledTimes(1);
+  await reconcileRemovedAccess(["https://unrelated.example/*"]);
+  expect(values[digestScheduleKey]).toEqual(schedule);
+  expect(await contains()).toBe(true);
+  await reconcileRemovedAccess(origins);
+  expect(await run()).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+  values[digestScheduleKey] = schedule;
+  await run();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await getAiCredentials()).toBeNull();
+});
+
 it("rejects legacy flags, stale confirmations, removed host permissions and changed services", async () => {
   const { schedule, run, send, contains, values, settings } = await setup();
   expect(normalizeDigestSchedule({ ...schedule, authorization: undefined }).options?.ai).toBe(false);

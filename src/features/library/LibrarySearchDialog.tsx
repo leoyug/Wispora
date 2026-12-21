@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/ToggleGroup";
 import { t, tf } from "@/src/i18n/ui";
 import { selectSearchPreview, highlightSearchText } from "@/src/search/librarySearch";
 import { expandSearchFields, hasSearchResultIntent, indexedSearchFields, readSearchFields, readSearchScope, searchFieldLabels, searchScopes, searchTimeLabels, searchTimeRanges, scopeLabels, type LibraryQuery, type SearchScope, type SearchTimeRange } from "@/src/search/searchQuery";
-import { searchHistoryRepository, type RecentSearch, type SearchHistoryRepository } from "@/src/search/searchHistory";
+import { observeHistory, searchHistoryRepository, type RecentSearch, type SearchHistoryRepository } from "@/src/search/searchHistory";
 import { searchFilterIcons } from "./searchFilterIcons";
 import { useDebouncedSearch, type SearchItems } from "./useDebouncedSearch";
 
@@ -98,8 +98,10 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
 
   useEffect(() => {
     let active = true;
-    void historyRepository.list().then((entries) => { if (active) setHistory(entries.filter((entry) => searchScopes.includes(entry.scope as SearchScope))); });
-    return () => { active = false; };
+    const refresh = () => void historyRepository.list().then((entries) => { if (active) setHistory(entries.filter((entry) => searchScopes.includes(entry.scope as SearchScope))); });
+    refresh();
+    const unsubscribe = observeHistory(refresh);
+    return () => { active = false; unsubscribe(); };
   }, [historyRepository]);
   useEffect(() => {
     if (!pending && listRef.current && !restoredScroll.current) {

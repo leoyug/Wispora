@@ -3,7 +3,7 @@ import { digestScheduleKey } from "@/src/features/digest/digestPreferences";
 import { defaultDigestOptions } from "@/src/domain/digestOptions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchModelCatalog, loadConfiguredModels, modelCatalogUrl } from "./modelCatalog";
-import { drainUnusedHostPermissions, releaseUnusedHostPermissions, saveAiSettingsWithPermission, withRequestedHostPermissions, withHostPermissionUse } from "./hostPermissions";
+import { reconcileRemovedAccess, drainUnusedHostPermissions, releaseUnusedHostPermissions, saveAiSettingsWithPermission, withRequestedHostPermissions, withHostPermissionUse } from "./hostPermissions";
 import type { AiSettings } from "./types";
 
 const settings: AiSettings = { enabled: false, provider: "openai", endpoint: "https://api.openai.com/v1", model: "", apiKeyStorage: "session" };
@@ -181,6 +181,33 @@ describe("model catalog", () => {
     expect(await browser.permissions.contains({ origins })).toBe(false);
   });
 
+  it.each([false, true])("revokes digest and organization together (organization %s)", async enabled => {
+    const { inspectAccess, revokeAccess } = await import("./hostPermissions");
+    const service = { ...settings, model: "saved-model", enabled };
+    const mock = browserMock(service);
+    const origin = "https://api.openai.com/*";
+    const authorization = digestTarget(service);
+    const options = { ...defaultDigestOptions, ai: true, automatic: true, vision: true, generation: "ai" };
+    await mock.storage.local.set({ [digestScheduleKey]: {
+      frequency: "weekly", since: 10, options, authorization, automaticSince: 12,
+      visionGrant: authorization, imageGrant: JSON.stringify([authorization, options.imageModel]),
+    } });
+    await withRequestedHostPermissions([origin], async () => {
+      expect((await inspectAccess()).origins).toContain(origin);
+    });
+    expect(await revokeAccess(origin)).toBe("removed");
+    await withRequestedHostPermissions([origin], async () => {
+      const data = await mock.storage.local.get();
+      expect(data["wanderland.ai.settings"]).toMatchObject({ enabled: false, model: service.model });
+      expect(data[digestScheduleKey]).toEqual({
+        frequency: "weekly", since: 10,
+        options: { ...options, ai: false, automatic: false, vision: false, generation: "local" },
+      });
+      expect((await inspectAccess()).origins).not.toContain(origin);
+    });
+    expect(await mock.permissions.contains({ origins: [origin] })).toBe(false);
+  });
+
   it("keeps the saved config unchanged if a temporary grant was already removed", async () => {
     const browser = browserMock();
     browser.permissions.contains.mockResolvedValue(false);
@@ -231,4 +258,52 @@ describe("model catalog", () => {
     await expect(listModels(settings)).rejects.toThrow("允许访问");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+describe("privacy access", () => {
+  it("excludes required and temporary grants and protects active work", async () => {
+    const { inspectAccess, revokeAccess } = await import("./hostPermissions");
+    browserMock();
+    const site = "https://example.org/*";
+    await withRequestedHostPermissions([site], async () => {
+      expect(await inspectAccess()).toMatchObject({ origins: [], temporary: 1 });
+      expect(await revokeAccess(site)).toBe("busy");
+    });
+    expect(await inspectAccess()).toMatchObject({ origins: [], temporary: 0 });
+  });
+
+  it("checks removal, retains credentials and pauses the configured service", async () => {
+    const { inspectAccess, revokeAccess } = await import("./hostPermissions");
+    const { getAiSettings, getAiCredentials } = await import("./config");
+    const mock = browserMock({ ...settings, enabled: true });
+    const origin = "https://api.openai.com/*";
+    await mock.permissions.request({ origins: [origin] });
+    mock.permissions.remove.mockResolvedValueOnce(false);
+    expect(await revokeAccess(origin)).toBe("failed");
+    expect((await inspectAccess()).origins).toEqual([origin]);
+    expect(await revokeAccess(origin)).toBe("removed");
+    expect(await getAiSettings()).toMatchObject({ enabled: false, hasApiKey: true });
+    await mock.permissions.request({ origins: [origin] });
+    expect(await getAiCredentials()).toBeNull();
+    await saveAiSettingsWithPermission({ ...settings, model: "test", enabled: true });
+    expect(await getAiCredentials()).not.toBeNull();
+  });
+});
+
+it("drops AI access even when a concurrent import reacquires the revoked origin", async () => {
+  const browser = browserMock({ ...settings, enabled: true, model: "test" });
+  const origins = ["https://api.openai.com/*"];
+  await browser.permissions.request({ origins });
+  await withHostPermissionUse(async () => {
+    await browser.permissions.remove({ origins });
+    const revoked = reconcileRemovedAccess(origins);
+    await withRequestedHostPermissions(origins, async granted => {
+      expect(granted).toBe(true);
+      await revoked;
+      expect(await browser.permissions.contains({ origins })).toBe(true);
+      expect((await browser.storage.local.get())["wanderland.ai.settings"]).toMatchObject({ enabled: false });
+    });
+  });
+  await releaseUnusedHostPermissions();
+  expect(await browser.permissions.contains({ origins })).toBe(false);
 });

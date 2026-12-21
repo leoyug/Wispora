@@ -1,3 +1,4 @@
+import Shield from "kubai-icons-react/line/icons/shield-check";
 import { createContext, forwardRef, memo, useContext } from "react";
 import type { KubaiIconComponent, KubaiIconProps } from "kubai-icons-react/line";
 import Adjust from "kubai-icons-react/line/icons/sliders";
@@ -146,3 +147,5 @@ export const SidebarIcon = /* @__PURE__ */ interfaceIcon(Sidebar);
 export const StarIcon = /* @__PURE__ */ interfaceIcon(Star);
 export const TrashIcon = /* @__PURE__ */ interfaceIcon(Trash);
 export const WarningIcon = /* @__PURE__ */ interfaceIcon(Warning);
+
+export const ShieldIcon = /* @__PURE__ */ interfaceIcon(Shield);

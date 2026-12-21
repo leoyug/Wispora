@@ -1,6 +1,4 @@
-import { endpointPermissionPattern, getAiSettings, saveAiSettings } from "./config";
-import { digestScheduleKey, normalizeDigestSchedule } from "@/src/features/digest/digestPreferences";
-import { authorizedDigest } from "./digestAccess";
+import { configuredAccess, pauseRevokedService, endpointPermissionPattern, saveAiSettings } from "./config";
 import type { AiSettings } from "./types";
 
 const lockName = "wispora.host-permissions";
@@ -14,14 +12,8 @@ export async function withHostPermissionUse<T>(operation: () => Promise<T>): Pro
 export function releaseUnusedHostPermissions() {
   return navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
     if (!lock) return false;
-    const settings = await getAiSettings();
-    const stored = await browser.storage.local.get(digestScheduleKey);
-    const retained = settings.enabled || authorizedDigest(normalizeDigestSchedule(stored[digestScheduleKey]), settings)
-      ? (() => {
-          try { return endpointPermissionPattern(settings.endpoint); }
-          catch { return undefined; }
-        })()
-      : undefined;
+    const settings = await configuredAccess();
+    const retained = settings.enabled ? settings.origin : undefined;
     const manifest = browser.runtime.getManifest();
     const required = new Set([...(manifest.host_permissions ?? []), ...(manifest.permissions ?? [])]);
     const { origins = [] } = await browser.permissions.getAll();
@@ -51,7 +43,8 @@ export async function withRequestedHostPermissions<T>(origins: string[], operati
   try {
     return await withHostPermissionUse(async () => {
       const granted = await browser.permissions.request({ origins }).catch(() => false);
-      return operation(granted);
+      if (!granted) return operation(false);
+      return navigator.locks.request(temporaryPrefix + JSON.stringify(origins), { mode: "shared" }, () => operation(true));
     });
   } finally {
     port.disconnect();
@@ -60,9 +53,77 @@ export async function withRequestedHostPermissions<T>(origins: string[], operati
 }
 
 export async function saveAiSettingsWithPermission(input: AiSettings & { apiKey?: string }) {
-  const origin = endpointPermissionPattern(input.endpoint);
-  if (input.enabled && !(await browser.permissions.contains({ origins: [origin] }))) {
-    throw new Error("需要允许访问当前 Provider 域名，才能发送 AI 请求。");
+  return withGrantUpdate(async () => {
+    const origin = endpointPermissionPattern(input.endpoint);
+    if (input.enabled && !(await browser.permissions.contains({ origins: [origin] }))) {
+      throw new Error("需要允许访问当前 Provider 域名，才能发送 AI 请求。");
+    }
+    return saveAiSettings(input);
+  });
+}
+
+// These shared locks live only as long as their requesting extension contexts.
+// No browsing history is persisted, even if a tab closes during an import.
+const temporaryPrefix = "wispora.optional-origins:";
+
+export async function inspectAccess() {
+  const [{ origins = [] }, settings, locks] = await Promise.all([
+    browser.permissions.getAll(), configuredAccess(), navigator.locks.query(),
+  ]);
+  const active = new Set<string>();
+  for (const { name } of locks.held ?? []) {
+    if (name?.startsWith(temporaryPrefix)) {
+      for (const origin of JSON.parse(name.slice(temporaryPrefix.length))) active.add(origin);
+    }
   }
-  return saveAiSettings(input);
+  const aiOrigin = settings.origin;
+  const manifest = browser.runtime.getManifest();
+  const required = new Set([...(manifest.host_permissions ?? []), ...(manifest.permissions ?? [])]);
+  const optional = origins.filter(origin => !required.has(origin));
+  const temporary = optional.filter(origin => active.has(origin) && !(settings.enabled && origin === aiOrigin));
+  const pending = new Set(temporary);
+  return { origins: optional.filter(origin => !pending.has(origin)), temporary: temporary.length, aiOrigin };
+}
+
+export async function revokeAccess(origin: string) {
+  // Never queue behind nested shared locks held by a dashboard and its worker.
+  return navigator.locks.request(lockName, { ifAvailable: true }, async lock => {
+    if (!lock) return "busy";
+    const before = await inspectAccess();
+    if (before.origins.includes(origin)) await browser.permissions.remove({ origins: [origin] });
+    if (await browser.permissions.contains({ origins: [origin] })) return "failed";
+    if (before.aiOrigin === origin) await withGrantUpdate(() => pauseRevokedService(origin));
+    return "removed";
+  });
+}
+
+// Serialize grant changes across views without waiting for long-running imports.
+export async function withGrantUpdate<T>(update: () => Promise<T>): Promise<T> {
+  return await navigator.locks.request("wispora.ai-grants", update);
+}
+
+export async function reconcileRemovedAccess(origins: string[]) {
+  if (!origins.length) return;
+  // A subsequent temporary grant can already make contains() true again.
+  await withGrantUpdate(async () => {
+    const { origin, enabled } = await configuredAccess();
+    if (enabled && origin && origins.includes(origin)) await pauseRevokedService(origin);
+  });
+}
+
+export function watchAccess(refresh: () => void) {
+  const changed = () => refresh();
+  browser.permissions.onAdded.addListener(changed);
+  browser.permissions.onRemoved.addListener(changed);
+  window.addEventListener("focus", refresh);
+  return () => {
+    browser.permissions.onAdded.removeListener(changed);
+    browser.permissions.onRemoved.removeListener(changed);
+    window.removeEventListener("focus", refresh);
+  };
+}
+
+export async function openExtensionDetails() {
+  const scheme = /Edg\//.test(navigator.userAgent) ? "edge" : "chrome";
+  await browser.tabs.create({ url: scheme + "://extensions/?id=" + browser.runtime.id });
 }

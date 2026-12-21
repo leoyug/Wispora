@@ -20,8 +20,36 @@ export function normalizeRecentSearches(value: unknown): RecentSearch[] {
   }).slice(0, 6);
 }
 
-export interface SearchHistoryStorage { read: () => Promise<unknown>; write: (value: RecentSearch[]) => Promise<void> }
+const enabledKey = "wispora.search.history.enabled";
+const extension = () => typeof browser !== "undefined" && !!browser.runtime?.id;
+
+export async function historyEnabled() {
+  return extension() ? (await browser.storage.local.get(enabledKey))[enabledKey] !== false
+    : window.localStorage.getItem(enabledKey) !== "false";
+}
+
+export async function setHistoryEnabled(enabled: boolean) {
+  await navigator.locks.request(SEARCH_HISTORY_KEY, async () => {
+    if (extension()) await browser.storage.local.set({ [enabledKey]: enabled });
+    else window.localStorage.setItem(enabledKey, String(enabled));
+  });
+}
+
+export function observeHistory(refresh: () => void) {
+  if (!extension()) {
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }
+  const listener = (changes: Record<string, unknown>) => {
+    if (enabledKey in changes || SEARCH_HISTORY_KEY in changes) refresh();
+  };
+  browser.storage.local.onChanged.addListener(listener);
+  return () => browser.storage.local.onChanged.removeListener(listener);
+}
+
+export interface SearchHistoryStorage { enabled?: () => Promise<boolean>; read: () => Promise<unknown>; write: (value: RecentSearch[]) => Promise<void> }
 const storage: SearchHistoryStorage = {
+  enabled: historyEnabled,
   async read() {
     if (typeof browser !== "undefined" && browser.runtime?.id) return (await browser.storage.local.get(SEARCH_HISTORY_KEY))[SEARCH_HISTORY_KEY];
     const value = window.localStorage.getItem(SEARCH_HISTORY_KEY);
@@ -34,19 +62,20 @@ const storage: SearchHistoryStorage = {
 };
 
 export function createSearchHistoryRepository(adapter: SearchHistoryStorage = storage) {
-  let queue: Promise<unknown> = Promise.resolve();
   const read = async () => { try { return normalizeRecentSearches(await adapter.read()); } catch { return []; } };
-  const mutate = (update: (current: RecentSearch[]) => RecentSearch[]) => {
-    const operation = queue.then(async () => {
+  const mutate = (update: (current: RecentSearch[]) => RecentSearch[], recording = false) => {
+    return navigator.locks.request(SEARCH_HISTORY_KEY, async () => {
       const next = update(await read());
-      try { await adapter.write(next); return true; } catch { return false; }
-    });
-    queue = operation.catch(() => false);
-    return operation;
+      try {
+        if (recording && adapter.enabled && !await adapter.enabled()) return true;
+        await adapter.write(next);
+        return true;
+      } catch { return false; }
+    }).catch(() => false);
   };
   return {
     list: read,
-    record: (query: LibraryQuery) => mutate((current) => normalizeRecentSearches([{ ...query, usedAt: Date.now() }, ...current])),
+    record: (query: LibraryQuery) => mutate((current) => normalizeRecentSearches([{ ...query, usedAt: Date.now() }, ...current]), true),
     clear: () => mutate(() => []),
   };
 }

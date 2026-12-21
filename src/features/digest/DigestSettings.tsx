@@ -31,7 +31,7 @@ import { snapshotDigestEntry, buildDigest, digestRangeLabel } from "@/src/domain
 import { applyLocalPreferences } from "@/src/domain/localEdition";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import type { AiSettingsView } from "@/src/ai/types";
-import { isLocalProvider } from "@/src/ai/config";
+import { isLocalProvider, watchAiRevocations } from "@/src/ai/config";
 import {
   digestScheduleKey,
   normalizeDigestSchedule,
@@ -50,13 +50,21 @@ const key = demo ? "digestDemo.schedule" : digestScheduleKey;
 
 // Keep edits when moving between dashboard sections, without persisting private topics.
 let pendingDraft: Draft | undefined;
+let draftAuthorization: string | undefined;
+
+function dropRevokedGrant(saved: Draft, authorization?: string) {
+  if (!pendingDraft || !draftAuthorization || authorization === draftAuthorization) return;
+  const local: Draft = { ...pendingDraft, ai: false, automatic: false, vision: false, generation: "local" };
+  rememberDraft(samePreferences(local, saved) ? undefined : local);
+}
 
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
   event.preventDefault();
   event.returnValue = true;
 }
 
-function rememberDraft(value?: Draft) {
+function rememberDraft(value?: Draft, authorization?: string) {
+  draftAuthorization = value && authorization;
   pendingDraft = value;
   if (value) window.addEventListener("beforeunload", warnBeforeLeaving);
   else window.removeEventListener("beforeunload", warnBeforeLeaving);
@@ -86,7 +94,9 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
   const [preview, setPreview] = useState<ReturnType<typeof buildDigest>>();
   useLayoutEffect(() => {
     if (!preview) return;
-    const root = document.getElementById("root");
+    // The confirmation modal owns #root during its exit. Only lock the settings
+    // shell so returning from the reader cannot restore the modal's stale inert flag.
+    const root = document.querySelector<HTMLElement>(".app-shell.is-settings");
     if (!root) return;
     const previous = root.inert;
     const trigger = document.activeElement;
@@ -104,6 +114,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
         const schedule = normalizeDigestSchedule(raw);
         setAuthorization(schedule.authorization);
         const initial = { ...(schedule.options ?? defaultDigestOptions), frequency: schedule.frequency };
+        dropRevokedGrant(initial, schedule.authorization);
         if (samePreferences(initial, pendingDraft)) rememberDraft();
         setSaved(initial);
         setDraft(pendingDraft ?? initial);
@@ -123,9 +134,24 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
       live = false;
     };
   }, []);
+  useEffect(() => {
+    if (demo || !saved || !authorization) return;
+    return watchAiRevocations(feature => {
+      if (feature !== "digest") return;
+      const local: Draft = { ...saved, ai: false, automatic: false, vision: false, generation: "local" };
+      dropRevokedGrant(local);
+      setSaved(local);
+      setDraft(pendingDraft ?? local);
+      setAuthorization(undefined);
+      setConfirm(undefined);
+      setStatus("");
+      setResult("");
+    });
+  }, [saved, authorization]);
+
   function change(patch: Partial<Draft>) {
     const next = { ...draft, ...patch };
-    rememberDraft(samePreferences(next, saved) ? undefined : next);
+    rememberDraft(samePreferences(next, saved) ? undefined : next, authorization);
     setDraft(next);
     setPreviewError("");
     setStatus("");

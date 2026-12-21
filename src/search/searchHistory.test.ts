@@ -55,3 +55,42 @@ describe("recent searches", () => {
     expect(await repository.clear()).toBe(false);
   });
 });
+
+it("keeps old searches while paused, allows clearing and resumes on demand", async () => {
+  let enabled = true;
+  let data: unknown = [];
+  const adapter = { enabled: async () => enabled, read: async () => data, write: async (next: unknown) => { data = next; } };
+  const repo = createSearchHistoryRepository(adapter);
+  await repo.record(query);
+  enabled = false;
+  await createSearchHistoryRepository(adapter).record({ ...query, query: "private" });
+  expect((await repo.list()).map(item => item.query)).toEqual(["motion"]);
+  await repo.clear();
+  await repo.record(query);
+  expect(await repo.list()).toEqual([]);
+  enabled = true;
+  await repo.record(query);
+  expect(await repo.list()).toHaveLength(1);
+});
+
+it("orders a clear in another window after an in-flight history write", async () => {
+  let data: unknown = [{ ...query, usedAt: 1 }];
+  let started!: () => void;
+  let resume!: (enabled: boolean) => void;
+  const checking = new Promise<void>(resolve => { started = resolve; });
+  const enabled = new Promise<boolean>(resolve => { resume = resolve; });
+  const adapter = {
+    read: async () => data,
+    write: async (next: unknown) => { data = next; },
+    enabled: () => { started(); return enabled; },
+  };
+  const first = createSearchHistoryRepository(adapter);
+  const second = createSearchHistoryRepository(adapter);
+  const recording = first.record({ ...query, query: "new" });
+  await checking;
+  const clearing = second.clear();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  resume(true);
+  expect(await Promise.all([recording, clearing])).toEqual([true, true]);
+  expect(await second.list()).toEqual([]);
+});
