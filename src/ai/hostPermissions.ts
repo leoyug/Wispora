@@ -53,11 +53,13 @@ export async function withRequestedHostPermissions<T>(origins: string[], operati
 }
 
 export async function saveAiSettingsWithPermission(input: AiSettings & { apiKey?: string }) {
-  const origin = endpointPermissionPattern(input.endpoint);
-  if (input.enabled && !(await browser.permissions.contains({ origins: [origin] }))) {
-    throw new Error("需要允许访问当前 Provider 域名，才能发送 AI 请求。");
-  }
-  return saveAiSettings(input);
+  return withGrantUpdate(async () => {
+    const origin = endpointPermissionPattern(input.endpoint);
+    if (input.enabled && !(await browser.permissions.contains({ origins: [origin] }))) {
+      throw new Error("需要允许访问当前 Provider 域名，才能发送 AI 请求。");
+    }
+    return saveAiSettings(input);
+  });
 }
 
 // These shared locks live only as long as their requesting extension contexts.
@@ -90,26 +92,23 @@ export async function revokeAccess(origin: string) {
     const before = await inspectAccess();
     if (before.origins.includes(origin)) await browser.permissions.remove({ origins: [origin] });
     if (await browser.permissions.contains({ origins: [origin] })) return "failed";
-    if (before.aiOrigin === origin) await pauseRevokedService(origin);
+    if (before.aiOrigin === origin) await withGrantUpdate(() => pauseRevokedService(origin));
     return "removed";
   });
 }
 
-// Browser settings can remove access without going through the privacy dialog.
-// Recheck after any in-flight save or explicit revocation has released the lock.
+// Serialize grant changes across views without waiting for long-running imports.
+export async function withGrantUpdate<T>(update: () => Promise<T>): Promise<T> {
+  return await navigator.locks.request("wispora.ai-grants", update);
+}
+
 export async function reconcileRemovedAccess(origins: string[]) {
   if (!origins.length) return;
-  // An exclusive waiter can deadlock nested shared operations across contexts.
-  while (!await navigator.locks.request(lockName, { ifAvailable: true }, async lock => {
-    if (!lock) return false;
+  // A subsequent temporary grant can already make contains() true again.
+  await withGrantUpdate(async () => {
     const { origin, enabled } = await configuredAccess();
-    if (!enabled || !origin || !origins.includes(origin)) return true;
-    if (!await browser.permissions.contains({ origins: [origin] })) await pauseRevokedService(origin);
-    return true;
-  })) {
-    await new Promise<void>(resolve => setTimeout(resolve, 500));
-    await browser.permissions.getAll();
-  }
+    if (enabled && origin && origins.includes(origin)) await pauseRevokedService(origin);
+  });
 }
 
 export function watchAccess(refresh: () => void) {

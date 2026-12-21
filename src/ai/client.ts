@@ -1,5 +1,5 @@
 import { digestTarget } from "./digestAccess";
-import { releaseUnusedHostPermissions, withRequestedHostPermissions } from "./hostPermissions";
+import { releaseUnusedHostPermissions, withGrantUpdate, withRequestedHostPermissions } from "./hostPermissions";
 import { endpointPermissionPattern, validateEndpoint } from "./config";
 import type { AiModelOption, AiSettings, AiSettingsView } from "./types";
 import type { ExtensionRequest } from "@/src/capture/types";
@@ -20,7 +20,7 @@ export async function requestAiModels(settings: AiSettings & { apiKey?: string }
 
 export async function saveDigestPermission(service: AiSettingsView | undefined, persist: () => Promise<void>) {
   if (!service) {
-    await persist();
+    await withGrantUpdate(persist);
     if (typeof browser !== "undefined" && browser.runtime?.id)
       await releaseUnusedHostPermissions().catch(() => undefined);
     return;
@@ -28,11 +28,13 @@ export async function saveDigestPermission(service: AiSettingsView | undefined, 
   validateEndpoint(service);
   await withRequestedHostPermissions([endpointPermissionPattern(service.endpoint)], async (granted) => {
     if (!granted) throw new Error("Permission denied");
-    const current = (await browser.runtime.sendMessage({
-      type: "ai:config:get",
-    } satisfies ExtensionRequest)) as AiSettingsView;
-    if (digestTarget(current) !== digestTarget(service)) throw new Error("Service changed");
-    await persist();
+    await withGrantUpdate(async () => {
+      const current = (await browser.runtime.sendMessage({
+        type: "ai:config:get",
+      } satisfies ExtensionRequest)) as AiSettingsView;
+      if (digestTarget(current) !== digestTarget(service)) throw new Error("Service changed");
+      await persist();
+    });
   });
 }
 

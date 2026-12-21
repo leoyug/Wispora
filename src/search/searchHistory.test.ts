@@ -72,3 +72,25 @@ it("keeps old searches while paused, allows clearing and resumes on demand", asy
   await repo.record(query);
   expect(await repo.list()).toHaveLength(1);
 });
+
+it("orders a clear in another window after an in-flight history write", async () => {
+  let data: unknown = [{ ...query, usedAt: 1 }];
+  let started!: () => void;
+  let resume!: (enabled: boolean) => void;
+  const checking = new Promise<void>(resolve => { started = resolve; });
+  const enabled = new Promise<boolean>(resolve => { resume = resolve; });
+  const adapter = {
+    read: async () => data,
+    write: async (next: unknown) => { data = next; },
+    enabled: () => { started(); return enabled; },
+  };
+  const first = createSearchHistoryRepository(adapter);
+  const second = createSearchHistoryRepository(adapter);
+  const recording = first.record({ ...query, query: "new" });
+  await checking;
+  const clearing = second.clear();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  resume(true);
+  expect(await Promise.all([recording, clearing])).toEqual([true, true]);
+  expect(await second.list()).toEqual([]);
+});

@@ -29,8 +29,10 @@ export async function historyEnabled() {
 }
 
 export async function setHistoryEnabled(enabled: boolean) {
-  if (extension()) await browser.storage.local.set({ [enabledKey]: enabled });
-  else window.localStorage.setItem(enabledKey, String(enabled));
+  await navigator.locks.request(SEARCH_HISTORY_KEY, async () => {
+    if (extension()) await browser.storage.local.set({ [enabledKey]: enabled });
+    else window.localStorage.setItem(enabledKey, String(enabled));
+  });
 }
 
 export function observeHistory(refresh: () => void) {
@@ -60,19 +62,16 @@ const storage: SearchHistoryStorage = {
 };
 
 export function createSearchHistoryRepository(adapter: SearchHistoryStorage = storage) {
-  let queue: Promise<unknown> = Promise.resolve();
   const read = async () => { try { return normalizeRecentSearches(await adapter.read()); } catch { return []; } };
   const mutate = (update: (current: RecentSearch[]) => RecentSearch[], recording = false) => {
-    const operation = queue.then(async () => {
+    return navigator.locks.request(SEARCH_HISTORY_KEY, async () => {
       const next = update(await read());
       try {
         if (recording && adapter.enabled && !await adapter.enabled()) return true;
         await adapter.write(next);
         return true;
       } catch { return false; }
-    });
-    queue = operation.catch(() => false);
-    return operation;
+    }).catch(() => false);
   };
   return {
     list: read,

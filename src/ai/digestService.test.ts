@@ -114,14 +114,12 @@ it("uses the saved service with single-item processing disabled and sends only p
 it("requires fresh digest authorization after browser revocation even with temporary host access", async () => {
   const { run, send, contains, values, schedule } = await setup();
   const { reconcileRemovedAccess } = await import("./hostPermissions");
-  vi.stubGlobal("navigator", { locks: { request: async (_name: string, _options: unknown, job: (lock: object) => Promise<boolean>) => job({}) } });
   const origins = ["https://api.openai.com/*"];
   await run();
   expect(send).toHaveBeenCalledTimes(1);
   await reconcileRemovedAccess(["https://unrelated.example/*"]);
-  await reconcileRemovedAccess(origins);
   expect(values[digestScheduleKey]).toEqual(schedule);
-  contains.mockResolvedValueOnce(false);
+  expect(await contains()).toBe(true);
   await reconcileRemovedAccess(origins);
   expect(await run()).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
