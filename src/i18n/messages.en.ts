@@ -1203,6 +1203,7 @@ export const enUS: Record<string, string> = {
   "文章": "Article",
   "无法读取 AI 设置": "Could not load AI settings",
   "内容简报:storage": "Content Digests",
+  "收藏库已合并，偏好设置未能恢复。请检查本机设置。": "Library merged, but preferences could not be restored. Check your local settings.",
   "备份已合并。": "Backup merged.",
   "存储与备份": "Storage & Backup",
   "收藏保存在当前浏览器中。更换设备前，记得下载备份。": "Your library is stored in this browser. Download a backup before switching devices.",

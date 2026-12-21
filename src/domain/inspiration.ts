@@ -66,6 +66,8 @@ export interface SavedItem {
   createdAt: number;
   updatedAt: number;
   lastOpenedAt?: number;
+  /** Local merge time for backup counts. Never exported. */
+  restoredAt?: number;
   siteIcon?: string;
   /** Set only when local pixel analysis finds a light mark on transparency. */
   siteIconAutoBackground?: "dark";

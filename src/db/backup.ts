@@ -101,7 +101,7 @@ export async function readLibrary(database: WisporaDatabase = db) {
     format: "wispora-backup" as const,
     version: 1 as const,
     exportedAt: Date.now(),
-    savedItems: savedItems.map(({ lastOpenedAt: _history, ...row }) => row), digests,
+    savedItems: savedItems.map(({ lastOpenedAt: _history, restoredAt: _restored, ...row }) => row), digests,
     // Older v1 readers require this empty field.
     snapshots, tags: tags.map(tag => ({ ...tag, aliases: [] })), savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
     collections, collectionMemberships,
@@ -245,6 +245,8 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
     if (mode && (Object.keys(plan) as (keyof MergePlan)[]).some(key => mode[key] !== plan[key]))
       throw new PreviewChanged();
     await database.tags.bulkAdd(tagsToAdd);
+    const restoredAt = Date.now();
+    for (const item of itemsToAdd) item.restoredAt = restoredAt;
     await database.savedItems.bulkAdd(itemsToAdd);
     await database.snapshots.bulkAdd(snapshotsToAdd);
     await database.tasks.bulkAdd(tasksToAdd);

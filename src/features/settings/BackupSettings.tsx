@@ -120,7 +120,7 @@ function RestoreDialog({
     plan,
     unchanged,
   } = preview;
-  const covers = backup.savedItems.filter((row) => row.cover.blob).length;
+  const { covers } = preview;
   const extraRows: RestoreRow[] = [
     ["新增标签", plan.tags, TagsIcon, true],
     ["新增简报", plan.digests, BookIcon, true],
@@ -258,8 +258,12 @@ export function BackupSettings() {
     if (!preview || busy || preview.unchanged) return;
     begin("restore");
     try {
-      const outcome = await mergeFile(preview);
+      const { preferencesFailed, ...outcome } = await mergeFile(preview);
       setPreview(undefined);
+      if (preferencesFailed) {
+        showToast(t("收藏库已合并，偏好设置未能恢复。请检查本机设置。"), { tone: "warning" });
+        return;
+      }
       showToast(
         outcome.added || outcome.collections
           ? tf("已恢复 {added} 条收藏，新增 {collections} 个灵感集。", outcome)
