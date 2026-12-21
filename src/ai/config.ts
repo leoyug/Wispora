@@ -205,3 +205,19 @@ export async function pauseRevokedService(origin: string) {
   }
   if (Object.keys(updates).length) await browser.storage.local.set(updates);
 }
+
+// Only notify other views of lost grants. Never copy service credentials into UI state.
+export function watchAiRevocations(onRevoke: (feature: "organization" | "digest") => void) {
+  if (typeof browser === "undefined" || !browser.storage?.onChanged) return;
+  const changed: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
+    if (area !== "local") return;
+    const service = changes[SETTINGS_KEY];
+    if ((service?.oldValue as StoredSettings | undefined)?.enabled &&
+        !(service?.newValue as StoredSettings | undefined)?.enabled) onRevoke("organization");
+    const digest = changes[digestScheduleKey];
+    if (digest && normalizeDigestSchedule(digest.oldValue).authorization &&
+        !normalizeDigestSchedule(digest.newValue).authorization) onRevoke("digest");
+  };
+  browser.storage.onChanged.addListener(changed);
+  return () => browser.storage.onChanged.removeListener(changed);
+}

@@ -27,3 +27,12 @@
   .privacy-grant { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
   .privacy-actions { grid-column: 1 / -1; }
 }
+.privacy-provider-mark {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  background: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}

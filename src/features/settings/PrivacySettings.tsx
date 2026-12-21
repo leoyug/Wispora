@@ -3,7 +3,8 @@ import { inspectAccess, openExtensionDetails, revokeAccess, watchAccess } from "
 import { aiProviderPresets, inferProvider } from "@/src/ai/presets";
 import { SettingsCard, SettingsHeader, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
 import { Button } from "@/src/components/ui/Button";
-import { ChevronRightIcon, ExternalLinkIcon, GlobeIcon, InfoCircleIcon, WarningIcon, ShieldIcon, SparklesIcon } from "@/src/components/ui/icons";
+import { ChevronRightIcon, ExternalLinkIcon, InfoCircleIcon, WarningIcon, ShieldIcon } from "@/src/components/ui/icons";
+import { ProviderMark } from "./ProviderMark";
 import { Dialog, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Switch } from "@/src/components/ui/Switch";
 import { getAppLanguageSnapshot } from "@/src/i18n/language";
@@ -111,11 +112,10 @@ function AccessDialog({ access, error, close, refresh }: {
               const id = inferProvider(origin);
               const provider = id === "custom" ? undefined : aiProviderPresets[id];
               const ai = !!provider || origin === access.aiOrigin;
-              const Icon = ai ? SparklesIcon : GlobeIcon;
               const expanded = selected === origin;
               const domain = origin.replace(/\/\*$/, "");
               return <div key={origin} className="privacy-grant">
-                <Icon size={20} aria-hidden="true" />
+                <ProviderMark provider={provider?.id} ai={ai} />
                 <div className="settings-card-row-copy"><strong>{provider ? t(provider.label) : domain}</strong>
                   <span>{ai ? t("AI 服务访问") : t("网站访问")}{provider && <> · {domain}</>}</span></div>
                 <div className="privacy-actions">

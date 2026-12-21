@@ -22,7 +22,7 @@ import {
 import { rise } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
+import { watchAiRevocations, isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { importSavedUrls } from "@/src/features/import/importSavedUrls";
 import type { AiSettings, AiSettingsView, PageAnalysis, ApiKeyStorage } from "@/src/ai/types";
@@ -157,6 +157,12 @@ function AiSettings() {
       .then((view) => { setSettings(view); setSavedSettings(view); })
       .catch((reason) => setError(reason instanceof Error ? t(reason.message) : t("无法读取 AI 设置")));
   }, []);
+
+  useEffect(() => watchAiRevocations(feature => {
+    if (feature !== "organization") return;
+    setSettings(current => ({ ...current, enabled: false }));
+    setSavedSettings(current => current && { ...current, enabled: false });
+  }), []);
 
   useEffect(() => { if (settings !== savedSettings) setState("ready"); }, [settings, savedSettings]);
   const save = async () => {
