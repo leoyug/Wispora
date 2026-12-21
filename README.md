@@ -84,6 +84,24 @@ pnpm check
 
 ## 开源致谢 / Credits
 
+### Built with
+
+[WXT](https://wxt.dev/) · [React](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Tailwind CSS](https://tailwindcss.com/) · [Dexie](https://dexie.org/) · [MiniSearch](https://github.com/lucaong/minisearch) · [Readability](https://github.com/mozilla/readability) · [DOMPurify](https://github.com/cure53/DOMPurify) · [Shiki](https://shiki.style/)
+
+### UI & Interactions
+
+[Intent UI](https://intentui.com/) · [Rare UI](https://rareui.com/) · [Sonner](https://sonner.emilkowal.ski/) · [Cube Motion](https://www.npmjs.com/package/cube-motion)
+
+### Design Inspiration
+
+[Interfere](https://design.interfere.com/shadows/)
+
+### Icons & Typography
+
+[Simple Icons](https://simpleicons.org/) · [Lobe Icons](https://github.com/lobehub/lobe-icons) · [Kubai Icons](https://www.npmjs.com/package/kubai-icons-react) · [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) · [DINish](https://fontsource.org/fonts/dinish)
+
+### 许可 / Licenses
+
 Wispora 使用 [MIT 许可证](LICENSE)。[品牌资产和设计来源](docs/brand-assets.md) · [0.8.9 发布验收](docs/release-0.8.9.md)
 
 Toast 组件改编自 [Rare UI](https://rareui.com)，Copyright © 2026 Swami Malode，许可见 [Rare UI license](docs/licenses/rare-ui.txt)。
