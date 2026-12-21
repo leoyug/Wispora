@@ -1232,6 +1232,8 @@ export const enUS: Record<string, string> = {
   "备份内容": "Backup contents",
   "收藏": "Saved items",
   "编辑标签": "Edit tags",
+  "备份与隐私": "Backups and privacy",
+  "修复恢复后的新增数量和简报封面计数。偏好设置恢复失败时，已合并的收藏会保留。": "Restored items and digest covers are now counted correctly. If preferences cannot be restored, merged items stay in your library.",
   "管理授权": "Manage access",
   "查看并撤销服务和网站授权。撤销当前 AI 服务的授权后，AI 整理和 AI 简报都会暂停，密钥和已保存的简报会保留。": "Review and revoke access to services and websites. Revoking access to your current AI provider pauses AI organization and AI digests. Your API key and saved digests stay on this device.",
   "搜索记录": "Search history",

@@ -6,17 +6,17 @@ Wispora 是面向设计与开发工作的本地优先灵感库浏览器扩展，
 
 支持 Chrome 和 Edge：从当前网页或 URL 添加内容，通过星标、标签、稍后阅读、灵感集与本地全文搜索重新找回收藏，并保留可阅读的正文快照。数据保存在当前浏览器，无需账户或后端；AI 整理可选，未配置 AI 时仍可正常收藏、编辑和搜索。
 
-代码仓库：[leoyug/Wispora](https://github.com/leoyug/Wispora)。
+## 安装 Wispora 0.8.9
 
-品牌图标、组合标志与字标来自用户确认的 [Figma 品牌稿](https://www.figma.com/design/EJx5RlgQ910DaORAGylmne/Wispora?node-id=6456-52898)，导出与兼容说明见 [品牌资产](docs/brand-assets.md)。
+[下载 Chrome / Edge 安装包](https://github.com/leoyug/Wispora/releases/download/wispora-v0.8.9/Wispora-0.8.9-Chrome-Edge.zip) · [版本与校验文件](https://github.com/leoyug/Wispora/releases/latest) · [反馈问题](https://github.com/leoyug/Wispora/issues)
 
-## 品牌更新：Wispora
+1. 下载发布附件 `Wispora-0.8.9-Chrome-Edge.zip`，解压到一个固定目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+2. Chrome 打开 `chrome://extensions`，Edge 打开 `edge://extensions`。开启「开发者模式」，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录。
+3. 将 Wispora 固定到工具栏。在网页上点击图标收藏，在浏览器内部页面点击图标可打开工作台。
 
-- 统一工作台、收藏浮层、关于页、简报和扩展入口的名称、Logo、字标与图标。
-- 使用 Figma 原始矢量资产，保留 Display-P3 品牌橙与字标轮廓。
-- 保留原有收藏库和设置，继续支持旧备份导入；新导出文件使用 Wispora 名称。
+**升级前先在「设置 → 存储与备份」下载备份。** 解压版需要手动更新。请保留原浏览器配置及安装目录，用新文件替换原目录内容，再到扩展管理页点击重新加载。不要先卸载，卸载会清除本机数据。更换路径可能生成新的扩展 ID，此时可从备份恢复。
 
-## 当前版本 0.8.9（已合入主分支，尚未公开发布）
+## 隐私与权限
 
 在「设置 → 隐私与权限」查看和撤销服务或网站授权。撤销当前 AI 服务的授权会暂停 AI 整理和 AI 简报。收藏、往期简报和密钥会保留。要删除密钥，请前往「AI 助手」。
 
@@ -32,7 +32,7 @@ Wispora 是面向设计与开发工作的本地优先灵感库浏览器扩展，
 
 更新品牌标志和界面图标，优化星标动效与批量管理。右键点击收藏，选择「标签」即可直接修改。搜索预览优先展示命中词。
 
-从工具栏进入「批量管理」，用 Shift 连选或全选当前结果。通过「显示」切换视图和排序。支持固定灵感集，在手动排序下拖动或按 Alt 加方向键调整位置。[内测说明](docs/private-test-0.8.5.md)
+从工具栏进入「批量管理」，用 Shift 连选或全选当前结果。通过「显示」切换视图和排序。支持固定灵感集，在手动排序下拖动或按 Alt 加方向键调整位置。
 
 在侧栏编辑标题、描述、标签和灵感集，右侧同步预览网站封面、文章正文或关注源主页。用左右方向键切换收藏。从搜索进入详情，可以浏览全部匹配项，退出时保留搜索条件和位置。
 
@@ -46,7 +46,7 @@ Wispora 是面向设计与开发工作的本地优先灵感库浏览器扩展，
 
 ## 开发计划
 
-下一步准备开源试用包和 Chrome Web Store 上架材料。公开 Beta 沿用现有功能，优先验证数据恢复、升级兼容和隐私控制。详见[分版本任务与验收](WISPORA-NEXT.md)。
+首个正式版通过 GitHub Releases 分发，商店上架独立安排。请通过 GitHub Issues 反馈问题，避免附上私人链接、备份、网页快照或密钥。
 
 ## 项目文档
 
@@ -83,5 +83,7 @@ pnpm check
 ```
 
 ## 开源致谢 / Credits
+
+Wispora 使用 [MIT 许可证](LICENSE)。[品牌资产和设计来源](docs/brand-assets.md) · [0.8.9 发布验收](docs/release-0.8.9.md)
 
 Toast 组件改编自 [Rare UI](https://rareui.com)，Copyright © 2026 Swami Malode，许可见 [Rare UI license](docs/licenses/rare-ui.txt)。
