@@ -16,6 +16,7 @@ export interface FacetOption {
 }
 
 interface FacetFilterProps {
+ showSummary?:boolean;
   label: string;
   icon?: ReactNode;
   options: FacetOption[];
@@ -43,7 +44,7 @@ export function useFacetSearch<T extends { label: string }>(options: readonly T[
   return { query, visibleOptions, searchField, searchInputRef };
 }
 
-export function FacetFilter({ label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover", disallowEmptySelection = false }: FacetFilterProps) {
+export function FacetFilter({ showSummary=false,label, icon, options, selectedValues, onChange, searchable = false, searchPlaceholder = "搜索……", portalContainer, presentation = "popover", disallowEmptySelection = false }: FacetFilterProps) {
   const { query, visibleOptions, searchField, searchInputRef } = useFacetSearch(
     options, label, searchable ? t(searchPlaceholder) : undefined,
   );
@@ -74,7 +75,7 @@ export function FacetFilter({ label, icon, options, selectedValues, onChange, se
         </Button>
       </div> : <Button variant="secondary" size="sm" className="toolbar-trigger facet-filter-trigger">
         {icon}
-        <span>{label}</span>
+        <span>{label}</span>{showSummary&&selectedValues.length>0&&<span className="facet-summary"><span>{options.find(o=>o.id===selectedValues[0])?.label}</span>{selectedValues.length>1&&<span>+{selectedValues.length-1}</span>}</span>}
         <ChevronDownIcon className="facet-filter-chevron" size={16} aria-hidden="true" />
       </Button>}
       <Popover className={select ? "popover-surface facet-filter-popover facet-select-popover" : "popover-surface facet-filter-popover"} placement={select ? "bottom end" : "bottom start"} offset={select ? 6 : 8} UNSTABLE_portalContainer={portalContainer ?? undefined}>

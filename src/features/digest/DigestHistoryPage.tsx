@@ -1,3 +1,4 @@
+import {SidebarToggle} from "@/src/components/layout/AppShell"
 import { retryDigest } from "@/src/ai/client";
 import { Fragment, useLayoutEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -33,7 +34,7 @@ export function DigestHistoryPage({
   const isLoaded = digests !== undefined;
   useLayoutEffect(() => {
     if (!isLoaded) return;
-    window.scrollTo(0, savedHistory?.scroll ?? 0);
+    document.querySelector(".main-content")?.scrollTo(0, savedHistory?.scroll ?? 0);
     if (savedHistory)
       document.getElementById(`edition-${savedHistory.selected}`)?.querySelector("a")?.focus({ preventScroll: true });
   }, [isLoaded]);
@@ -42,12 +43,12 @@ export function DigestHistoryPage({
   const numbers = digestIssueNumbers(digests ?? []);
   const filtered = digests && filterDigests(digests, search);
   const rememberEdition = (id: string) => {
-    savedHistory = { search, scroll: window.scrollY, selected: id };
+    savedHistory = { search, scroll: (document.querySelector(".main-content")?.scrollTop??0), selected: id };
   };
 
   return (
     <div className="library-page digest-library-page">
-      <header className="library-intro">
+      <div className="workbench-header"><SidebarToggle/><header className="library-intro">
         <DigestSearch
           digests={digests}
           search={search}
@@ -59,7 +60,7 @@ export function DigestHistoryPage({
         />
       </header>
       <div className="collection-toolbar">
-        <div className="digest-list-heading">
+        <div className="digest-list-heading toolbar-main-row">
           <h1 className="breadcrumb-title">{t("内容简报")}</h1>
           {filtered ? (
             <span className="breadcrumb-count" role="status">
@@ -67,6 +68,7 @@ export function DigestHistoryPage({
             </span>
           ) : null}
         </div>
+      </div>
       </div>
       {hasError ? (
         <div role="alert" className="digest-error-row">

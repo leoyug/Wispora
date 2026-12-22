@@ -1,3 +1,4 @@
+import { OverlayScrollbar } from "@/src/components/ui/OverlayScrollbar";
 import { ArrowRightIcon, ChevronDownIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
@@ -141,6 +142,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
           </div>
         ))}
       </nav>
+      <OverlayScrollbar viewport={navRef} />
       <div className="design-system-directory-footer">
         <div className="design-system-theme">
           <ToggleGroup label={t("主题")} selectionMode="single" disallowEmptySelection selectedKeys={[theme]}

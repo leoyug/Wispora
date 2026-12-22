@@ -1,3 +1,4 @@
+import {initial} from '@/src/components/inspiration/LayoutPreferences'
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import {
@@ -16,7 +17,7 @@ import {
   LayersIcon,
 } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
+import { FloatingAddMenu, ToolbarAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
 import { DigestEditionCard } from "@/src/components/inspiration/DigestEditionCard";
 import { buildDigest } from "@/src/domain/digest";
 import { DigestReadingRail } from "@/src/features/digest/DigestReadingRail";
@@ -28,7 +29,7 @@ import { FavoriteArt, useFavoriteFeedback } from "@/src/components/inspiration/F
 import { ReadStatusButton } from "@/src/components/inspiration/ReadStatusButton";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
-import { LibraryLayoutSelect, type LibraryLayoutMode } from "@/src/components/inspiration/LibraryLayoutSelect";
+import { LibraryLayoutSelect } from "@/src/components/inspiration/LibraryLayoutSelect";
 import { SnapshotReader } from "@/src/features/library/SnapshotReader";
 import { LibraryEmptyState } from "@/src/features/library/LibraryEmptyState";
 import { AnchoredContextMenu } from "@/src/components/ui/ContextMenu";
@@ -186,8 +187,8 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const favoriteFeedback = useFavoriteFeedback();
   const [previewArticleRead, setPreviewArticleRead] = useState(false);
   const previewItems = inspirationItems.slice(0, 3).map((item) => item.kind === "article" ? { ...item, isRead: previewArticleRead } : item);
-  const [previewOrder,setPreviewOrder] = useState<"newest"|"oldest">("newest");
-  const [previewLayout, setPreviewLayout] = useState<LibraryLayoutMode>("cards");
+  const [previewOrder,setPreviewOrder] = useState<"newest"|"oldest"|"updated">("newest");
+  const [previewLayout,setPreviewLayout]=useState(()=>initial());
   const [previewChipKeys, setPreviewChipKeys] = useState(new Set<string>(["title"]));
   const [previewKinds, setPreviewKinds] = useState(["website", "article"]);
   const [checkedFields, setCheckedFields] = useState<string[]>(["title"]);
@@ -295,9 +296,9 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Switch label={t("停用状态")} isDisabled />
                 <RadioGroup className="ai-key-storage" showOptionTooltips label={t("保存方式")} value={previewStorage} onChange={setPreviewStorage} options={[{ value: "session", label: t("仅当前会话") }, { value: "local", label: t("本地浏览器") }]} />
                 <Badge>{t("产品设计")}</Badge><Badge variant="neutral">React Aria</Badge>
-                <FacetFilter label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
+                <FacetFilter showSummary label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最近收藏"), icon: <ArrowUpDownIcon size={16} /> }, { value: "oldest", label: t("最早收藏"), icon: <ArrowUpDownIcon size={16} /> }]} onChange={setPreviewSort} icon={<ArrowUpDownIcon size={18} aria-hidden="true" />} />
-                <LibraryLayoutSelect value={previewLayout} onChange={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:"最新"},{value:"oldest",label:"最旧"}]} />
+                <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
               <SettingsCard className="ai-settings-card">
                 <SettingsRow title={t("整理效果预览")} description="Studio Kit · example.com">
@@ -416,6 +417,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
           </PreviewSection>
 
           <PreviewSection activeChapter={activeChapter} chapter="add" description={t("悬停、聚焦或点击主按钮后，展开带背景模糊的内容类型菜单，文字保持在按钮点击区域内。")}>
+            <ToolbarAddMenu onSelect={()=>undefined}/>
             <FloatingAddMenu placement="preview" onSelect={() => undefined} />
           </PreviewSection>
 

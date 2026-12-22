@@ -43,3 +43,13 @@ it("migrates compact card defaults and remembered layouts to list", () => {
   expect(normalizeGeneral({layout:"compact"}).layout).toBe("list");
   expect(startupParams("",resume,"layout=compact").get("layout")).toBe("list");
 });
+
+it("restores workbench facets and update order only when enabled", () => {
+  const params = new URLSearchParams("kind=article&kind=website&folder=x&domain=example.com&sort=updated");
+  const restored = startupParams("", resume, browseSnapshot(params, resume));
+  expect(restored.getAll("kind")).toEqual(["article","website"]);
+  expect(restored.get("domain")).toBe("example.com");
+  expect(restored.get("folder")).toBe("x");
+  expect(restored.get("sort")).toBe("updated");
+  expect(browseSnapshot(params, defaults)).toBe("");
+});

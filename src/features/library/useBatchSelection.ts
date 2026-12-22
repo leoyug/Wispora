@@ -30,8 +30,9 @@ export function useBatchSelection(items: LibraryItem[], scope: string) {
         return;
       if (event.key === "Escape" && !busy) {
         event.preventDefault();
+        const target = document.querySelector<HTMLElement>('[data-detail-id][aria-checked="true"]');
         exit();
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(".batch-start")?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => target?.focus({ preventScroll: true }));
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
         event.preventDefault();
@@ -48,7 +49,7 @@ export function useBatchSelection(items: LibraryItem[], scope: string) {
       const end = items.findIndex((row) => row.id === id);
       if (start < 0) anchor.current = id;
       setIds((old) => {
-        if (!old) return old;
+        if (!old) return new Set([id]);
         const next = new Set(old);
         if (start >= 0) for (const row of items.slice(Math.min(start, end), Math.max(start, end) + 1)) next.add(row.id);
         else if (next.has(id)) next.delete(id);
@@ -67,9 +68,5 @@ export function useBatchSelection(items: LibraryItem[], scope: string) {
     busy,
     setBusy,
     exit,
-    enter: () => {
-      all(false);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(".batch-all")?.focus({ preventScroll: true }));
-    },
   };
 }

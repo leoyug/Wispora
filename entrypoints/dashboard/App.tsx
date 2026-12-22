@@ -1,3 +1,6 @@
+import {t} from "@/src/i18n/ui"
+import {ModalOverlay,Modal,Dialog} from "@/src/components/ui/Modal"
+import {CloseButton} from "@/src/components/ui/Button"
 import { syncDigests } from "@/src/ai/client";
 import { defaultDigestOptions } from "@/src/domain/digestOptions";
 import { lazy, startTransition, Suspense, useEffect, useState } from "react";
@@ -25,6 +28,7 @@ const DesignSystemPage = import.meta.env.DEV
 export function App() {
   useAppLanguage();
   const digestDate = useDigestDate();
+  const [settingsOpen,setSettingsOpen]=useState(false)
   const [route, setRoute] = useState(window.location.hash);
   const preferences = useDigestPreferences();
   const { frequency, since, options = defaultDigestOptions } = preferences?.schedule ?? {};
@@ -104,7 +108,7 @@ export function App() {
 
   if (sampleMode && SampleDigest && (digestRoute || route.startsWith("#digest/"))) {
     const page = <SampleDigest key={route} route={route} />;
-    return <Suspense fallback={null}>{digestRoute ? <LibraryPage digests={page} /> : page}</Suspense>;
+    return <Suspense fallback={null}>{digestRoute ? <LibraryPage onOpenSettings={()=>{window.location.hash="#settings"}} digests={page} /> : page}</Suspense>;
   }
 
   if (route.startsWith("#digest/")) {
@@ -113,6 +117,13 @@ export function App() {
   }
 
   const digests = digestRoute ? <DigestHistoryPage disabled={frequency === "off"} hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
-  if (route === "#settings" || route === "#settings/digest") return <SettingsPage key={route} initialSection={route.endsWith("/digest") ? "digest" : "appearance"} />;
-  return <LibraryPage digests={digests} hasNewDigest={hasNewDigest && !digestRoute} />;
+  const routed=route==="#settings"||route==="#settings/digest"
+  const close=()=>{setSettingsOpen(false);if(routed)openLibrary()}
+  const label=t("设置")
+  return <><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} hasNewDigest={hasNewDigest && !digestRoute} />
+  <ModalOverlay className="settings-backdrop" isDismissable isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
+  <Modal className="settings-modal"><Dialog aria-label={label} className="settings-dialog">
+  <div className="settings-close"><CloseButton label={t("关闭设置")} onClose={close}/></div>
+  <Suspense fallback={null}><SettingsPage key={route} initialSection={route.endsWith("/digest")?"digest":"appearance"}/></Suspense>
+  </Dialog></Modal></ModalOverlay></>
 }

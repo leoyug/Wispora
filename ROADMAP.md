@@ -1,6 +1,8 @@
 # Wispora 产品开发路线图
 
-> 更新于 2026-12-21
+> 更新于 2026-12-23
+
+> 工作台第十版体验优化已接入开发分支，待验收。版本号与发布计划未变。
 
 > 当前版本 [0.8.9](https://github.com/leoyug/Wispora/releases/tag/wispora-v0.8.9) · GitHub Releases 正式分发
 

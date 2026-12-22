@@ -1,3 +1,4 @@
+import {tf} from "@/src/i18n/ui"
 import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
 import { useLayoutEffect, useRef, type MouseEventHandler } from "react";
 import { Card } from "@/src/components/ui/Card";
@@ -18,7 +19,7 @@ interface InspirationCardProps {
   onTagClick: (tag: string) => void;
   onToggleFavorite?: () => void;
   onContextMenu?: MouseEventHandler<HTMLElement>;
-  masonry?: boolean;
+  start?:()=>void; masonry?: boolean;
 }
 
 export function InspirationCard({
@@ -29,7 +30,7 @@ export function InspirationCard({
   onTagClick,
   onToggleFavorite,
   onContextMenu,
-  masonry = false,
+  start,masonry = false,
 }: InspirationCardProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const presentation = getInspirationPresentation(item);
@@ -43,9 +44,9 @@ export function InspirationCard({
     const observer = new ResizeObserver(([entry]) => {
       const height = entry?.borderBoxSize[0]?.blockSize;
       if (!height) return;
-      const nextRowEnd = `span ${Math.ceil(height + 8)}`;
+      const nextRowEnd = `span ${Math.ceil(height + parseFloat(getComputedStyle(shell).getPropertyValue("--gap")||"8"))}`;
       cancelAnimationFrame(frame);
-      if (shell.style.gridRowEnd === nextRowEnd) return;
+      if (shell.style.gridRowEnd === nextRowEnd && shell.hasAttribute("data-measured")) return;
       frame = requestAnimationFrame(() => {
         shell.style.gridRowEnd = nextRowEnd;
         shell.style.containIntrinsicBlockSize = `auto ${height}px`;
@@ -81,6 +82,7 @@ export function InspirationCard({
   const followContent = (
     <div className="follow-profile">
       <SiteIcon item={item} variant="avatar" />
+      {!item.siteIcon&&<span className="profile-initial" aria-hidden="true">{presentation.title.trim().slice(0,1).toUpperCase()}</span>}
       {body}
     </div>
   );
@@ -92,7 +94,7 @@ export function InspirationCard({
         role={selection ? "checkbox" : undefined}
         aria-checked={selection?.checked}
         aria-label={selection ? item.title : undefined}
-        data-detail-id={item.id}
+        data-detail-id={item.id} data-update={item.updatedAt} data-date={item.createdAt}
         className={cn("inspiration-card", `kind-${item.kind}`)}
         tabIndex={0}
         onClick={(event) => {
@@ -124,7 +126,7 @@ export function InspirationCard({
       >
         <header className="card-source-row" inert={!!selection}>
           <div>
-            {selection && <CheckboxIndicator isSelected={selection.checked} />}
+
             <InspirationSourceLink item={item} />
           </div>
           <div className="source-actions">
@@ -138,11 +140,11 @@ export function InspirationCard({
               {body}
             </div>
           ) : null}
-          {item.kind === "article" ? <div className="article-content">{body}</div> : null}
+          {item.kind === "article" ? <div className="article-content">{body}{item.snapshotText?.slice(0,500).trim()&&<div className="article-excerpt"><section><p>{item.snapshotText.slice(0,500)}</p></section></div>}</div> : null}
           {item.kind === "follow" ? followContent : null}
           {tags}
         </div>
-      </article>
+      {selection?<span className="batch-pick"><CheckboxIndicator isSelected={selection.checked}/></span>:start?<button className="batch-pick" aria-label={tf('选择 {title}',{title:item.title})} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();start()}}><CheckboxIndicator/></button>:null}</article>
     </Card>
   );
 }
