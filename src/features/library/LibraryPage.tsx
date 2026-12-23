@@ -153,13 +153,13 @@ interface ResultActions {
 }
 
 type ResultProps = Pick<React.ComponentProps<typeof InspirationCard>, "item" | "selection" | "order"> & {
-  layout: LibraryLayoutMode; start:()=>void;
+  compactTags: boolean; layout: LibraryLayoutMode; start:()=>void;
   actions: React.RefObject<ResultActions>;
 };
 
 // A live query can replace every row after one write. Keep unchanged cards mounted
 // and use the latest committed callbacks for navigation, filters and quick toggles.
-const LibraryResult = memo(function LibraryResult({ item, layout, actions, start, ...controls }: ResultProps) {
+const LibraryResult = memo(function LibraryResult({ item, layout, actions, start, compactTags, ...controls }: ResultProps) {
   useAppLanguage();
   const props = {
     ...controls,
@@ -170,9 +170,9 @@ const LibraryResult = memo(function LibraryResult({ item, layout, actions, start
     onTagClick: (tag: string) => actions.current.tag(tag),
   };
   return layout === "cards"
-    ? <InspirationCard {...props} start={start} masonry />
+    ? <InspirationCard compactTags={compactTags} {...props} start={start} masonry />
     : <InspirationListItem {...props} start={start} variant={layout === "compact-list" ? "compact" : "detail"} />;
-}, (a, b) => a.layout === b.layout && a.actions === b.actions &&
+}, (a, b) => a.compactTags === b.compactTags && a.layout === b.layout && a.actions === b.actions &&
   a.order === b.order && a.selection === b.selection &&
   (a.item === b.item || sameContent(a.item, b.item)));
 
@@ -329,9 +329,9 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
   const searchItems = useCallback((draft: string) => {
     if (searchCollections) return { items: [], collections: findCollections(draft, draftTime), presentations: new Map() };
     const options = { query: draft, scope: browseScope, type: draftType, starred: draftStarred, readingStatus: draftReadingStatus, fields: draftFields, tagIds: draftTags, timeRange: draftTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds };
-    const matches = queryLibraryItems(liveItems ?? emptyItems, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" });
+    const matches = refine(queryLibraryItems(liveItems ?? emptyItems, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" }), filters, memberships);
     return { items: matches, presentations: createSearchPresentations(matches, searchIndex, draft, draftFields) };
-  }, [browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, liveItems, searchCollections, searchIndex]);
+  }, [filters, memberships, browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, liveItems, searchCollections, searchIndex]);
   const viewTitle = place.kind === "collections" || place.kind === "collection" ? (activeCollection?.name ?? t("灵感集")) : isReadLaterView ? t("稍后阅读") : activeScope === "all" ? t("全部内容") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]);
   const previewing = searchSession?.mode === "preview";
   const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
@@ -346,7 +346,7 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
     searchScrollRef.current = (document.querySelector(".main-content")?.scrollTop||0);
     searchPosition.current = { activeId: null, scrollTop: 0 };
-    setSearchSession({ mode: "search", query, scope: selectedType, starred, readingStatus, collectionsOnly, tagIds: selectedTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, previewId: null, previewIds: [], filtersOpen: false, immediateRevision: 0 });
+    setSearchSession({ mode: "search", query, scope: selectedType, starred, readingStatus, collectionsOnly, tagIds: selectedTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, previewId: null, previewIds: [], immediateRevision: 0 });
   }, [batch.active, collectionsOnly, isReadLaterView, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedTags, selectedType, starred]);
 
   useEffect(() => {
@@ -380,7 +380,6 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
   const submitSearch = (draft: LibraryQuery) => {
     updateSearch({ query: draft.query, fields: draft.fields, timeRange: draft.timeRange ?? "all", type: readSearchScope(draft.scope),
       starred: draft.starred, readingStatus: draft.readingStatus, collectionsOnly: draft.collectionsOnly });
-    setFilters({});
     setSelectedTags(draft.tagIds);
     setSortOrder(draft.query ? "relevance" : prefs.sort);
     if (!inCollection && !collectionsScope && !draft.collectionsOnly) void searchHistoryRepository.record(draft);
@@ -809,12 +808,14 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
     ? JSON.stringify([place, activeScope]) : null;
   const { grid, mount, revealed } = useCardReveal(cardView);
   const resultsReady = libraryReady && revealed;
+  const compactTags = cfg.view === "g" && cardLayout.cols >= 5;
   const resultCards = useMemo(() => {
     if (!mount || !libraryReady || showCollections || !visibleItems.length) return null;
     return <div ref={grid} className={layoutMode === "cards" ? "inspiration-grid" : "inspiration-list"}>
       {visibleItems.map((item) => (
         <LibraryResult
           key={item.id}
+          compactTags={compactTags}
           item={display(item)}
           layout={layoutMode} start={()=>batch.toggle(item.id,false)}
           actions={resultActions}
@@ -823,7 +824,7 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
         />
       ))}
     </div>;
-  }, [mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
+  }, [compactTags, mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
 
   const leaveLibraryPanel = () => {
     if (libraryPanelActive) window.location.hash = "";

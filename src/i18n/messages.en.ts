@@ -870,7 +870,7 @@ export const enUS: Record<string, string> = {
   "快捷选择": "Quick select",
   "、": ", ",
   "至少保留一个字段；在选中字段中匹配关键词": "Keep at least one field selected to match keywords",
-  "换一个关键词，或调整搜索范围和字段。": "Try another keyword, or adjust the search scope and fields.",
+  "换一个关键词，或调整工作台筛选条件。": "Try another keyword or adjust the filters on the dashboard.",
   "在任一所选字段中匹配": "Match in any selected field",
   "移除搜索字段 {name}": "Remove search field {name}",
   "关闭搜索面板": "Close search panel",

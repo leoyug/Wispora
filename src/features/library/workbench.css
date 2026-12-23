@@ -279,11 +279,6 @@ button.batch-pick,
   opacity: 0;
   cursor: ew-resize;
 }
-.layout-meter output {
-  position: absolute;
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
 .layout-meter:focus-within {
   outline: 2px solid var(--color-action-primary);
   outline-offset: 2px;
@@ -669,12 +664,12 @@ button.batch-pick,
   overflow: visible;
 }
 .layout-meter:before {
-  width: calc((100% - 57px) * var(--ratio, 0) + 8px);
+  width: calc((100% - 8px) * var(--ratio, 0) + 8px);
   border-radius: var(--radius-panel) 3px 3px var(--radius-panel);
 }
 .layout-meter b {
   position: absolute;
-  left: calc((100% - 57px) * var(--ratio, 0) + 3px);
+  left: calc((100% - 8px) * var(--ratio, 0) + 3px);
   background: var(--color-action-selected-indicator);
   border-radius: 2px;
   height: 14px;
@@ -684,18 +679,12 @@ button.batch-pick,
   transition: left 0.16s;
 }
 .layout-meter i {
-  left: calc((100% - 57px) * var(--default, 0) + 5px);
+  left: calc((100% - 8px) * var(--default, 0) + 5px);
   width: 7px;
   height: 7px;
 }
-.layout-meter output {
-  line-height: 28px;
-  right: 9px;
-  font-size: var(--text-control);
-  pointer-events: none;
-}
 .layout-meter input {
-  width: calc(100% - 44px);
+  width: 100%;
   height: 100%;
 }
 @container (max-width:980px) {
@@ -858,9 +847,6 @@ button.batch-pick,
   background: var(--color-action-selected-indicator);
   opacity: 0.6;
 }
-.display-options .layout-meter output {
-  font-weight: 400;
-}
 .display-options .layout-control .layout-meter:is(:hover, :active, :focus-within) {
   background: var(--color-background-navigation-selected);
 }
@@ -947,7 +933,7 @@ button.batch-pick,
 .display-options .layout-meter i {
   bottom: 0;
   height: 4px;
-  left: calc((100% - 57px) * var(--default, 0) + 3px);
+  left: calc((100% - 8px) * var(--default, 0) + 3px);
 }
 .display-options .layout-meter[data-default="true"] b {
   top: 5px;
@@ -1014,7 +1000,7 @@ button.batch-pick,
   background: transparent;
 }
 .workbench-facets .facet-chip:is(:hover, [data-on="true"], :has([aria-expanded="true"])),
-.workbench-facets .more-facets > .button:hover {
+.workbench-facets .more-facets > .button:is(:hover, [aria-expanded="true"]) {
   background: var(--color-background-navigation-selected);
 }
 .layout-sample {
@@ -1062,18 +1048,10 @@ button.batch-pick,
   corner-shape: round;
   opacity: 0.28;
   border-radius: 50%;
-  left: calc((100% - 57px) * var(--default, 0) + 4px);
-}
-.display-options .layout-control .layout-meter[data-default="true"] b {
-  visibility: hidden;
+  left: calc((100% - 8px) * var(--default, 0) + 4px);
 }
 .display-options .layout-control .layout-meter[data-default="true"] i {
-  background: var(--color-content-primary);
-  opacity: 0.22;
-}
-.display-options .layout-meter output {
-  line-height: 26px;
-  color: var(--color-content-tertiary);
+  visibility: hidden;
 }
 .display-options .layout-dialog .display-modes button:focus:not(:focus-visible) {
   outline: none;
@@ -1322,7 +1300,7 @@ html:has(.app-shell) {
   color: var(--color-content-secondary);
 }
 .workbench-facets .facet-menu > button:is(:hover, :focus-visible, [data-on="true"]) {
-  background: var(--color-background-navigation-selected);
+  background: var(--color-background-ghost-hover);
 }
 .workbench-facets .save-results {
   margin-left: auto;
@@ -1336,9 +1314,8 @@ html:has(.app-shell) {
 .collection-picker-popover .form-dialog-body {
   padding: 16px;
 }
-.collection-picker-popover .tag-input-popover {
-  max-height: min(260px, 38dvh) !important;
-  overflow: auto;
+.collection-picker-body .tag-search-field {
+  width: 100%;
 }
 .applied-search-filters .selected-tag-bar {
   justify-content: flex-start;
@@ -1347,4 +1324,66 @@ html:has(.app-shell) {
 .applied-search-filters {
   overflow: clip;
   overflow-clip-margin: 4px;
+}
+
+.layout-range {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  width: 59%;
+}
+.display-options .layout-range .layout-meter {
+  width: 100%;
+}
+.layout-range output {
+  text-align: right;
+  font-size: var(--text-control);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-content-tertiary);
+}
+[data-mode="g"] .inspiration-card-shell {
+  container-type: inline-size;
+}
+@container (max-width: 246px) {
+  [data-mode="g"] .card-cover-wrap {
+    aspect-ratio: 1.65;
+  }
+  [data-mode="g"] .card-tags {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  [data-mode="g"] .card-tags > * {
+    flex-shrink: 0;
+  }
+  [data-mode="g"] .kind-article .card-body h2,
+  [data-mode="g"] .inspiration-card.kind-article .card-body > p,
+  [data-mode="g"] .kind-follow .card-body > :is(h2, p) {
+    -webkit-line-clamp: 2;
+  }
+  [data-mode="g"] .kind-follow .follow-profile {
+    gap: 6px;
+  }
+  [data-mode="g"] .kind-follow :is(.follow-avatar, .profile-initial) {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+}
+.collection-picker-body {
+  gap: 10px;
+}
+.collection-picker-body .facet-filter-options {
+  max-height: min(280px, 38dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.collection-picker-body .facet-filter-option {
+  width: 100%;
+}
+.collection-picker-body .facet-option-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

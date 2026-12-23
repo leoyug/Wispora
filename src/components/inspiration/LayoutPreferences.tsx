@@ -17,29 +17,33 @@ export function Prefs({ cfg, change }: { cfg: ViewConfig; change: (c: ViewConfig
     return (
       <label className="layout-control">
         {tr(title)}
-        <span
-          className="layout-meter"
-          data-default={p[k] === defaults[k]}
-          data-past={p[k] > defaults[k]}
-          style={{ "--ratio": (p[k] - min) / (max - min), "--default": (defaults[k] - min) / (max - min) } as React.CSSProperties}
-        >
-          <i />
-          <b />
+        <span className="layout-range">
+          <span
+            className="layout-meter"
+            data-default={p[k] === defaults[k]}
+            data-past={p[k] > defaults[k]}
+            style={
+              { "--ratio": (p[k] - min) / (max - min), "--default": (defaults[k] - min) / (max - min) } as React.CSSProperties
+            }
+          >
+            <i />
+            <b />
+            <input
+              aria-valuetext={String(p[k]) + (k === "cols" ? "" : " px")}
+              aria-label={tr(title)}
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={p[k]}
+              onChange={(e) => apply({ [k]: +e.target.value })}
+              onDoubleClick={() => apply({ [k]: defaults[k] })}
+            />
+          </span>
           <output>
             {p[k]}
             {k === "cols" ? "" : " px"}
           </output>
-          <input
-            aria-valuetext={String(p[k]) + (k === "cols" ? "" : " px")}
-            aria-label={tr(title)}
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={p[k]}
-            onChange={(e) => apply({ [k]: +e.target.value })}
-            onDoubleClick={() => apply({ [k]: defaults[k] })}
-          />
         </span>
       </label>
     );

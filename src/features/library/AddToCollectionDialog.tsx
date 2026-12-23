@@ -8,7 +8,8 @@ import { uniqueOption } from "@/src/components/ui/uniqueOption";
 import { FolderPlusIcon } from "@/src/components/ui/icons";
 import { useState } from "react";
 import type { InspirationCollection } from "@/src/domain/inspiration";
-import { TagInput } from "@/src/components/ui/TagInput";
+import { CompactSearchField } from "@/src/components/ui/SearchField";
+import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
 import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { t, tf } from "@/src/i18n/ui";
 
@@ -96,17 +97,16 @@ export function AddToCollectionDialog({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const save = async (draft: string, dismiss: () => void) => {
-    const exact = uniqueOption(collections, draft);
-    if (exact === null) {
-      setError(t("有多个同名灵感集，请从列表中选择。"));
-      return;
-    }
-    const ids = selected.filter((id) => !id.startsWith("new:"));
-    if (exact && !ids.includes(exact)) ids.push(exact);
-    const name = selected.find((id) => id.startsWith("new:"))?.slice(4) ?? (exact ? "" : draft);
+  const [query, setQuery] = useState("");
+  const [newName, setNewName] = useState("");
+  const term = query.trim();
+  const matches = collections.filter((row) => row.name.toLocaleLowerCase().includes(term.toLocaleLowerCase()));
+  const canCreate = term && !newName && uniqueOption(collections, term) === undefined;
+  const save = async (dismiss: () => void) => {
+    const ids = selected;
+    const name = newName;
     if (pending) return;
-    if (counts && !name.trim() && !ids.some((id) => !initialSelection.includes(id))) {
+    if ((counts || !initialSelection.length) && !name.trim() && !ids.some((id) => !initialSelection.includes(id))) {
       setError(t("请选择或新建灵感集"));
       return;
     }
@@ -129,7 +129,7 @@ export function AddToCollectionDialog({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        void save(String(new FormData(event.currentTarget).get("draft") ?? "").trim(), close);
+        void save(close);
       }}
     >
       {!compact && (
@@ -142,28 +142,75 @@ export function AddToCollectionDialog({
           isDisabled={pending}
         />
       )}
-      <div className="form-dialog-body">
-        <TagInput
-          collections
-          placement="inline"
-          inputName="draft"
-          label={compact ? title : t("加入灵感集")}
-          tags={selected}
-          locked={counts ? initialSelection : undefined}
-          options={collections.map((row) => ({
-            ...row,
-            hint: counts?.has(row.id)
-              ? counts.get(row.id) === total
-                ? t("已全部加入")
-                : tf("已有 {count} 项", { count: counts.get(row.id)! })
-              : undefined,
-          }))}
-          onChange={(ids) => {
-            setSelected(ids);
-            setError("");
-          }}
+      <div className="form-dialog-body collection-picker-body">
+        {compact && <strong>{title}</strong>}
+        <CompactSearchField
           autoFocus
+          aria-label={t("搜索灵感集")}
+          placeholder={t("搜索灵感集")}
+          clearLabel={t("清除")}
+          value={query}
+          onChange={setQuery}
+          isDisabled={pending}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (!event.nativeEvent.isComposing && canCreate) {
+                setNewName(term);
+                setQuery("");
+                setError("");
+              }
+            }
+          }}
         />
+        <div className="facet-filter-options" role="group" aria-label={t("所有灵感集")}>
+          {canCreate && (
+            <Button
+              type="button"
+              variant="ghost"
+              isDisabled={pending}
+              onPress={() => {
+                setNewName(term);
+                setQuery("");
+                setError("");
+              }}
+            >
+              <FolderPlusIcon size={16} />
+              {tf("新建并加入「{name}」", { name: term })}
+            </Button>
+          )}
+          {newName && (
+            <FacetFilterOption
+              label={tf("新建并加入「{name}」", { name: newName })}
+              isSelected
+              isDisabled={pending}
+              onChange={() => setNewName("")}
+            />
+          )}
+          {matches.map((row) => (
+            <FacetFilterOption
+              key={row.id}
+              label={
+                <>
+                  {row.name}
+                  {counts?.has(row.id) && (
+                    <small>
+                      {" "}
+                      · {counts.get(row.id) === total ? t("已全部加入") : tf("已有 {count} 项", { count: counts.get(row.id)! })}
+                    </small>
+                  )}
+                </>
+              }
+              isSelected={selected.includes(row.id)}
+              isDisabled={pending || Boolean(counts && initialSelection.includes(row.id))}
+              onChange={(checked) => {
+                setSelected((old) => (checked ? [...old, row.id] : old.filter((id) => id !== row.id)));
+                setError("");
+              }}
+            />
+          ))}
+          {!matches.length && !canCreate && !newName && <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}
+        </div>
         {error ? (
           <p className="form-error" role="alert">
             {error}

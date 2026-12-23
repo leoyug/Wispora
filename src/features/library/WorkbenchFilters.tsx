@@ -53,7 +53,7 @@ export function WorkbenchFilters({
       <FacetFilter
         showSummary
         label={tr(label)}
-        icon={<Icon size={17} />}
+        icon={<Icon trigger="none" focusable="false" aria-hidden="true" size={17} />}
         options={options}
         selectedValues={f[k] || []}
         onChange={(v) => update(k, k === "period" ? v.slice(-1) : v)}
@@ -62,7 +62,7 @@ export function WorkbenchFilters({
       />
       {!!f[k]?.length && (
         <button className="facet-remove" aria-label={tf("清除{name}", { name: tr(label) })} onClick={() => update(k, [])}>
-          <X size={14} />
+          <X trigger="none" focusable="false" aria-hidden="true" size={14} />
         </button>
       )}
     </div>
@@ -124,7 +124,7 @@ export function WorkbenchFilters({
               search("");
             }}
           >
-            <Plus size={17} />
+            <Plus trigger="none" focusable="false" aria-hidden="true" size={17} />
             {tr("更多筛选")}
           </Button>
           {more && (
@@ -137,9 +137,13 @@ export function WorkbenchFilters({
                   onClick={() => panel(k)}
                   data-on={sub === k}
                 >
-                  {k === "period" ? <Calendar size={17} /> : <Link2 size={17} />}
+                  {k === "period" ? (
+                    <Calendar trigger="none" focusable="false" aria-hidden="true" size={17} />
+                  ) : (
+                    <Link2 trigger="none" focusable="false" aria-hidden="true" size={17} />
+                  )}
                   {tr(k === "period" ? "时间" : "来源")}
-                  <ChevronRight size={14} />
+                  <ChevronRight trigger="none" focusable="false" aria-hidden="true" size={14} />
                 </button>
               ))}
               {sub && (

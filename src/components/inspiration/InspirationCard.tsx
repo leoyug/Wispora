@@ -13,6 +13,7 @@ import { TagSummary } from "./TagSummary";
 
 interface InspirationCardProps {
   item: LibraryItem;
+  compactTags?: boolean;
   order?: React.HTMLAttributes<HTMLElement>;
   selection?: { checked: boolean; toggle: (shift: boolean) => void };
   onOpen: () => void;
@@ -24,6 +25,7 @@ interface InspirationCardProps {
 
 export function InspirationCard({
   item,
+  compactTags,
   order,
   selection,
   onOpen,
@@ -78,7 +80,7 @@ export function InspirationCard({
       <CoverArt item={item} />
     </div>
   );
-  const tags = <TagSummary key={item.id} className="card-tags" tags={item.tags} onTagClick={onTagClick} />;
+  const tags = <TagSummary previewLimit={compactTags ? 1 : undefined} key={item.id} className="card-tags" tags={item.tags} onTagClick={onTagClick} />;
   const followContent = (
     <div className="follow-profile">
       <SiteIcon item={item} variant="avatar" />

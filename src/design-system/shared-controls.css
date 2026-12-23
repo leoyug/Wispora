@@ -123,3 +123,11 @@ button.badge-neutral:hover:not(:disabled) { background: var(--color-background-f
 .tag-input-popover > p { margin: 0; padding: 12px 9px; color: var(--color-content-tertiary); }
 
 .option-match { color: var(--color-action-secondary-content); background: transparent; }
+
+/* Decorative icons delegate pointer and keyboard interaction to their control. */
+:is(button,[role="button"],[role="menuitem"],[role="option"]) svg,
+:is(button,[role="button"],[role="menuitem"],[role="option"]) svg * {
+  pointer-events:none;
+  outline:none !important;
+  box-shadow:none !important;
+}
