@@ -2,7 +2,7 @@ import { Switch } from "@/src/components/ui/Switch";
 import { Button } from "@/src/components/ui/Button";
 import { Check } from "kubai-icons-react/line";
 import { t as tr } from "@/src/i18n/ui";
-const defaults = { cols: 4, gap: 8, pad: 24, tags: true };
+const defaults = { cols: 3, gap: 8, pad: 24, tags: true };
 export type ViewConfig = { view: "m" | "g" | "l"; density: "list" | "compact-list"; cards: typeof defaults };
 export const initial = (layout: string = "cards"): ViewConfig => ({
   view: layout === "cards" ? "m" : "l",

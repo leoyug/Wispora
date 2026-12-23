@@ -1477,6 +1477,7 @@ export const enUS: Record<string, string> = {
   "还没有灵感集": "No collections yet",
   "把相关收藏放在一起。之后可以从侧栏的灵感集一次找回。": "Group related items together, then find them again from Collections in the sidebar.",
   "新建灵感集": "New collection",
+  "保存到灵感集": "Save to collection",
   "加入灵感集": "Add to collection",
   "已有灵感集": "Existing collections",
   "还没有灵感集，先新建一个。": "No collections yet. Create one first.",

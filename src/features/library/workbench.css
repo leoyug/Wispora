@@ -107,15 +107,15 @@ button.batch-pick {
   top: auto;
   bottom: 32px;
   left: var(--barX, 50%);
-  transform: translateX(-50%);
+  translate: -50% 0;
   width: max-content;
   max-width: var(--barW, 90vw);
   margin: 0;
   padding: 10px 12px;
   border-radius: var(--radius-floating-menu);
-  box-shadow: var(--shadow-floating);
-  background: var(--color-background-surface-panel);
+  box-shadow: var(--shadow-window);
   z-index: 42;
+  background: var(--color-background-surface-panel);
 }
 .batch-all {
   margin-right: 12px;
@@ -132,13 +132,19 @@ button.batch-pick {
   bottom: 11px;
   z-index: 2;
 }
-.inspiration-list-item.is-compact-list:has(.batch-pick) {padding-right: 48px}
-.is-compact-list > .favorite-button {position:absolute;right:14px;top:11px}
+.inspiration-list-item.is-compact-list:has(.batch-pick) {
+  padding-right: 48px;
+}
+.is-compact-list > .favorite-button {
+  position: absolute;
+  right: 14px;
+  top: 11px;
+}
 .scroll-rail[hidden] {
   display: none;
 }
 .inspiration-grid {
-  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
   column-gap: var(--gap, 8px);
 }
 .library-page .inspiration-grid > .inspiration-card-shell {
@@ -146,7 +152,7 @@ button.batch-pick {
   content-visibility: visible;
 }
 .library-page[data-mode="g"] .inspiration-grid {
-  grid-auto-rows: auto;
+  grid-auto-rows: 1fr;
   row-gap: var(--gap, 8px);
   align-items: stretch;
 }
@@ -197,8 +203,8 @@ button.batch-pick,
 .workbench-facets [data-on="true"] .button,
 .filter-toggle[aria-expanded="true"],
 .facet-menu button[data-on="true"] {
-  color: var(--color-action-primary);
-  background: var(--color-action-primary-tint-hover);
+  color: var(--color-content-secondary);
+  background: var(--color-background-navigation-selected);
 }
 .more-facets {
   position: relative;
@@ -284,12 +290,12 @@ button.batch-pick,
 }
 @container (max-width:1000px) {
   .inspiration-grid {
-    grid-template-columns: repeat(min(4, var(--cols, 4)), minmax(0, 1fr));
+    grid-template-columns: repeat(min(4, var(--cols, 3)), minmax(0, 1fr));
   }
 }
 @container (max-width:830px) {
   .inspiration-grid {
-    grid-template-columns: repeat(min(3, var(--cols, 4)), minmax(0, 1fr));
+    grid-template-columns: repeat(min(3, var(--cols, 3)), minmax(0, 1fr));
   }
   .facet-menu {
     left: auto;
@@ -302,7 +308,7 @@ button.batch-pick,
 }
 @container (max-width:610px) {
   .inspiration-grid {
-    grid-template-columns: repeat(min(2, var(--cols, 4)), minmax(0, 1fr));
+    grid-template-columns: repeat(min(2, var(--cols, 3)), minmax(0, 1fr));
   }
   .workbench-header .toolbar-right {
     padding-bottom: 8px;
@@ -423,7 +429,7 @@ button.batch-pick,
   min-height: 40px;
 }
 .workbench-header .breadcrumb-title {
-  font-size: var(--text-title);
+  font-size: var(--text-section-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -901,7 +907,7 @@ button.batch-pick,
 [data-mode="g"] .kind-article .card-body h2 {
   font-size: var(--text-title);
   line-height: 1.45;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
 }
 [data-mode="g"] .inspiration-card.kind-article .card-body > p {
   font-size: var(--text-body);
@@ -1005,7 +1011,7 @@ button.batch-pick,
 }
 .workbench-facets .facet-chip,
 .workbench-facets .more-facets > .button {
-  background: var(--color-background-surface);
+  background: transparent;
 }
 .workbench-facets .facet-chip:is(:hover, [data-on="true"], :has([aria-expanded="true"])),
 .workbench-facets .more-facets > .button:hover {
@@ -1051,11 +1057,15 @@ button.batch-pick,
   top: 50%;
   bottom: auto;
   transform: translate(-50%, -50%);
-  height: 5px;
-  width: 5px;
+  height: 6px;
+  width: 6px;
+  corner-shape: round;
   opacity: 0.28;
   border-radius: 50%;
   left: calc((100% - 57px) * var(--default, 0) + 4px);
+}
+.display-options .layout-control .layout-meter[data-default="true"] b {
+  visibility: hidden;
 }
 .display-options .layout-control .layout-meter[data-default="true"] i {
   background: var(--color-content-primary);
@@ -1099,8 +1109,9 @@ body:has(.settings-backdrop) .scroll-rail {
   gap: 8px;
 }
 [data-mode="g"] .kind-article .card-body :is(h2, p) {
-  display: block !important;
-  overflow: visible !important;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 [data-mode="g"] .kind-article .card-body {
@@ -1227,13 +1238,13 @@ body:has(.settings-backdrop) .scroll-rail {
   }
 }
 .inspiration-card > .batch-pick {
-  right: calc(var(--space-card-edge) - 6px);
+  right: calc(var(--space-card-edge) + 2px);
 }
 .inspiration-card .card-source-row {
-  padding-right: 0;
+  padding-right: 8px;
 }
 .inspiration-card .card-source-row .source-actions {
-  margin-right: -4px;
+  margin-right: -3px;
 }
 [data-mode="g"] .article-excerpt {
   margin-inline: 0;
@@ -1286,6 +1297,54 @@ body:has(.settings-backdrop) .scroll-rail {
 }
 
 @media (forced-colors: active), (pointer: coarse) {
-  .sidebar-navigation.overlay-viewport { scrollbar-width: auto; }
-  .sidebar-navigation.overlay-viewport::-webkit-scrollbar { display: block; }
+  .sidebar-navigation.overlay-viewport {
+    scrollbar-width: auto;
+  }
+  .sidebar-navigation.overlay-viewport::-webkit-scrollbar {
+    display: block;
+  }
+}
+
+html:has(.app-shell) {
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
+.workbench-header .toolbar-right :is(.display-trigger, .toolbar-add) {
+  padding-inline: 10px;
+  gap: 6px;
+}
+[data-mode="g"] .inspiration-card-shell.card-interactive:hover {
+  transform: none;
+}
+
+.workbench-facets .facet-menu > button {
+  font: inherit;
+  color: var(--color-content-secondary);
+}
+.workbench-facets .facet-menu > button:is(:hover, :focus-visible, [data-on="true"]) {
+  background: var(--color-background-navigation-selected);
+}
+.workbench-facets .save-results {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.collection-picker-popover {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(520px, 75dvh);
+  overflow: auto;
+}
+.collection-picker-popover .form-dialog-body {
+  padding: 16px;
+}
+.collection-picker-popover .tag-input-popover {
+  max-height: min(260px, 38dvh) !important;
+  overflow: auto;
+}
+.applied-search-filters .selected-tag-bar {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.applied-search-filters {
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }

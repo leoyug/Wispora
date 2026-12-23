@@ -1,5 +1,6 @@
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
-import { AdjustIcon, FolderIcon, RecentIcon, SearchIcon } from "@/src/components/ui/icons";
+import {Filter as FilterIcon} from "kubai-icons-react/line";
+import { FolderIcon, RecentIcon, SearchIcon } from "@/src/components/ui/icons";
 import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import type { InspirationCollection, LibraryItem } from "@/src/domain/inspiration";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
@@ -181,7 +182,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
         else if (pending || failed) { event.preventDefault(); event.stopPropagation(); }
       }
     }}>
-      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><AdjustIcon size={18} aria-hidden="true" />{t("筛选")}</Button>} />
+      <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} actions={<Button slot={null} variant="secondary" size="sm" className="toolbar-trigger search-filter-toggle" aria-label={draft.filtersOpen ? t("取消筛选更改，返回结果") : t("打开筛选")} aria-expanded={draft.filtersOpen} aria-controls={draft.filtersOpen ? filterId : undefined} onPress={() => showFilters(!draft.filtersOpen)}><FilterIcon size={18} aria-hidden="true" />{t("筛选")}</Button>} />
       <div className="command-menu-body" ref={listRef} onScroll={(event) => { if (restoredScroll.current && event.target === event.currentTarget) position.current.scrollTop = event.currentTarget.scrollTop; }} aria-busy={pending}>
         <p className="search-scope-note">{tf("搜索范围：{scope}", { scope: rangeLabel })}</p>
         {draft.filtersOpen ? <div className="search-filter-panel" id={filterId}>

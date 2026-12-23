@@ -1,6 +1,6 @@
-import { LayoutDashboard } from "kubai-icons-react/line";
+import { Grid, LayoutDashboard } from "kubai-icons-react/line";
 import { Prefs, type ViewConfig } from "./LayoutPreferences";
-import { CheckIcon, GridIcon, ListIcon, LayoutListIcon } from "@/src/components/ui/icons";
+import { CheckIcon, ListIcon, LayoutListIcon } from "@/src/components/ui/icons";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { Button } from "@/src/components/ui/Button";
 
@@ -9,7 +9,7 @@ import { t } from "@/src/i18n/ui";
 export type LibraryLayoutMode = "cards" | "list" | "compact-list";
 
 const layoutIcons = {
-  cards: GridIcon,
+  cards: Grid,
   list: LayoutListIcon,
   "compact-list": ListIcon,
 } as const;

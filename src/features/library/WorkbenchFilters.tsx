@@ -1,11 +1,13 @@
+import { searchFilterIcons } from "./searchFilterIcons";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { useState, useEffect, useRef } from "react";
 import { FacetFilter, FacetFilterOption } from "@/src/components/ui/FacetFilter";
 import { Button } from "@/src/components/ui/Button";
-import { X, Layers, Tag, Folder, Star, Plus, ChevronRight, Globe, Calendar } from "kubai-icons-react/line";
+import { X, Folder, Plus, ChevronRight } from "kubai-icons-react/line";
 import { t as tr, tf } from "@/src/i18n/ui";
 import { compatibleStatuses, dates, statuses, sourceDomain, type FiltersState } from "./filterLibrary";
 import type { LibraryItem, InspirationCollection, Tag as LibraryTag } from "@/src/domain/inspiration";
+const { type: Layers, tag: Tag, status: CircleDot, domain: Link2, time: Calendar } = searchFilterIcons;
 const kinds = ["website", "article", "follow"];
 export function WorkbenchFilters({
   rows,
@@ -13,7 +15,9 @@ export function WorkbenchFilters({
   sets,
   f,
   set,
+  actions,
 }: {
+  actions?: React.ReactNode;
   rows: LibraryItem[];
   tags: LibraryTag[];
   sets: InspirationCollection[];
@@ -38,6 +42,10 @@ export function WorkbenchFilters({
   }, []);
   function update(k: string, v: string[]) {
     if (k === "status") v = compatibleStatuses(v);
+    if (more && (k === "domain" || k === "period")) {
+      open(false);
+      panel("");
+    }
     set({ ...f, [k]: v });
   }
   const facet = (k: string, label: string, Icon: typeof Layers, options: { id: string; label: string }[], searchable = false) => (
@@ -59,6 +67,7 @@ export function WorkbenchFilters({
       )}
     </div>
   );
+  const available = ["domain", "period"].filter((key) => !f[key]?.length);
   const opts = sub === "domain" ? [...new Set(rows.map(sourceDomain))].sort().filter((h) => h.includes(q.toLowerCase())) : dates;
   return (
     <div className="workbench-facets">
@@ -85,91 +94,98 @@ export function WorkbenchFilters({
       {facet(
         "status",
         "状态",
-        Star,
+        CircleDot,
         statuses.map((id) => ({ id, label: tr(id) })),
       )}
-      {!more &&
-        !!f.domain?.length &&
+      {!!f.domain?.length &&
         facet(
           "domain",
           "来源",
-          Globe,
+          Link2,
           [...new Set(rows.map(sourceDomain))].sort().map((id) => ({ id, label: id })),
           true,
         )}
-      {!more &&
-        !!f.period?.length &&
+      {!!f.period?.length &&
         facet(
           "period",
           "时间",
           Calendar,
           dates.map((id) => ({ id, label: tr(id) })),
         )}
-      <div ref={ref} className="more-facets">
-        <Button
-          aria-expanded={more}
-          variant="secondary"
-          size="sm"
-          onPress={() => {
-            open(!more);
-            panel("");
-            search("");
-          }}
-        >
-          <Plus size={17} />
-          {tr("更多筛选")}
-        </Button>
-        {more && (
-          <div className="facet-menu">
-            {["domain", "period"].map((k, i) => (
-              <button key={k} onMouseEnter={() => panel(k)} onFocus={() => panel(k)} onClick={() => panel(k)} data-on={sub === k}>
-                {i ? <Calendar size={16} /> : <Globe size={16} />}
-                {tr(i ? "时间" : "来源")}
-                <ChevronRight size={14} />
-              </button>
-            ))}
-            {sub && (
-              <div className="facet-submenu" key={sub}>
-                {sub === "domain" && (
-                  <CompactSearchField
-                    aria-label={tr("搜索来源")}
-                    placeholder={tr("搜索来源")}
-                    value={q}
-                    onChange={search}
-                    clearLabel={tr("清除")}
-                    className="facet-filter-search"
-                  />
-                )}
-                <div className="facet-filter-options">
-                  {opts.map((id) => (
-                    <FacetFilterOption
-                      key={id}
-                      label={sub === "domain" ? id : tr(id)}
-                      isSelected={!!f[sub]?.includes(id)}
-                      onChange={() =>
-                        update(
-                          sub,
-                          f[sub]?.includes(id)
-                            ? f[sub]!.filter((x) => x !== id)
-                            : sub === "period"
-                              ? [id]
-                              : [...(f[sub] || []), id],
-                        )
-                      }
+      {available.length > 0 && (
+        <div ref={ref} className="more-facets">
+          <Button
+            aria-expanded={more}
+            variant="secondary"
+            size="sm"
+            onPress={() => {
+              open(!more);
+              panel("");
+              search("");
+            }}
+          >
+            <Plus size={17} />
+            {tr("更多筛选")}
+          </Button>
+          {more && (
+            <div className="facet-menu">
+              {available.map((k) => (
+                <button
+                  key={k}
+                  onMouseEnter={() => panel(k)}
+                  onFocus={() => panel(k)}
+                  onClick={() => panel(k)}
+                  data-on={sub === k}
+                >
+                  {k === "period" ? <Calendar size={17} /> : <Link2 size={17} />}
+                  {tr(k === "period" ? "时间" : "来源")}
+                  <ChevronRight size={14} />
+                </button>
+              ))}
+              {sub && (
+                <div className="facet-submenu" key={sub}>
+                  {sub === "domain" && (
+                    <CompactSearchField
+                      aria-label={tr("搜索来源")}
+                      placeholder={tr("搜索来源")}
+                      value={q}
+                      onChange={search}
+                      clearLabel={tr("清除")}
+                      className="facet-filter-search"
                     />
-                  ))}
-                  {!opts.length && tr("没有匹配的选项")}
+                  )}
+                  <div className="facet-filter-options">
+                    {opts.map((id) => (
+                      <FacetFilterOption
+                        key={id}
+                        label={sub === "domain" ? id : tr(id)}
+                        isSelected={!!f[sub]?.includes(id)}
+                        onChange={() =>
+                          update(
+                            sub,
+                            f[sub]?.includes(id)
+                              ? f[sub]!.filter((x) => x !== id)
+                              : sub === "period"
+                                ? [id]
+                                : [...(f[sub] || []), id],
+                          )
+                        }
+                      />
+                    ))}
+                    {!opts.length && tr("没有匹配的选项")}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {Object.values(f).some((v) => v.length > 0) && (
         <Button variant="ghost" size="sm" onPress={() => set({})}>
           {tr("清除")}
         </Button>
       )}
+      {actions}
     </div>
   );
 }

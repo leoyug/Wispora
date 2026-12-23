@@ -3,7 +3,8 @@ import {SidebarToggle} from "@/src/components/layout/AppShell"
 import {WorkbenchFilters} from "./WorkbenchFilters"
 import {refine,type FiltersState} from "./filterLibrary"
 import {initial,type ViewConfig} from '@/src/components/inspiration/LayoutPreferences'
-import {AdjustIcon} from "@/src/components/ui/icons";
+import { Filter as FilterIcon } from "kubai-icons-react/line";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {ToolbarAddMenu} from "@/src/components/inspiration/FloatingAddMenu"
 
 import { useBackupReminder } from "@/src/features/settings/useBackupReminder";
@@ -65,7 +66,7 @@ import { searchHistoryRepository } from "@/src/search/searchHistory";
 import { primaryModifier } from "@/src/lib/platform";
 import { cn } from "@/src/lib/cn";
 import { TagDialog } from "./TagDialog";
-import { AddToCollectionDialog } from "./AddToCollectionDialog";
+import { AddToCollectionDialog, SaveResultsMenu } from "./AddToCollectionDialog";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { DataImportDialog } from "./DataImportDialog";
 import { DetailDialog } from "./DetailDialog";
@@ -676,14 +677,32 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
       ))}
     </div>
   ) : null;
-  const appliedFilterSummary = nonTagConditions.length || hasTagFilters ? (
-    <section className="applied-search-filters" aria-label={t("当前搜索条件")}>
-      {conditionRow}
-      {hasTagFilters ? (
-        <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} />
-      ) : null}
-    </section>
-  ) : null;
+  const reduceMotion = useReducedMotion();
+  const appliedFilterSummary = (
+    <AnimatePresence initial={false}>
+      {(nonTagConditions.length > 0 || hasTagFilters) && (
+        <motion.section
+          key="conditions"
+          className="applied-search-filters"
+          aria-label={t("当前搜索条件")}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.16 }}
+        >
+          {conditionRow}
+          {hasTagFilters && (
+            <SelectedTagBar
+              tags={selectedTags}
+              getLabel={tagName}
+              onRemove={removeTag}
+              actions={<Button variant="ghost" size="sm" onPress={() => setSelectedTags([])}>{t("清除")}</Button>}
+            />
+          )}
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
   const contextItem = contextMenu ? items.find((item) => item.id === contextMenu.itemId) ?? null : null;
   const openItemContextMenu = useCallback((event: React.MouseEvent<HTMLElement>, itemId: string) => {
     event.preventDefault();
@@ -893,7 +912,7 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
                   {id:"rename",label:t("重命名"),icon:<PencilIcon size={18}/>,onAction:()=>setNameDialog({mode:"rename",id:activeCollection.id,name:activeCollection.name})},
                   {id:"delete",label:t("删除灵感集"),icon:<TrashIcon size={18}/>,danger:true,onAction:()=>setDeleteCollectionId(activeCollection.id)}
                 ]}/>}
-                <Button variant="ghost" size="sm" data-active={!!total} className="filter-toggle toolbar-trigger" aria-expanded={expanded} onPress={()=>expand(!expanded)}><AdjustIcon size={18} aria-hidden="true"/>{t("筛选")}{total>0&&<span className="filter-count">{total}</span>}</Button>
+                <Button variant="ghost" size="sm" data-active={!!total} className="filter-toggle toolbar-trigger" aria-expanded={expanded} onPress={()=>expand(!expanded)}><FilterIcon size={18} aria-hidden="true"/>{t("筛选")}{total>0&&<span className="filter-count">{total}</span>}</Button>
                 <LibraryLayoutSelect<SortOrder|"manual"> value={layoutMode} cfg={cfg} change={change}
                   sort={manual?"manual":!query.trim() && sortOrder==="relevance"?"newest":sortOrder}
                   options={[...(activeCollection && !query && !conditionCount && !total?[{value:"manual" as const,label:"手动排序"}]:[]),...(query.trim()?[relevanceOption]:[]),...sortOptions,{value:"updated",label:t("最近更新")}]}
@@ -911,15 +930,43 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
                 <ToolbarAddMenu onSelect={setImportKind}/>
               </div>
             </div>
-            {expanded&&!batch.active&&<WorkbenchFilters rows={baseRows} sets={collections} tags={allTags} f={{...filters,tags:selectedTags}} set={({tags=[],...rest})=>{setSelectedTags(tags);setFilters(rest);document.querySelector(".main-content")?.scrollTo(0,0)}}/>}
+            {expanded && !batch.active && (
+              <WorkbenchFilters
+                actions={<SaveResultsMenu items={visibleItems} collections={collections} memberships={memberships} />}
+                rows={baseRows}
+                sets={collections}
+                tags={allTags}
+                f={{ ...filters, tags: selectedTags }}
+                set={({ tags = [], ...rest }) => {
+                  setSelectedTags(tags);
+                  setFilters(rest);
+                  document.querySelector(".main-content")?.scrollTo(0, 0);
+                }}
+              />
+            )}
             {appliedFilterSummary}
           </div>
         )}
 
         </div>
-        {batch.active && <div className="collection-toolbar batch-toolbar" data-layout={layoutMode}>
-          <BatchToolbar display={display} preview={preview} batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
-        </div>}
+        <AnimatePresence>
+          {batch.active && (
+            <motion.div
+              key="batch"
+              className="collection-toolbar batch-toolbar"
+              data-layout={layoutMode}
+              layout={reduceMotion ? false : "size"}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+            >
+              <BatchToolbar display={display} preview={preview} batch={batch} count={visibleItems.length}
+                collections={collections} memberships={memberships} collectionId={activeCollection?.id}
+                tags={allTags} copy={copyLink} open={pages.open} />
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className={cn("library-results", "t-skel", resultsReady ? "is-revealed" : "is-resetting")} aria-busy={!resultsReady} aria-live={!resultsReady ? "polite" : undefined}>
           {!resultsReady ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>

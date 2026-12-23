@@ -61,7 +61,7 @@ const kindItems: Array<{ id: SavedItemKind; label: string; icon: ReactNode }> = 
 const ToggleContext=createContext<()=>void>(()=>{})
 export function SidebarToggle(){
  const toggle=useContext(ToggleContext)
- return <Button variant="ghost" size="icon" className="sidebar-toggle" aria-label={t("切换侧栏")} onPress={toggle}><Sidebar trigger="none" focusable="false" size={18}/></Button>
+ return <Button variant="ghost" size="icon" className="sidebar-toggle" aria-label={t("切换侧栏")} onPress={toggle}><Sidebar trigger="none" focusable="false" size={20}/></Button>
 }
 export function AppShell({ items, activeScope, destination = "library", pinnedNavigation, pinActive, collectionCount = 0, hasNewDigest, backupDue, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
   const [isViewportNarrow, setIsViewportNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
