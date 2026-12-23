@@ -448,7 +448,7 @@ type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
 export function SettingsPage({ initialSection = "appearance" }: { initialSection?: SettingsSection }) {
   const [section, setSection] = useState(initialSection);
   const contentRef = useRef<HTMLDivElement>(null);
-  const previousSection = useRef(section);
+  useLayoutEffect(()=>{document.querySelector(".is-settings .main-content")?.scrollTo(0,0)},[section]);const previousSection = useRef(section);
   const items = useLiveQuery(() => inspirationRepository.listLibraryItems(), []) ?? [];
   const views = useLiveQuery(() => inspirationRepository.listLibrarySavedViews(), []);
   const legacyViews = (views ?? []).filter((view) => !view.isSystem);

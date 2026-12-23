@@ -1,3 +1,4 @@
+import {tf} from "@/src/i18n/ui"
 import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
 import type { MouseEventHandler } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
@@ -11,7 +12,7 @@ import { TagSummary } from "./TagSummary";
 
 interface InspirationListItemProps {
   item: LibraryItem;
-  order?: React.HTMLAttributes<HTMLElement>;
+  start?:()=>void; order?: React.HTMLAttributes<HTMLElement>;
   selection?: { checked: boolean; toggle: (shift: boolean) => void };
   variant?: "detail" | "compact";
   onOpen: () => void;
@@ -22,7 +23,7 @@ interface InspirationListItemProps {
 
 export function InspirationListItem({
   item,
-  order,
+  order,start,
   selection,
   onOpen,
   onTagClick,
@@ -39,7 +40,7 @@ export function InspirationListItem({
       role={selection ? "checkbox" : undefined}
       aria-checked={selection?.checked}
       aria-label={selection ? item.title : undefined}
-      data-detail-id={item.id}
+      data-detail-id={item.id} data-update={item.updatedAt} data-date={item.createdAt}
       className={cn("inspiration-list-item", `kind-${item.kind}`, isCompact && "is-compact-list")}
       tabIndex={0}
       onClick={(event) => {
@@ -72,7 +73,7 @@ export function InspirationListItem({
         }
       }}
     >
-      {selection && <CheckboxIndicator isSelected={selection.checked} />}
+      {selection ? <span className="batch-pick"><CheckboxIndicator isSelected={selection.checked} /></span> : start && <button className="batch-pick" aria-label={tf('选择 {title}',{title:item.title})} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();start?.()}}><CheckboxIndicator/></button>}
       {isCompact ? (
         <>
           <div className="compact-list-info" inert={!!selection}>
@@ -82,6 +83,7 @@ export function InspirationListItem({
             </h2>
           </div>
           <InspirationSourceLink item={item} compact inactive={!!selection} />
+          {item.isFavorite && !selection && <FavoriteButton isFavorite onToggle={onToggleFavorite} />}
         </>
       ) : (
         <>

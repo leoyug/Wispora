@@ -115,6 +115,7 @@ export class InspirationRepository {
         title: !item.title.trim() || item.title === item.siteHost ? createFallbackTitle(displayUrl) : item.title,
         url: item.originalUrl,
         sourceLabel: formatUrlIdentity(displayUrl),
+        tagIds: item.tagIds.filter((id) => tagsById.has(id)),
         tags: item.tagIds.flatMap((id) => tagsById.get(id) ?? []),
         savedAt: formatSavedAt(item.createdAt),
         snapshotText: snapshotsByItem.get(item.id)?.cleanText ?? "",

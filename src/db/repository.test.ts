@@ -36,6 +36,18 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("keeps displayed tag IDs aligned across renames and missing references", async () => {
+    const database = createDatabase();
+    const repository = new InspirationRepository(database);
+    const { item } = await repository.createSavedItem({ kind: "website", url: "https://example.com", tags: ["Design"] });
+    const id = item.tagIds[0]!;
+    await database.savedItems.update(item.id, { tagIds: ["missing", id] });
+    expect((await repository.listLibraryItems())[0]).toMatchObject({ tags: ["Design"], tagIds: [id] });
+    await database.tags.update(id, { name: "设计", normalizedName: "设计" });
+    expect((await repository.listLibraryItems())[0]).toMatchObject({ tags: ["设计"], tagIds: [id] });
+    expect((await database.savedItems.get(item.id))?.tagIds).toEqual(["missing", id]);
+  });
+
   it("distinguishes a missing snapshot from malformed local content", async () => {
     const database = createDatabase();
     const repository = new InspirationRepository(database);

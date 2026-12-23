@@ -1,3 +1,5 @@
+import {Sidebar} from "kubai-icons-react/line"
+import {OverlayScrollbar} from "../ui/OverlayScrollbar"
 import { sidebarCssVariables } from "@/src/design-system/sidebar";
 import {
   GlobeIcon,
@@ -13,9 +15,10 @@ import {
   SettingsIcon,
   StarIcon,
 } from "@/src/components/ui/icons";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext,useContext,useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isSavedItemProcessed, isUnreadArticle, type LibraryItem, type LibraryScope, type SavedItemKind } from "@/src/domain/inspiration";
 import {
+  SIDEBAR_WIDTH_DEFAULT,
   getSidebarPreferencesSnapshot,
   saveSidebarPreferences,
   SIDEBAR_WIDTH_COLLAPSED,
@@ -55,15 +58,19 @@ const kindItems: Array<{ id: SavedItemKind; label: string; icon: ReactNode }> = 
   { id: "article", label: "文章", icon: <FileIcon size={20} aria-hidden="true" /> },
   { id: "follow", label: "关注源", icon: <UserCheckIcon size={20} aria-hidden="true" /> },
 ];
+const ToggleContext=createContext<()=>void>(()=>{})
+export function SidebarToggle(){
+ const toggle=useContext(ToggleContext)
+ return <Button variant="ghost" size="icon" className="sidebar-toggle" aria-label={t("切换侧栏")} onPress={toggle}><Sidebar trigger="none" focusable="false" size={20}/></Button>
+}
 export function AppShell({ items, activeScope, destination = "library", pinnedNavigation, pinActive, collectionCount = 0, hasNewDigest, backupDue, onScopeChange, onOpenReadLater, onOpenCollections, onOpenDigests, onOpenSettings, settingsNavigation, children }: AppShellProps) {
   const [isViewportNarrow, setIsViewportNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
   const [isMobileNavigation, setIsMobileNavigation] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 520px)").matches);
-  const [{ width: sidebarWidth, collapsed: isSidebarCollapsed }, setSidebarPreferences] = useState(getSidebarPreferencesSnapshot);
+  const [{ width: sidebarWidth, collapsed: isSidebarCollapsed }, setSidebarPreferences] = useState(()=>settingsNavigation?{width:SIDEBAR_WIDTH_DEFAULT,collapsed:false}:getSidebarPreferencesSnapshot());
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
-  const scrollbarDragRef = useRef<{ pointerId: number; offset: number } | null>(null);
   const sidebarResizeRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
-  const [sidebarScrollbar, setSidebarScrollbar] = useState({ isVisible: false, top: 0, height: 72 });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
@@ -81,60 +88,8 @@ export function AppShell({ items, activeScope, destination = "library", pinnedNa
     };
   }, []);
 
-  const syncSidebarScrollbar = () => {
-    const navigation = navigationRef.current;
-    if (!navigation) return;
-    const trackHeight = Math.max(0, navigation.clientHeight - 12);
-    const maxScroll = navigation.scrollHeight - navigation.clientHeight;
-    const isVisible = maxScroll > 1 && trackHeight > 0;
-    const height = Math.min(trackHeight, Math.max(32, trackHeight * (navigation.clientHeight / navigation.scrollHeight)));
-    const top = isVisible && maxScroll > 0 ? (navigation.scrollTop / maxScroll) * (trackHeight - height) : 0;
-    setSidebarScrollbar((current) => current.isVisible === isVisible && current.top === top && current.height === height ? current : { isVisible, top, height });
-  };
-
-  useLayoutEffect(() => {
-    const navigation = navigationRef.current;
-    if (!navigation) return;
-    const frame = requestAnimationFrame(syncSidebarScrollbar);
-    const completionFrame = window.setTimeout(syncSidebarScrollbar, 260);
-    const observer = new ResizeObserver(syncSidebarScrollbar);
-    observer.observe(navigation);
-    navigation.addEventListener("scroll", syncSidebarScrollbar, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(completionFrame);
-      observer.disconnect();
-      navigation.removeEventListener("scroll", syncSidebarScrollbar);
-    };
-  }, [destination, collectionCount, items.length]);
-
-  const moveSidebarScrollbar = (clientY: number, offset: number, track: HTMLDivElement) => {
-    const navigation = navigationRef.current;
-    if (!navigation) return;
-    const trackBounds = track.getBoundingClientRect();
-    const availableDistance = Math.max(0, trackBounds.height - sidebarScrollbar.height);
-    const nextTop = Math.min(availableDistance, Math.max(0, clientY - trackBounds.top - offset));
-    const maxScroll = navigation.scrollHeight - navigation.clientHeight;
-    navigation.scrollTop = availableDistance > 0 ? (nextTop / availableDistance) * maxScroll : 0;
-  };
-
-  const handleScrollbarPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    const isThumb = event.target instanceof HTMLElement && event.target.classList.contains("sidebar-scrollbar-thumb");
-    const offset = isThumb ? event.clientY - event.currentTarget.getBoundingClientRect().top - sidebarScrollbar.top : sidebarScrollbar.height / 2;
-    scrollbarDragRef.current = { pointerId: event.pointerId, offset };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    moveSidebarScrollbar(event.clientY, offset, event.currentTarget);
-  };
-
-  const handleScrollbarPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const drag = scrollbarDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    moveSidebarScrollbar(event.clientY, drag.offset, event.currentTarget);
-  };
-
-  const stopScrollbarDrag = (event: PointerEvent<HTMLDivElement>) => {
-    if (scrollbarDragRef.current?.pointerId === event.pointerId) scrollbarDragRef.current = null;
-  };
+  const lastOpen=useRef<number>(SIDEBAR_WIDTH_DEFAULT)
+  function toggle(){if(!isSidebarCollapsed)lastOpen.current=sidebarWidth;persistSidebarWidth(applySidebarWidth(isSidebarCollapsed?lastOpen.current:SIDEBAR_WIDTH_COLLAPSED))}
 
   const applySidebarWidth = (width: number, snapToDefault = false) => {
     const nextWidth = normalizeSidebarWidth(width, snapToDefault);
@@ -222,12 +177,11 @@ export function AppShell({ items, activeScope, destination = "library", pinnedNa
     <div className={`app-shell ${settingsNavigation ? "is-settings" : ""} ${isSidebarCollapsed ? "is-sidebar-collapsed" : ""} ${isSidebarResizing ? "is-sidebar-resizing" : ""}`} style={{ ...sidebarCssVariables, "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
       <aside className="sidebar">
         <div className="sidebar-resize-handle" role="separator" tabIndex={isViewportNarrow ? -1 : 0} aria-orientation="vertical" aria-label={t("调整侧边栏宽度")} aria-valuemin={SIDEBAR_WIDTH_COLLAPSED} aria-valuemax={SIDEBAR_WIDTH_MAX} aria-valuenow={sidebarWidth} aria-valuetext={isSidebarCollapsed ? t("已最小化") : tf("{count} 像素", { count: sidebarWidth })} onPointerDown={handleSidebarResizePointerDown} onPointerMove={handleSidebarResizePointerMove} onPointerUp={stopSidebarResize} onPointerCancel={stopSidebarResize} onKeyDown={handleSidebarResizeKeyDown} />
-        {isCompactSidebar && !isMobileNavigation ? <Tooltip content={t("返回首页")} placement="right" offset={10} className="sidebar-tooltip-bubble">{brandButton}</Tooltip> : brandButton}
+        {settingsNavigation ? <h2 className="settings-sidebar-title">{t("设置")}</h2> : isCompactSidebar && !isMobileNavigation ? <Tooltip content={t("返回首页")} placement="right" offset={10} className="sidebar-tooltip-bubble">{brandButton}</Tooltip> : brandButton}
         <div className="sidebar-navigation-wrap">
         <nav ref={navigationRef} aria-label={t(settingsNavigation ? "设置导航" : "收藏库导航")} className="sidebar-navigation">
           {renderNavigation(isCompactSidebar)}
         </nav>
-        {sidebarScrollbar.isVisible ? <div className="sidebar-scrollbar" aria-hidden="true" onPointerDown={handleScrollbarPointerDown} onPointerMove={handleScrollbarPointerMove} onPointerUp={stopScrollbarDrag} onPointerCancel={stopScrollbarDrag}><div className="sidebar-scrollbar-thumb" style={{ height: sidebarScrollbar.height, transform: `translateY(${sidebarScrollbar.top}px)` }} /></div> : null}
         </div>
         <div className="sidebar-bottom">
           {renderBottom(isCompactSidebar)}
@@ -241,7 +195,8 @@ export function AppShell({ items, activeScope, destination = "library", pinnedNa
           <div className="mobile-navigation-bottom">{renderBottom(false, close)}</div>
         </>}</PopoverDialog> : null}
       </aside>
-      <main className="main-content">{children}</main>
+      <main ref={mainRef} className="main-content"><ToggleContext.Provider value={toggle}>{children}</ToggleContext.Provider></main>
+      {!settingsNavigation && <><OverlayScrollbar viewport={navigationRef}/><OverlayScrollbar viewport={mainRef} main/></>}
     </div>
   );
 }

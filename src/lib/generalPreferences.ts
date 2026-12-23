@@ -79,7 +79,7 @@ export async function saveGeneral(next: GeneralPreferences) {
 }
 
 const locations = ["scope", "view", "collection"];
-const filters = ["q", "tag", "tagId", "field", "type", "starred", "reading", "time"];
+const filters = ["q", "tag", "tagId", "field", "type", "starred", "reading", "time", "kind", "folder", "status", "domain", "period"];
 export function browseSnapshot(params: URLSearchParams, prefs: GeneralPreferences) {
   const snapshot = new URLSearchParams();
   const keys = prefs.remember ? [...locations, ...filters, "sort", "layout"] : prefs.start === "last" ? locations : [];
@@ -115,7 +115,7 @@ export function startupParams(search: string, prefs = current, saved = last) {
     if (params.has(name)) continue;
     const value = prefs.remember && prior.get(name);
     if (name === "layout" && value === "compact") { params.set(name,"list"); continue; }
-    params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
+    params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "updated") || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
   }
   return params;
 }

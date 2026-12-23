@@ -2,7 +2,7 @@ import MiniSearch from "minisearch";
 import { isUnreadArticle, isSavedItemProcessed, type LibraryItem, type LibraryScope } from "@/src/domain/inspiration";
 import { expandSearchFields, readSearchTimeRange, searchTimeStart, type SearchField, type SearchScope, type SearchTimeRange } from "./searchQuery";
 
-export type LibrarySortOrder = "newest" | "oldest" | "relevance";
+export type LibrarySortOrder = "newest" | "oldest" | "updated" | "relevance";
 
 type SearchRecord = Pick<LibraryItem, "id" | "title" | "description" | "siteHost" | "snapshotText"> & { tags: string };
 
@@ -128,6 +128,7 @@ export function queryLibraryItems(items: LibraryItem[], index: LibrarySearchInde
       const relevance = scores.get(b.id)! - scores.get(a.id)!;
       if (relevance) return relevance;
     }
+    if (options.sort === "updated" && a.updatedAt !== b.updatedAt) return b.updatedAt - a.updatedAt;
     const date = options.sort === "oldest" ? a.createdAt - b.createdAt : b.createdAt - a.createdAt;
     return date || a.id.localeCompare(b.id);
   });

@@ -7,16 +7,17 @@ const TAG_PREVIEW_LIMIT = 3;
 
 interface TagSummaryProps {
   tags: string[];
+  previewLimit?: number;
   onTagClick: (tag: string) => void;
   className?: string;
 }
 
-export function TagSummary({ tags, onTagClick, className }: TagSummaryProps) {
+export function TagSummary({ tags, onTagClick, className, previewLimit = TAG_PREVIEW_LIMIT }: TagSummaryProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   if (!tags.length) return null;
 
-  const hasHiddenTags = tags.length > TAG_PREVIEW_LIMIT;
-  const visibleTags = isExpanded ? tags : tags.slice(0, TAG_PREVIEW_LIMIT);
+  const hasHiddenTags = tags.length > previewLimit;
+  const visibleTags = isExpanded ? tags : tags.slice(0, previewLimit);
   const handleTagClick: MouseEventHandler<HTMLButtonElement> = (event) => {
     event.stopPropagation();
     const tag = event.currentTarget.dataset.tag;
@@ -45,9 +46,9 @@ export function TagSummary({ tags, onTagClick, className }: TagSummaryProps) {
           onPress={handleToggle}
           onKeyDown={stopCardShortcut}
           aria-expanded={isExpanded}
-          aria-label={isExpanded ? t("收起标签") : tf("展开其余 {count} 个标签", { count: tags.length - TAG_PREVIEW_LIMIT })}
+          aria-label={isExpanded ? t("收起标签") : tf("展开其余 {count} 个标签", { count: tags.length - previewLimit })}
         >
-          {isExpanded ? t("收起") : `+${tags.length - TAG_PREVIEW_LIMIT}`}
+          {isExpanded ? t("收起") : `+${tags.length - previewLimit}`}
         </Badge>
       ) : null}
     </footer>

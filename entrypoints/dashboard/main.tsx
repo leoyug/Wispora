@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@/src/design-system/dashboard.css";
 import "@/src/design-system/theme.css";
+import "@/src/features/library/workbench.css";
 import { ToastProvider } from "@/src/components/ui/Toast";
 import { initializeTheme } from "@/src/lib/themePreferences";
 import { initializeLanguage } from "@/src/i18n/language";

@@ -157,7 +157,7 @@ components:
 | 设计规范 | 主要内容 |
 | --- | --- |
 | [工作台与导航](docs/design/workbench.md) | 侧栏与内容区、导航与灵感集、工具栏与筛选、内容简报 |
-| [搜索面板](docs/design/search.md) | 入口与范围、筛选与结果、排版与键盘操作、筛选控件、筛选确认流程 |
+| [搜索面板](docs/design/search.md) | 入口与范围、筛选与结果、排版与键盘操作 |
 | [收藏项与详情](docs/design/library.md) | 排列与卡片布局、圆角与封面、浏览与编辑、空状态 |
 | [添加与快速收藏](docs/design/capture.md) | 添加入口与表单、网页内收藏 |
 | [弹窗与设置](docs/design/settings.md) | 设置布局与操作、[0.8.6 存储与备份](docs/design/storage-backup.md)、AI 提供商与模型 |

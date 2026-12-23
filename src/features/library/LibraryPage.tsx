@@ -1,3 +1,12 @@
+import {useLayoutPreferences} from "./useLayoutPreferences"
+import {SidebarToggle} from "@/src/components/layout/AppShell"
+import {WorkbenchFilters} from "./WorkbenchFilters"
+import {refine,type FiltersState} from "./filterLibrary"
+import {initial,type ViewConfig} from '@/src/components/inspiration/LayoutPreferences'
+import { Filter as FilterIcon } from "kubai-icons-react/line";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {ToolbarAddMenu} from "@/src/components/inspiration/FloatingAddMenu"
+
 import { useBackupReminder } from "@/src/features/settings/useBackupReminder";
 import { BatchToolbar, links, usePageOpener } from "./BatchToolbar";
 import { useStatusPreview } from "./useStatusPreview";
@@ -24,7 +33,7 @@ import {
 } from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { memo, useLayoutEffect, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FloatingAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
+
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { capturePermissionPattern, importSavedUrls, joinedImportTarget } from "@/src/features/import/importSavedUrls";
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
@@ -40,7 +49,7 @@ import { Button } from "@/src/components/ui/Button";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
 import { AnchoredContextMenu, ContextMenu, type ContextMenuAction } from "@/src/components/ui/ContextMenu";
-import { FacetFilter } from "@/src/components/ui/FacetFilter";
+
 import { LibraryLayoutSelect, type LibraryLayoutMode } from "@/src/components/inspiration/LibraryLayoutSelect";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { SelectedTagBar } from "@/src/components/ui/SelectedTagBar";
@@ -57,7 +66,7 @@ import { searchHistoryRepository } from "@/src/search/searchHistory";
 import { primaryModifier } from "@/src/lib/platform";
 import { cn } from "@/src/lib/cn";
 import { TagDialog } from "./TagDialog";
-import { AddToCollectionDialog } from "./AddToCollectionDialog";
+import { AddToCollectionDialog, SaveResultsMenu } from "./AddToCollectionDialog";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { DataImportDialog } from "./DataImportDialog";
 import { DetailDialog } from "./DetailDialog";
@@ -99,6 +108,7 @@ function readPlace(view: string | null, collectionId: string | null): LibraryPla
   return { kind: "library" };
 }
 
+const facetParams = ['kind','folder','status','domain','period'] as const
 function readInitialState() {
   const params = startupParams(location.search);
   const scope = params.get("scope") as LibraryScope | null;
@@ -116,7 +126,8 @@ function readInitialState() {
       timeRange: readSearchTimeRange(params.get("time")),
     },
     tags: [...params.getAll("tagId"), ...params.getAll("tag").map((name) => `legacy-tag:${name}`)],
-    sort: params.get("sort") === "relevance" && params.get("q")?.trim() ? "relevance" as const : params.get("sort") === "oldest" ? "oldest" as const : "newest" as const,
+    facets:Object.fromEntries(facetParams.map(key=>[key,params.getAll(key)])),
+    sort: params.get("sort")==='updated'?'updated' as const:params.get("sort") === "relevance"  && params.get("q")?.trim() ? "relevance" as const : params.get("sort") === "oldest" ? "oldest" as const : "newest" as const,
     layout: params.get("layout") === "compact-list" ? "compact-list" as const : params.get("layout") === "compact" ? "list" as const : params.get("layout") === "list" ? "list" as const : "cards" as const,
     item: params.get("item"),
   };
@@ -142,13 +153,13 @@ interface ResultActions {
 }
 
 type ResultProps = Pick<React.ComponentProps<typeof InspirationCard>, "item" | "selection" | "order"> & {
-  layout: LibraryLayoutMode;
+  compactTags: boolean; layout: LibraryLayoutMode; start:()=>void;
   actions: React.RefObject<ResultActions>;
 };
 
 // A live query can replace every row after one write. Keep unchanged cards mounted
 // and use the latest committed callbacks for navigation, filters and quick toggles.
-const LibraryResult = memo(function LibraryResult({ item, layout, actions, ...controls }: ResultProps) {
+const LibraryResult = memo(function LibraryResult({ item, layout, actions, start, compactTags, ...controls }: ResultProps) {
   useAppLanguage();
   const props = {
     ...controls,
@@ -156,16 +167,20 @@ const LibraryResult = memo(function LibraryResult({ item, layout, actions, ...co
     onOpen: () => actions.current.open(item),
     onContextMenu: (event: React.MouseEvent<HTMLElement>) => actions.current.menu(event, item.id),
     onToggleFavorite: () => actions.current.favorite(item.id),
-    onTagClick: (tag: string) => actions.current.tag(tag),
+    onTagClick: (tag: string) => {
+      // Names and IDs come from the same item snapshot, even while the tag catalog refreshes.
+      const id = item.tagIds[item.tags.indexOf(tag)];
+      if (id && item.tags.length === item.tagIds.length) actions.current.tag(id);
+    },
   };
   return layout === "cards"
-    ? <InspirationCard {...props} masonry />
-    : <InspirationListItem {...props} variant={layout === "compact-list" ? "compact" : "detail"} />;
-}, (a, b) => a.layout === b.layout && a.actions === b.actions &&
+    ? <InspirationCard compactTags={compactTags} {...props} start={start} masonry />
+    : <InspirationListItem {...props} start={start} variant={layout === "compact-list" ? "compact" : "detail"} />;
+}, (a, b) => a.compactTags === b.compactTags && a.layout === b.layout && a.actions === b.actions &&
   a.order === b.order && a.selection === b.selection &&
   (a.item === b.item || sameContent(a.item, b.item)));
 
-export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; hasNewDigest?: boolean }) {
+export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSettings?:()=>void; digests?: ReactNode; hasNewDigest?: boolean }) {
   const libraryPanelActive = Boolean(digests);
   const { remind } = useBackupReminder();
   const { showToast, showUndoToast } = useToast();
@@ -197,7 +212,10 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   };
   const [selectedTags, setSelectedTags] = useState<string[]>(initialState.tags);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialState.sort);
-  const [layoutMode, setLayoutMode] = useState<LibraryLayoutMode>(initialState.layout);
+  const [cfg,setCfg]=useState<ViewConfig>(()=>initial(initialState.layout)),[filters,setFilters]=useState<FiltersState>(initialState.facets),[expanded,expand]=useState(false)
+  const layoutMode=cfg.view==='l'?cfg.density:'cards',cardLayout=cfg.cards
+  const {change}=useLayoutPreferences(cfg,setCfg)
+  const total=Object.values(filters).flat().length+selectedTags.length;
   const [selectedId, setSelectedId] = useState<string | null>(initialState.item);
   const [importKind, setImportKind] = useState<SavedItemKind | null>(null);
   const [bookmarkImportOpen, setBookmarkImportOpen] = useState(false);
@@ -250,6 +268,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     if (starred) params.set("starred", "1");
     if (readingStatus) params.set("reading", readingStatus);
     if (selectedSearchTime !== "all") params.set("time", selectedSearchTime);
+    for(const key of facetParams) filters[key]?.forEach(value=>params.append(key,value));
     selectedTags.forEach((tag) => params.append("tagId", tag));
     if ((sortOrder !== "newest" || prefs.sort !== "newest" || prefs.remember) && (sortOrder !== "relevance" || query.trim())) params.set("sort", sortOrder);
     if (layoutMode !== "cards" || prefs.layout !== "cards" || prefs.remember) params.set("layout", layoutMode);
@@ -261,11 +280,10 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     if (import.meta.env.DEV && new URLSearchParams(location.search).has("digestDemo")) params.set("digestDemo", "1");
     const next = params.size ? `?${params}` : location.pathname;
     history.replaceState(null, "", next + location.hash);
-  }, [prefs, libraryPanelActive, activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);
+  }, [filters,prefs, libraryPanelActive, activeScope, collectionsOnly, layoutMode, place, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedType, starred, selectedId, selectedTags, sortOrder, liveTags]);
 
   const allTags = useMemo(() => liveTags ?? [], [liveTags]);
   const tagName = (id: string) => allTags.find((tag) => tag.id === id)?.name ?? t("标签已删除");
-  const tagId = useCallback((name: string) => allTags.find((tag) => tag.name === name)?.id ?? `legacy-tag:${name}`, [allTags]);
 
   const isReadLaterView = place.kind === "read-later";
   const activeCollection = place.kind === "collection" ? collections.find((collection) => collection.id === place.id) ?? null : null;
@@ -291,7 +309,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const memberRank = useMemo(()=>new Map(orderedMembers.map((row,index)=>[row.itemId,index])),[orderedMembers]);
   // Keep checkbox feedback responsive while the result tree catches up.
   const resultTags = useDeferredValue(selectedTags);
-  const visibleItems = useMemo(() => {
+  const baseRows = useMemo(() => {
     try { const results = queryLibraryItems(items, searchIndex, { query, scope: browseScope, type: selectedType, starred, readingStatus, tagIds: resultTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds, sort: sortOrder });
       return manual ? results.sort((a,b)=>(memberRank.get(a.id)??0)-(memberRank.get(b.id)??0)) : results;
     }
@@ -314,23 +332,24 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const searchItems = useCallback((draft: string) => {
     if (searchCollections) return { items: [], collections: findCollections(draft, draftTime), presentations: new Map() };
     const options = { query: draft, scope: browseScope, type: draftType, starred: draftStarred, readingStatus: draftReadingStatus, fields: draftFields, tagIds: draftTags, timeRange: draftTime, unreadArticlesOnly: isReadLaterView, itemIds: collectionItemIds };
-    const matches = queryLibraryItems(liveItems ?? emptyItems, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" });
+    const matches = refine(queryLibraryItems(liveItems ?? emptyItems, searchIndex, { ...options, sort: draft.trim() ? "relevance" : "newest" }), filters, memberships);
     return { items: matches, presentations: createSearchPresentations(matches, searchIndex, draft, draftFields) };
-  }, [browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, liveItems, searchCollections, searchIndex]);
+  }, [filters, memberships, browseScope, collectionItemIds, draftFields, draftReadingStatus, draftStarred, draftTags, draftTime, draftType, findCollections, isReadLaterView, liveItems, searchCollections, searchIndex]);
   const viewTitle = place.kind === "collections" || place.kind === "collection" ? (activeCollection?.name ?? t("灵感集")) : isReadLaterView ? t("稍后阅读") : activeScope === "all" ? t("全部内容") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]);
   const previewing = searchSession?.mode === "preview";
   const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
   const selectedSiteItemCount = selectedItem ? items.filter((item) => item.siteHost === selectedItem.siteHost).length : 0;
   const conditionCount = searchConditionCount({ query, scope: browseScope, fields: selectedSearchFields, tagIds: selectedTags, timeRange: selectedSearchTime, starred, readingStatus, collectionsOnly }) + Number(selectedType !== "all");
-  const batch = useBatchSelection(visibleItems, JSON.stringify([place,activeScope,libraryPanelActive,query,selectedTags,selectedType,starred,readingStatus,selectedSearchTime,selectedSearchFields,collectionsOnly]));
+  const visibleItems=useMemo(()=>refine(baseRows,filters,memberships),[baseRows,filters,memberships]);
+  const batch = useBatchSelection(visibleItems, JSON.stringify([filters,place,activeScope,libraryPanelActive,query,selectedTags,selectedType,starred,readingStatus,selectedSearchTime,selectedSearchFields,collectionsOnly]));
   const pages = usePageOpener();
   const modifier = primaryModifier();
   const openSearch = useCallback(() => {
     if (batch.active) return;
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
-    searchScrollRef.current = window.scrollY;
+    searchScrollRef.current = (document.querySelector(".main-content")?.scrollTop||0);
     searchPosition.current = { activeId: null, scrollTop: 0 };
-    setSearchSession({ mode: "search", query, scope: selectedType, starred, readingStatus, collectionsOnly, tagIds: selectedTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, previewId: null, previewIds: [], filtersOpen: false, immediateRevision: 0 });
+    setSearchSession({ mode: "search", query, scope: selectedType, starred, readingStatus, collectionsOnly, tagIds: selectedTags, fields: selectedSearchFields, timeRange: selectedSearchTime, unreadArticlesOnly: isReadLaterView, previewId: null, previewIds: [], immediateRevision: 0 });
   }, [batch.active, collectionsOnly, isReadLaterView, query, readingStatus, selectedSearchFields, selectedSearchTime, selectedTags, selectedType, starred]);
 
   useEffect(() => {
@@ -357,7 +376,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const cancelSearch = () => {
     setSearchSession(null);
     requestAnimationFrame(() => {
-      window.scrollTo({ top: searchScrollRef.current });
+      document.querySelector(".main-content")?.scrollTo({ top: searchScrollRef.current });
       searchRef.current?.focus({ preventScroll: true });
     });
   };
@@ -369,11 +388,11 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     if (!inCollection && !collectionsScope && !draft.collectionsOnly) void searchHistoryRepository.record(draft);
     setSearchSession(null);
     requestAnimationFrame(() => {
-      window.scrollTo({ top: 0 });
+      document.querySelector(".main-content")?.scrollTo({ top: 0 });
       searchRef.current?.focus({ preventScroll: true });
     });
   };
-  const resetBrowseControls = () => { setSelectedTags([]); setSortOrder(prefs.sort); };
+  const resetBrowseControls = () => { setFilters({}); setSelectedTags([]); setSortOrder(prefs.sort); };
   const changeScope = (scope: LibraryScope) => { setPlace({ kind: "library" }); setActiveScope(scope); setLibrarySearch((current) => ({ ...current, type: "all", starred: false, readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
   const openReadLater = () => { setPlace({ kind: "read-later" }); setActiveScope("article"); setLibrarySearch((current) => ({ ...current, type: "all", readingStatus: undefined, collectionsOnly: false })); resetBrowseControls(); };
   const openCollections = () => {
@@ -381,19 +400,19 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     setPlace({ kind: "collections" });
     setLibrarySearch((current) => restoreOverview ? { ...defaultSearchFilters, query: current.query, timeRange: current.timeRange } : defaultSearchFilters);
     resetBrowseControls();
-    requestAnimationFrame(() => window.scrollTo({ top: restoreOverview ? overviewScrollRef.current : 0 }));
+    requestAnimationFrame(() => document.querySelector(".main-content")?.scrollTo({ top: restoreOverview ? overviewScrollRef.current : 0 }));
   };
   const resetCollectionFilters = () => {
     setCollectionSearch(defaultSearchFilters);
     resetBrowseControls();
   };
   const openCollection = (id: string, animate = false) => {
-    if (place.kind === "collections") overviewScrollRef.current = window.scrollY;
+    if (place.kind === "collections") overviewScrollRef.current = (document.querySelector(".main-content")?.scrollTop||0);
     setAnimateCollectionEntry(animate);
     setPlace({ kind: "collection", id });
     resetCollectionFilters();
     requestAnimationFrame(() => {
-      window.scrollTo({ top: 0 });
+      document.querySelector(".main-content")?.scrollTo({ top: 0 });
       if (!animate) collectionTitleRef.current?.focus({ preventScroll: true });
     });
   };
@@ -528,7 +547,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     origin.current = id;
     detailOrder.current = visibleItems.map(item => item.id);
     detailTriggerRef.current = document.activeElement as HTMLElement | null;
-    detailScrollRef.current = window.scrollY;
+    detailScrollRef.current = (document.querySelector(".main-content")?.scrollTop||0);
     setDetailIntent({ mode: intent.mode ?? "details", editing: intent.editing ?? false });
     setSelectedId(id);
   }, [visibleItems]);
@@ -548,7 +567,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     // Wait until React Aria releases the modal's inert background.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (document.querySelector('[role="dialog"]')) return;
-      window.scrollTo({ top: detailScrollRef.current });
+      document.querySelector(".main-content")?.scrollTo({ top: detailScrollRef.current });
       const trigger = detailTriggerRef.current;
       const card = (id: string | null) => id && document.querySelector<HTMLElement>(`[data-detail-id="${CSS.escape(id)}"]`);
       const focus = card(origin.current) || card(adjacent(1, origin.current)) || card(adjacent(-1, origin.current))
@@ -630,7 +649,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     updateSearch(defaultSearchFilters);
     resetBrowseControls();
     requestAnimationFrame(() => {
-      window.scrollTo({ top: 0 });
+      document.querySelector(".main-content")?.scrollTo({ top: 0 });
       searchRef.current?.focus({ preventScroll: true });
     });
   };
@@ -648,7 +667,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     label: t(searchFieldLabels[field]),
     remove: () => updateSearch({ fields: readSearchFields(selectedSearchFields.filter((value) => value !== field)) }),
   }));
-  const hasTagFilters = !showCollections && selectedTags.length > 0;
+  const hasTagFilters = !expanded && !showCollections && selectedTags.length > 0;
   const nonTagConditions = [...appliedConditions, ...appliedFields];
   const conditionRow = nonTagConditions.length ? (
     <div className="selected-tag-list">
@@ -660,14 +679,32 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       ))}
     </div>
   ) : null;
-  const appliedFilterSummary = nonTagConditions.length || hasTagFilters ? (
-    <section className="applied-search-filters" aria-label={t("当前搜索条件")}>
-      {conditionRow}
-      {hasTagFilters ? (
-        <SelectedTagBar tags={selectedTags} getLabel={tagName} onRemove={removeTag} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm" onPress={clearConditions}>{t("清除全部")}</Button></div>} />
-      ) : null}
-    </section>
-  ) : null;
+  const reduceMotion = useReducedMotion();
+  const appliedFilterSummary = (
+    <AnimatePresence initial={false}>
+      {(nonTagConditions.length > 0 || hasTagFilters) && (
+        <motion.section
+          key="conditions"
+          className="applied-search-filters"
+          aria-label={t("当前搜索条件")}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.16 }}
+        >
+          {conditionRow}
+          {hasTagFilters && liveTags && (
+            <SelectedTagBar
+              tags={selectedTags}
+              getLabel={tagName}
+              onRemove={removeTag}
+              actions={<Button variant="ghost" size="sm" onPress={() => setSelectedTags([])}>{t("清除")}</Button>}
+            />
+          )}
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
   const contextItem = contextMenu ? items.find((item) => item.id === contextMenu.itemId) ?? null : null;
   const openItemContextMenu = useCallback((event: React.MouseEvent<HTMLElement>, itemId: string) => {
     event.preventDefault();
@@ -733,12 +770,11 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
   const resultCount = libraryReady && (!inCollection || activeCollection) && emptyStateKind !== "search-unavailable"
     ? { value: visibleCount, label: visibleCount === 1 ? t("1 个收藏项") : tf("{count} 个收藏项", { count: visibleCount }) }
     : undefined;
-  const addTag = useCallback((tag: string) => {
-    const id = tagId(tag);
+  const addTag = useCallback((id: string) => {
     setSelectedTags((current) => current.includes(id) ? current : [...current, id]);
-  }, [tagId]);
+  }, []);
   const save = (promise: Promise<unknown>) => { void promise.catch(()=>showToast(t("操作失败，请重试"),{tone:"danger"})); };
-  const canMove = !batch.active && !query && !conditionCount;
+  const canMove = !total && !batch.active && !query && !conditionCount;
   const reorder = (scope: Parameters<typeof inspirationRepository.saveOrder>[0], ids:string[]) =>
     orderControls(typeof scope==="string"?scope:scope.collectionId,ids,next=>save(inspirationRepository.saveOrder(scope,next)));
   const folderOrder = canMove && folderSort==="manual" ? reorder("overview",visibleCollections.map(row=>row.id)) : undefined;
@@ -774,21 +810,23 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
     ? JSON.stringify([place, activeScope]) : null;
   const { grid, mount, revealed } = useCardReveal(cardView);
   const resultsReady = libraryReady && revealed;
+  const compactTags = cfg.view === "g" && cardLayout.cols >= 5;
   const resultCards = useMemo(() => {
     if (!mount || !libraryReady || showCollections || !visibleItems.length) return null;
     return <div ref={grid} className={layoutMode === "cards" ? "inspiration-grid" : "inspiration-list"}>
       {visibleItems.map((item) => (
         <LibraryResult
           key={item.id}
+          compactTags={compactTags}
           item={display(item)}
-          layout={layoutMode}
+          layout={layoutMode} start={()=>batch.toggle(item.id,false)}
           actions={resultActions}
           order={moveItems?.(item.id)}
           selection={batch.ids ? { checked: batch.ids.has(item.id), toggle: (shift) => batch.toggle(item.id, shift) } : undefined}
         />
       ))}
     </div>;
-  }, [mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
+  }, [compactTags, mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
 
   const leaveLibraryPanel = () => {
     if (libraryPanelActive) window.location.hash = "";
@@ -825,25 +863,20 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
       onOpenDigests={() => {
         if (location.hash === "#digests") return;
         window.location.hash = "#digests";
-        window.scrollTo(0, 0);
+        document.querySelector(".main-content")?.scrollTo(0, 0);
       }}
-      onOpenSettings={() => {
-        window.location.hash = "#settings";
-        window.scrollTo(0, 0);
-      }}
+      onOpenSettings={onOpenSettings}
     >
       {pages.confirm}
       {pinMenu && <ContextMenu label={t("管理灵感集")} position={pinMenu} actions={collectionActions(pinMenu.folder)} onClose={()=>setPinMenu(null)}/>}
       {digests ?? <>
-      <div className="library-page">
+      <div className="library-page" data-updated={sortOrder==="updated"&&!manual} data-mode={cfg.view} data-tags={cardLayout.tags} style={{'--cols':cardLayout.cols,'--gap':cardLayout.gap+'px','--pad':cardLayout.pad+'px'} as React.CSSProperties}>
+        <div className="workbench-header"><SidebarToggle/>
         <header className="library-intro" inert={batch.active}>
           <SearchTrigger ref={searchRef} query={query} placeholder={showCollections || inCollection ? collectionSearchPlaceholder(showCollections) : t("搜索收藏…")} hasFilters={conditionCount > 0} shortcut={[modifier, "K"]} aria-label={query ? tf("搜索收藏：{query}，{count} 项筛选条件", { query, count: conditionCount }) : tf("搜索收藏，{count} 项筛选条件", { count: conditionCount })} onPress={openSearch} onClear={clearConditions} />
         </header>
 
-        {batch.active ? <div className="collection-toolbar batch-toolbar" data-layout={layoutMode}>
-          <BatchToolbar display={display} preview={preview} batch={batch} count={visibleItems.length} collections={collections} memberships={memberships} collectionId={activeCollection?.id} tags={allTags} copy={copyLink} open={pages.open}/>
-          {appliedFilterSummary && <div inert>{appliedFilterSummary}</div>}
-        </div> : showCollections ? (
+        {showCollections ? (
           <div className="collection-toolbar">
             <div className="toolbar-main-row">
               <Breadcrumbs aria-label={t("面包屑")}>
@@ -876,17 +909,16 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
                   <h1 ref={inCollection ? collectionTitleRef : undefined} className="breadcrumb-title" aria-current="page" tabIndex={inCollection ? -1 : undefined}>{viewTitle}</h1>
                 </BreadcrumbsItem>
               </Breadcrumbs>
-              <div className="toolbar-right">
+              <div className="toolbar-right" inert={batch.active}>
                 {activeCollection && <AnchoredContextMenu label={t("管理灵感集")} trigger={<Button variant="ghost" size="icon" aria-label={t("管理灵感集")}><MoreIcon/></Button>} actions={[
                   ...collectionActions(activeCollection),
                   {id:"rename",label:t("重命名"),icon:<PencilIcon size={18}/>,onAction:()=>setNameDialog({mode:"rename",id:activeCollection.id,name:activeCollection.name})},
                   {id:"delete",label:t("删除灵感集"),icon:<TrashIcon size={18}/>,danger:true,onAction:()=>setDeleteCollectionId(activeCollection.id)}
                 ]}/>}
-                <Button variant="secondary" size="sm" className="toolbar-trigger batch-start" onPress={batch.enter} data-loading={!libraryReady || undefined} isDisabled={!libraryReady || !visibleItems.length}><ListChecksIcon trigger="parent" size={20} aria-hidden="true" />{t("批量管理")}</Button>
-                <FacetFilter label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={allTags.map((tag) => ({ id: tag.id, label: tag.name, count: tag.usageCount }))} selectedValues={selectedTags} onChange={setSelectedTags} searchable searchPlaceholder={t("搜索标签")} />
-                <LibraryLayoutSelect<SortOrder|"manual"> value={layoutMode} onChange={setLayoutMode}
+                <Button variant="ghost" size="sm" data-active={!!total} className="filter-toggle toolbar-trigger" aria-expanded={expanded} onPress={()=>expand(!expanded)}><FilterIcon size={18} aria-hidden="true"/>{t("筛选")}{total>0&&<span className="filter-count">{total}</span>}</Button>
+                <LibraryLayoutSelect<SortOrder|"manual"> value={layoutMode} cfg={cfg} change={change}
                   sort={manual?"manual":!query.trim() && sortOrder==="relevance"?"newest":sortOrder}
-                  options={[...(activeCollection && !query && !conditionCount?[{value:"manual" as const,label:"手动排序"}]:[]),...(query.trim()?[relevanceOption]:[]),...sortOptions]}
+                  options={[...(activeCollection && !query && !conditionCount && !total?[{value:"manual" as const,label:"手动排序"}]:[]),...(query.trim()?[relevanceOption]:[]),...sortOptions,{value:"updated",label:t("最近更新")}]}
                   onSort={value=>{
                     if (value==="manual") {
                       if (!activeCollection) return;
@@ -898,12 +930,46 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
                       setSortOrder(value);
                     }
                   }}/>
+                {!isReadLaterView && browseScope !== "favorites" && <ToolbarAddMenu onSelect={setImportKind}/>}
               </div>
             </div>
+            {expanded && !batch.active && (
+              <WorkbenchFilters
+                actions={<SaveResultsMenu items={visibleItems} collections={collections} memberships={memberships} />}
+                rows={baseRows}
+                sets={collections}
+                tags={allTags}
+                f={{ ...filters, tags: selectedTags }}
+                set={({ tags = [], ...rest }) => {
+                  setSelectedTags(tags);
+                  setFilters(rest);
+                  document.querySelector(".main-content")?.scrollTo(0, 0);
+                }}
+              />
+            )}
             {appliedFilterSummary}
           </div>
         )}
 
+        </div>
+        <AnimatePresence>
+          {batch.active && (
+            <motion.div
+              key="batch"
+              className="collection-toolbar batch-toolbar"
+              data-layout={layoutMode}
+              layout={reduceMotion ? false : "size"}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+            >
+              <BatchToolbar display={display} preview={preview} batch={batch} count={visibleItems.length}
+                collections={collections} memberships={memberships} collectionId={activeCollection?.id}
+                tags={allTags} copy={copyLink} open={pages.open} />
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className={cn("library-results", "t-skel", resultsReady ? "is-revealed" : "is-resetting")} aria-busy={!resultsReady} aria-live={!resultsReady ? "polite" : undefined}>
           {!resultsReady ? <span className="sr-only">{t("正在打开本地收藏库")}</span> : null}
           <div className="t-skel-skeleton is-pulsing"><LibrarySkeleton /></div>
@@ -911,7 +977,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
             <div className={inCollection && animateCollectionEntry ? "collection-detail-entry" : undefined}>
             {libraryReady && showCollections ? (visibleCollections.length ? <div className="collection-grid">{visibleCollections.map((collection) => <CollectionCard order={folderOrder?.(collection.id)} extraActions={collectionActions(collection)} key={collection.id} name={collection.name} count={visibleCollectionCount(collection.id)} covers={collectionCovers(collection.id, memberships, items)} onOpen={(animate) => openCollection(collection.id, animate)} onRename={() => setNameDialog({ mode: "rename", id: collection.id, name: collection.name })} onDelete={() => setDeleteCollectionId(collection.id)} />)}</div> : query || selectedSearchTime !== "all" ? <CollectionEmptyState onClear={clearConditions} onSearch={openSearch} /> : <CollectionEmptyState onCreate={() => setNameDialog({ mode: "create" })} />) : null}
             {libraryReady && !showCollections ? visibleItems.length ? resultCards : <LibraryEmptyState
-              kind={emptyStateKind}
+              kind={total?"filtered":emptyStateKind}
               scope={browseScope}
               scopeTitle={viewTitle}
               isReadLaterView={isReadLaterView}
@@ -926,7 +992,7 @@ export function LibraryPage({ digests, hasNewDigest }: { digests?: ReactNode; ha
           </div>
         </div>
       </div>
-      {!showCollections && !batch.active ? <FloatingAddMenu onSelect={setImportKind} /> : null}
+
       <ImportDialog kind={importKind} collectionName={activeCollection?.name} onClose={() => setImportKind(null)} onAdd={addItem} onBulkAdd={importItems} />
       <DataImportDialog isOpen={bookmarkImportOpen} onClose={() => setBookmarkImportOpen(false)} onImport={(urls, enrichMetadata) => importItems("website", urls, enrichMetadata)} />
       {contextMenu && contextItem ? <ContextMenu label={tf("{title} 操作菜单", { title: contextItem.title })} position={contextMenu} actions={contextActions} onClose={closeItemContextMenu} /> : null}

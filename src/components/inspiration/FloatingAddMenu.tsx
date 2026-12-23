@@ -1,3 +1,5 @@
+import {Menu,MenuContent,MenuItem} from "@/src/components/ui/Menu"
+import {Button} from "@/src/components/ui/Button"
 import { GlobeIcon, FileIcon, UserCheckIcon, PlusIcon } from "@/src/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import type { SavedItemKind } from "@/src/domain/inspiration";
@@ -44,4 +46,13 @@ export function FloatingAddMenu({ onSelect, placement = "fixed" }: FloatingAddMe
       <button type="button" className="floating-trigger" aria-label={t("添加内容")} aria-expanded={isOpen} onClick={(event) => event.detail === 0 ? setIsOpen((open) => !open) : setIsOpen(true)}><PlusIcon strokeWidth={2} size={24} /></button>
     </div>
   );
+}
+
+export function ToolbarAddMenu({onSelect}: Pick<FloatingAddMenuProps,"onSelect">){
+ return <Menu>
+ <Button variant="primary" size="icon" className="toolbar-add" aria-label={t("添加")}><PlusIcon size={18} aria-hidden="true"/></Button>
+ <MenuContent aria-label={t("选择添加类型")} placement="bottom end">
+ {actions.map(({kind,label,icon:Icon})=><MenuItem key={kind} onAction={()=>onSelect(kind)}><Icon size={17}/>{t(label)}</MenuItem>)}
+ </MenuContent>
+ </Menu>
 }

@@ -16,7 +16,7 @@ const index = createLibrarySearchIndex(previewItems);
 const previewTags = [...new Set(previewItems.flatMap((item) => item.tags))].map((name) => ({ id: name, name }));
 const defaultPreviewQuery = { query: "", scope: "all", fields: ["all"], tagIds: [] } satisfies LibraryQuery;
 const scenarios = [
-  ["default", "默认"], ["results", "搜索结果"], ["empty", "零结果"], ["loading", "加载"], ["error", "失败"], ["long", "长内容"], ["filters", "详细筛选"], ["snapshot", "正文命中"], ["fields", "字段多选"],
+  ["default", "默认"], ["results", "搜索结果"], ["empty", "零结果"], ["loading", "加载"], ["error", "失败"], ["long", "长内容"], ["snapshot", "正文命中"], ["fields", "字段多选"],
 ] as const;
 type Scenario = typeof scenarios[number][0];
 
@@ -27,7 +27,7 @@ export function SearchPreview() {
   });
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [digestQuery, setDigestQuery] = useState("");
-  const [draft, setDraft] = useState<SearchDraft>({ ...defaultPreviewQuery, timeRange: "all", unreadArticlesOnly: false, filtersOpen: false, immediateRevision: 0 });
+  const [draft, setDraft] = useState<SearchDraft>({ ...defaultPreviewQuery, timeRange: "all", unreadArticlesOnly: false, immediateRevision: 0 });
   const [applied, setApplied] = useState<LibraryQuery>({ ...defaultPreviewQuery, query: "design", fields: ["title", "tags"] });
   const searchRef = useRef<HTMLButtonElement>(null);
   const position = useRef<SearchPosition>({ activeId: null, scrollTop: 0 });
@@ -47,7 +47,7 @@ export function SearchPreview() {
   }, [scenario, draft.collectionsOnly, draft.scope, draft.fields, draft.tagIds, draft.timeRange, draft.starred, draft.readingStatus]);
   const open = (next: Scenario) => {
     position.current = { activeId: null, scrollTop: 0 };
-    setDraft({ query: next === "default" ? "" : next === "empty" ? "没有匹配的示例" : "design", scope: "all", fields: next === "snapshot" ? ["snapshotText"] : next === "fields" ? ["title", "tags"] : ["all"], tagIds: [], timeRange: "all", unreadArticlesOnly: false, filtersOpen: next === "filters" || next === "fields", immediateRevision: 0 });
+    setDraft({ query: next === "default" ? "" : next === "empty" ? "没有匹配的示例" : "design", scope: "all", fields: next === "snapshot" ? ["snapshotText"] : next === "fields" ? ["title", "tags"] : ["all"], tagIds: [], timeRange: "all", unreadArticlesOnly: false, immediateRevision: 0 });
     setScenario(next);
   };
   const modifier = primaryModifier();
