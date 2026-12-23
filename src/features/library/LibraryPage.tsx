@@ -167,7 +167,11 @@ const LibraryResult = memo(function LibraryResult({ item, layout, actions, start
     onOpen: () => actions.current.open(item),
     onContextMenu: (event: React.MouseEvent<HTMLElement>) => actions.current.menu(event, item.id),
     onToggleFavorite: () => actions.current.favorite(item.id),
-    onTagClick: (tag: string) => actions.current.tag(tag),
+    onTagClick: (tag: string) => {
+      // Names and IDs come from the same item snapshot, even while the tag catalog refreshes.
+      const id = item.tagIds[item.tags.indexOf(tag)];
+      if (id && item.tags.length === item.tagIds.length) actions.current.tag(id);
+    },
   };
   return layout === "cards"
     ? <InspirationCard compactTags={compactTags} {...props} start={start} masonry />
@@ -280,7 +284,6 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
 
   const allTags = useMemo(() => liveTags ?? [], [liveTags]);
   const tagName = (id: string) => allTags.find((tag) => tag.id === id)?.name ?? t("标签已删除");
-  const tagId = useCallback((name: string) => allTags.find((tag) => tag.name === name)?.id ?? `legacy-tag:${name}`, [allTags]);
 
   const isReadLaterView = place.kind === "read-later";
   const activeCollection = place.kind === "collection" ? collections.find((collection) => collection.id === place.id) ?? null : null;
@@ -690,7 +693,7 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
           transition={{ duration: reduceMotion ? 0 : 0.16 }}
         >
           {conditionRow}
-          {hasTagFilters && (
+          {hasTagFilters && liveTags && (
             <SelectedTagBar
               tags={selectedTags}
               getLabel={tagName}
@@ -767,10 +770,9 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
   const resultCount = libraryReady && (!inCollection || activeCollection) && emptyStateKind !== "search-unavailable"
     ? { value: visibleCount, label: visibleCount === 1 ? t("1 个收藏项") : tf("{count} 个收藏项", { count: visibleCount }) }
     : undefined;
-  const addTag = useCallback((tag: string) => {
-    const id = tagId(tag);
+  const addTag = useCallback((id: string) => {
     setSelectedTags((current) => current.includes(id) ? current : [...current, id]);
-  }, [tagId]);
+  }, []);
   const save = (promise: Promise<unknown>) => { void promise.catch(()=>showToast(t("操作失败，请重试"),{tone:"danger"})); };
   const canMove = !total && !batch.active && !query && !conditionCount;
   const reorder = (scope: Parameters<typeof inspirationRepository.saveOrder>[0], ids:string[]) =>
@@ -928,7 +930,7 @@ export function LibraryPage({ digests, hasNewDigest,onOpenSettings }: { onOpenSe
                       setSortOrder(value);
                     }
                   }}/>
-                <ToolbarAddMenu onSelect={setImportKind}/>
+                {!isReadLaterView && browseScope !== "favorites" && <ToolbarAddMenu onSelect={setImportKind}/>}
               </div>
             </div>
             {expanded && !batch.active && (

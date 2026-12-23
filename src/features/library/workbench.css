@@ -880,7 +880,7 @@ button.batch-pick,
   display: none;
 }
 [data-mode="g"] .card-cover-wrap {
-  aspect-ratio: 2.12;
+  aspect-ratio: 1.85;
   max-height: 146px;
 }
 [data-mode="g"] .article-content {
@@ -893,13 +893,13 @@ button.batch-pick,
 [data-mode="g"] .kind-article .card-body h2 {
   font-size: var(--text-title);
   line-height: 1.45;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 3;
 }
 [data-mode="g"] .inspiration-card.kind-article .card-body > p {
   font-size: var(--text-body);
   line-height: 1.65;
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 [data-mode="g"] .kind-follow .follow-profile {
@@ -1287,7 +1287,7 @@ html:has(.app-shell) {
   overflow-y: hidden;
   scrollbar-gutter: auto;
 }
-.workbench-header .toolbar-right :is(.display-trigger, .toolbar-add) {
+.workbench-header .toolbar-right .display-trigger {
   padding-inline: 10px;
   gap: 6px;
 }
@@ -1345,19 +1345,16 @@ html:has(.app-shell) {
 [data-mode="g"] .inspiration-card-shell {
   container-type: inline-size;
 }
-@container (max-width: 246px) {
-  [data-mode="g"] .card-cover-wrap {
-    aspect-ratio: 1.65;
-  }
-  [data-mode="g"] .card-tags {
-    flex-wrap: nowrap;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  [data-mode="g"] .card-tags > * {
-    flex-shrink: 0;
-  }
+[data-mode="g"] .card-tags {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+[data-mode="g"] .card-tags > * {
+  flex-shrink: 0;
+}
+@container (max-width: 295px) {
   [data-mode="g"] .kind-article .card-body h2,
   [data-mode="g"] .inspiration-card.kind-article .card-body > p,
   [data-mode="g"] .kind-follow .card-body > :is(h2, p) {
@@ -1376,7 +1373,9 @@ html:has(.app-shell) {
   gap: 10px;
 }
 .collection-picker-body .facet-filter-options {
-  max-height: min(280px, 38dvh);
+  height: min(280px, 38dvh);
+  align-content: start;
+  grid-auto-rows: max-content;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -1386,4 +1385,29 @@ html:has(.app-shell) {
 .collection-picker-body .facet-option-label {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.collection-picker-body .button.collection-create {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  justify-items: start;
+  gap: 9px;
+  padding-inline: 8px;
+  text-align: start;
+  font-size: var(--text-control);
+}
+.collection-create > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .popover-surface.display-options[data-exiting] {
+    pointer-events: none;
+    animation: display-options-out 100ms ease-in both;
+  }
+}
+@keyframes display-options-out {
+  to { opacity: 0; transform: translateY(-2px); }
 }

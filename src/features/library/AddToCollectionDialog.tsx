@@ -1,3 +1,4 @@
+import { OptionMatch } from "@/src/components/ui/OptionMatch";
 import { Button } from "@/src/components/ui/Button";
 import { FolderIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
@@ -167,6 +168,7 @@ export function AddToCollectionDialog({
           {canCreate && (
             <Button
               type="button"
+              className="collection-create"
               variant="ghost"
               isDisabled={pending}
               onPress={() => {
@@ -176,7 +178,7 @@ export function AddToCollectionDialog({
               }}
             >
               <FolderPlusIcon size={16} />
-              {tf("新建并加入「{name}」", { name: term })}
+              <OptionMatch text={tf("新建并加入「{name}」", { name: term })} query={term} />
             </Button>
           )}
           {newName && (
@@ -192,7 +194,7 @@ export function AddToCollectionDialog({
               key={row.id}
               label={
                 <>
-                  {row.name}
+                  <OptionMatch text={row.name} query={term} />
                   {counts?.has(row.id) && (
                     <small>
                       {" "}
