@@ -1,3 +1,4 @@
+import { initializeButtonStyle } from "@/src/lib/buttonPreference";
 import { initializeGeneral } from "@/src/lib/generalPreferences";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -11,7 +12,7 @@ import { initializeSidebarPreferences } from "@/src/lib/sidebarPreferences";
 import { LocaleProvider } from "@/src/components/ui/LocaleProvider";
 import { App } from "./App";
 
-await Promise.all([initializeGeneral(), initializeTheme(), initializeLanguage(), initializeSidebarPreferences()]);
+await Promise.all([initializeButtonStyle(), initializeGeneral(), initializeTheme(), initializeLanguage(), initializeSidebarPreferences()]);
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <LocaleProvider>

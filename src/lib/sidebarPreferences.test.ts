@@ -7,10 +7,10 @@ describe("normalizeSidebarWidth", () => {
   });
 
   it("snaps a pointer drag back to the default width when released nearby", () => {
-    expect(normalizeSidebarWidth(201, true)).toBe(220);
-    expect(normalizeSidebarWidth(239, true)).toBe(220);
-    expect(normalizeSidebarWidth(199, true)).toBe(199);
-    expect(normalizeSidebarWidth(241, true)).toBe(241);
+    expect(normalizeSidebarWidth(221, true)).toBe(240);
+    expect(normalizeSidebarWidth(259, true)).toBe(240);
+    expect(normalizeSidebarWidth(219, true)).toBe(219);
+    expect(normalizeSidebarWidth(261, true)).toBe(261);
   });
 
   it("keeps the collapsed threshold intact", () => {

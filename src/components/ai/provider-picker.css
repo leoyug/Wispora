@@ -1,0 +1,82 @@
+.ai-provider-button {
+  gap: 8px;
+}
+.ai-provider-logo,
+.ai-provider-logo svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+.ai-provider-button .ai-provider-logo,
+.ai-provider-button .ai-provider-logo svg,
+.ai-provider-button > svg:first-child {
+  width: 18px;
+  height: 18px;
+}
+.popover-surface.collection-icon-picker.ai-provider-picker {
+  width: min(460px, 100vw - 28px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.ai-provider-picker .form-dialog {
+  padding: 0;
+}
+.ai-provider-picker.collection-icon-picker header {
+  padding: 14px 14px 4px;
+}
+.ai-provider-picker.collection-icon-picker .icon-picker-grid {
+  height: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 10px 12px 14px;
+  gap: 5px;
+}
+.ai-provider-picker.collection-icon-picker .icon-picker-grid .button {
+  height: 76px;
+  flex-direction: column;
+  gap: 7px;
+  padding: 4px 0;
+  font-size: var(--text-control);
+  line-height: 18px;
+  font-weight: 400;
+}
+.ai-provider-picker.collection-icon-picker .icon-picker-grid svg {
+  max-width: 100%;
+}
+.ai-provider-picker.collection-icon-picker .icon-picker-grid .button:not([aria-pressed="true"]) {
+  color: var(--color-content-primary);
+}
+.ai-provider-picker .icon-picker-grid .button > span:last-child {
+  pointer-events: none;
+}
+@media (max-width: 415px) {
+  .ai-provider-picker.collection-icon-picker .icon-picker-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ai-provider-picker.collection-icon-picker .icon-picker-grid .button {
+    height: 66px;
+  }
+}
+.ai-provider-picker .tag-search-field:focus-within input:focus-visible {
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.ai-provider-picker.collection-icon-picker header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-background-surface-panel);
+}
+.ai-provider-picker .icon-picker-grid button {
+  scroll-margin-top: 60px;
+}
+@media (max-width: 600px) {
+  .popover-surface.collection-icon-picker.ai-provider-picker {
+    top: 50% !important;
+    translate: 0 -50%;
+    max-height: calc(100dvh - 32px) !important;
+  }
+}
+.ai-provider-logo {
+  color: var(--color-content-primary);
+}

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import {t} from "@/src/i18n/ui"
 import {ModalOverlay,Modal,Dialog} from "@/src/components/ui/Modal"
 import {CloseButton} from "@/src/components/ui/Button"
@@ -32,7 +33,7 @@ export function App() {
   const [route, setRoute] = useState(window.location.hash);
   const preferences = useDigestPreferences();
   const { frequency, since, options = defaultDigestOptions } = preferences?.schedule ?? {};
-  const latest = useLiveQuery(() => digestRepository.latest(), []);
+  const [latest, digestCount] = useLiveQuery(() => Promise.all([digestRepository.latest(), digestRepository.count()]), []) ?? [];
   const lastPublished = latest?.createdAt ?? 0;
   const digestRoute = /^#(?:digests(?:\/(?:daily|weekly))?|settings\/digest\/(?:daily|weekly))$/.test(route);
   const hasNewDigest = preferences !== undefined && lastPublished > preferences.seenThrough;
@@ -61,7 +62,7 @@ export function App() {
         !next.startsWith("#digest/") ||
         !document.querySelector(".digest-library-page") ||
         !document.startViewTransition ||
-        matchMedia("(prefers-reduced-motion: reduce)").matches
+        prefersReducedMotion()
       ) {
         startTransition(() => setRoute(next));
         return;
@@ -120,7 +121,7 @@ export function App() {
   const routed=route==="#settings"||route==="#settings/digest"
   const close=()=>{setSettingsOpen(false);if(routed)openLibrary()}
   const label=t("设置")
-  return <><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} hasNewDigest={hasNewDigest && !digestRoute} />
+  return <><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
   <ModalOverlay className="settings-backdrop" isDismissable isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
   <Modal className="settings-modal"><Dialog aria-label={label} className="settings-dialog">
   <div className="settings-close"><CloseButton label={t("关闭设置")} onClose={close}/></div>

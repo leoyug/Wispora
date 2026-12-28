@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Switch } from "@/src/components/ui/Switch";
 import { Button } from "@/src/components/ui/Button";
 import { Check } from "kubai-icons-react/line";
@@ -10,10 +11,21 @@ export const initial = (layout: string = "cards"): ViewConfig => ({
   density: layout === "compact-list" ? "compact-list" : "list",
 });
 export function Prefs({ cfg, change }: { cfg: ViewConfig; change: (c: ViewConfig) => void }) {
-  const v = cfg.view,
-    p = cfg.cards,
-    apply = (patch: Partial<typeof defaults>) => change({ ...cfg, cards: { ...p, ...patch } });
-  function range(k: "cols" | "gap" | "pad", title: string, min: number, max: number, step: number) {
+  type Slider = "cols" | "gap" | "pad";
+  const dragging = useRef<Slider | null>(null);
+  const [draft, setDraft] = useState<Partial<Record<Slider, number>>>({});
+  const v = cfg.view;
+  const p = { ...cfg.cards, ...draft };
+  const apply = (patch: Partial<typeof defaults>) => change({ ...cfg, cards: { ...cfg.cards, ...patch } });
+
+  function finish(k: Slider, value?: number) {
+    if (dragging.current !== k) return;
+    dragging.current = null;
+    setDraft({});
+    if (value !== undefined && value !== cfg.cards[k]) apply({ [k]: value });
+  }
+
+  function range(k: Slider, title: string, min: number, max: number, step: number) {
     return (
       <label className="layout-control">
         {tr(title)}
@@ -36,7 +48,20 @@ export function Prefs({ cfg, change }: { cfg: ViewConfig; change: (c: ViewConfig
               max={max}
               step={step}
               value={p[k]}
-              onChange={(e) => apply({ [k]: +e.target.value })}
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0) return;
+                dragging.current = k;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onChange={(e) => {
+                const patch = { [k]: e.currentTarget.valueAsNumber };
+                if (dragging.current === k) setDraft(patch);
+                else apply(patch);
+              }}
+              onPointerUp={(e) => finish(k, e.currentTarget.valueAsNumber)}
+              onPointerCancel={() => finish(k)}
+              onLostPointerCapture={(e) => finish(k, e.currentTarget.valueAsNumber)}
+              onBlur={(e) => finish(k, e.currentTarget.valueAsNumber)}
               onDoubleClick={() => apply({ [k]: defaults[k] })}
             />
           </span>
@@ -89,14 +114,7 @@ export function Prefs({ cfg, change }: { cfg: ViewConfig; change: (c: ViewConfig
             variant="ghost"
             onPress={() => change({ ...cfg, density: d })}
           >
-            <span className="densityName">
-              <span className={i ? "density-lines density-compact" : "density-lines"}>
-                <i />
-                <i />
-                <i />
-              </span>
-              {tr(i ? "紧凑" : "舒适")}
-            </span>
+            {tr(i ? "紧凑" : "舒适")}
             {cfg.density === d && <Check size={16} />}
           </Button>
         ))

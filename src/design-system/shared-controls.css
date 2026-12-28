@@ -5,7 +5,6 @@
   :where(*, *::before, *::after) { corner-shape: var(--corner-shape-smooth); }
   :where(.sidebar-scrollbar, .sidebar-scrollbar-thumb, .quick-filters button, .cover-orb i, .floating-trigger, .switch-control, .switch-thumb, .radio-indicator, .empty-mark, .toast-message, .toast-action, .toast-close, .t-spinner-check-track, .t-spinner-check-arc, .t-spinner-check-fill, .t-spinner-check-mark) { corner-shape: round; }
 }
-:root { scrollbar-color: var(--color-background-scroll-thumb) transparent; }
 html { overflow-y: scroll; scrollbar-gutter: stable; }
 html, body, #root { min-height: 100%; margin: 0; }
 body { min-width: min(320px, 100%); color: var(--color-content-secondary); background: var(--color-background-canvas); }
@@ -14,22 +13,132 @@ button, input, textarea, select { font: inherit; }
 b, strong, :where(th, h1, h2, h3, h4, h5, h6) { font-weight: 500; }
 code, kbd, samp, pre { font-family: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
-::selection { color: var(--color-content-primary); background: var(--color-action-secondary-selected); }
-::-webkit-scrollbar { width: 12px; height: 12px; }
+@media (forced-colors: none) {
+  :where(input, textarea, [contenteditable]) { caret-color: var(--color-content-caret); }
+  ::selection { color: var(--color-content-primary); background: var(--color-background-selection); }
+}
+/* Native scroll owners such as listboxes and textareas keep their keyboard behavior. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { min-height: 40px; background: var(--color-background-scroll-thumb); border: 2px solid transparent; border-radius: var(--radius-pill); background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--color-background-scroll-thumb-hover); }
+::-webkit-scrollbar-thumb { min-height: 32px; background: var(--color-background-scroll-thumb); border: 3px solid transparent; border-radius: var(--radius-pill); background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { border-width: 1px; background-color: var(--color-background-scroll-thumb-hover); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--color-background-scroll-thumb-active); }
+.library-search:has(.search-trigger[data-focus-visible], .search-trigger:focus-visible),
 :focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 
 .button { min-height: 36px; border: 0; border-radius: var(--radius-control); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; font-family: var(--font-system); font-size: var(--text-body); font-weight: 400; line-height: 1; cursor: pointer; transition: background-color var(--duration-control-hover) var(--ease-control-hover), color var(--duration-control-hover) var(--ease-control-hover), box-shadow var(--duration-control-hover) var(--ease-control-hover), transform var(--duration-control-hover) var(--ease-control-hover); text-decoration: none; }
 .button[data-pressed], .button-native:active:not(:disabled) { transform: translateY(1px); }
 .button[data-disabled] { cursor: not-allowed; opacity: .46; }
+/* Opt-in raised buttons. Keep the rim in place when the drop shadow changes. */
+.button-raised {
+  position: relative;
+  color: var(--color-content-on-primary);
+  background-color: var(--raised-fill);
+  --raised-rim: inset 0 0 0 1px var(--raised-edge), inset 0 0 0 2px var(--color-border-on-primary);
+  --raised-drop: var(--shadow-base-control-drop), 0 3px 6px -3px var(--color-border-elevated);
+  --raised-hover-drop: var(--shadow-floating-drop);
+  box-shadow: var(--raised-rim), var(--raised-drop);
+}
+.button-raised-primary {
+  --raised-fill: var(--color-action-primary);
+  --raised-hover: var(--color-action-primary-hover);
+  --raised-edge: var(--raised-hover);
+}
+.button-raised-danger {
+  --raised-fill: var(--color-action-raised-danger);
+  --raised-hover: var(--color-action-raised-danger-hover);
+  --raised-edge: var(--raised-hover);
+}
+.button-raised-contrast {
+  color: var(--color-content-raised-contrast);
+  --raised-fill: var(--color-action-raised-contrast);
+  --raised-hover: var(--color-action-raised-contrast-hover);
+  --raised-edge: var(--color-border-raised-contrast);
+}
+.button-raised-secondary {
+  color: var(--color-content-raised-secondary);
+  --raised-fill: var(--color-background-button-soft);
+  --raised-hover: var(--color-background-button-soft-hover);
+  --raised-edge: var(--raised-secondary-outline);
+  --raised-inset: .5px;
+  --raised-rim: 0 0 0 .5px var(--raised-edge), inset 0 0 0 .5px var(--raised-edge);
+  --raised-hover-drop: var(--raised-drop);
+}
+.button-raised-secondary.button-md { padding-inline: 15px; }
+.button-raised-secondary:not([data-disabled])::before,
+.button-raised-secondary:not([data-disabled])::after {
+  content: "";
+  position: absolute;
+  inset: var(--raised-inset);
+  border-radius: calc(var(--radius-control) - var(--raised-inset));
+  corner-shape: inherit;
+  pointer-events: none;
+}
+.button-raised-secondary::before {
+  box-shadow: inset 0 0 0 1px var(--raised-secondary-glint);
+}
+html:not([data-theme="dark"]) .button-raised-secondary::before { z-index: 1; }
+.button-raised-secondary::after {
+  box-shadow: inset 0 0 5px 1px var(--raised-secondary-side), inset 0 0 2px var(--color-border-elevated);
+}
+html[data-theme="dark"] .button-raised-secondary::before {
+  mask-image: linear-gradient(black, rgb(0 0 0 / 55%) 24%, rgb(0 0 0 / 38%) 60%, transparent 95%);
+}
+html[data-theme="dark"] .button-raised-secondary::after {
+  box-shadow: inset 0 -1px 0 var(--raised-secondary-shade),
+    inset 0 -4px 4px -3px var(--raised-secondary-shade),
+    inset 2px 0 3px -2px var(--raised-secondary-side),
+    inset -2px 0 3px -2px var(--raised-secondary-side);
+}
+.button-raised-secondary[data-pressed]::before { opacity: .3; }
+.button-raised:not(.button-raised-secondary, [data-disabled], [data-pressed])::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: calc(var(--radius-control) - 1px);
+  corner-shape: inherit;
+  background: linear-gradient(var(--color-border-on-primary), transparent 42%);
+  opacity: .45;
+  pointer-events: none;
+}
+.button-raised:is([data-hovered], :hover, [aria-expanded="true"]):not(:disabled, [data-disabled], [data-pressed]) {
+  background-color: var(--raised-hover);
+  box-shadow: var(--raised-rim), var(--raised-hover-drop);
+}
+html:not([data-theme="dark"]) .button-raised-secondary:is([data-hovered], :hover) {
+  --raised-hover-drop: inset 0 0 0 1.5px var(--color-content-on-primary), var(--raised-drop);
+}
+html[data-theme="dark"] .button-raised-secondary {
+  background-image: var(--raised-secondary-surface);
+  --raised-drop: 0 1px 0 var(--raised-edge), var(--shadow-base-control-drop);
+  --raised-fill: var(--raised-secondary-face);
+  --raised-inset: 0px;
+  --raised-rim: 0 0 0 1px var(--raised-edge);
+  --raised-hover: var(--raised-secondary-hover);
+}
+html[data-theme="dark"] .button-raised-contrast {
+  --raised-rim: inset 0 0 0 1px var(--raised-edge), inset 0 0 0 2px var(--raised-contrast-glint), inset 0 3px 3px var(--raised-contrast-shade);
+  --raised-drop: 0 0 0 1px var(--color-border-raised-outline), var(--shadow-floating-drop);
+  --raised-hover-drop: var(--raised-drop);
+}
+html[data-theme="dark"] .button-raised-contrast::before { display: none; }
+.button-raised[data-pressed],
+a.button-raised:active {
+  background-color: var(--raised-hover);
+  box-shadow: var(--raised-rim), inset 0 3px 5px var(--color-border-elevated);
+}
+.button-raised[data-disabled] { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .button-raised[data-pressed] { transform: none; }
+}
 .button-primary { color: var(--color-content-on-primary); background: var(--color-action-primary); }
 .button-primary:hover:not([data-disabled]) { background: var(--color-action-primary-hover); box-shadow: var(--shadow-floating); }
 .button-secondary { color: var(--color-content-secondary); background: var(--color-background-button-soft); box-shadow: var(--shadow-control-raised); }
 .button-secondary:is(:hover, [data-hovered]):not(:disabled, [data-disabled]) { background: var(--color-background-button-soft-hover); }
 .button-soft { color: var(--color-content-secondary); background: var(--color-background-button-soft); }
+.button-muted { color: var(--color-content-secondary); background: var(--color-background-field-hover); }
+.button-muted:is(:hover, [data-hovered]):not([data-disabled], :disabled) { color: var(--color-content-primary); background: var(--color-background-surface-muted); }
+html[data-theme="dark"] .button-muted:is(:hover, [data-hovered]):not([data-disabled], :disabled) { background: var(--color-background-button-soft-hover); }
 .button-quiet { color: var(--color-content-secondary); background: var(--color-background-subtle); }
 :is(.button-soft, .button-quiet):is(:hover, [data-hovered]):not([data-disabled], :disabled) { color: var(--color-content-primary); background: var(--color-background-button-soft-hover); }
 .read-status-button[data-read]:not(:hover) { background: var(--color-background-surface-selected); }
@@ -57,15 +166,20 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card-interactive:hover { transform: translateY(-2px); }
 }
-.badge { display: inline-flex; align-items: center; gap: 3px; width: fit-content; min-height: 24px; border: 0; border-radius: var(--radius-small); padding: 3px 7px; color: var(--color-content-label-emphasis); background: var(--color-background-label-emphasis); font-family: var(--font-content-title); font-size: var(--text-control); font-weight: 300; line-height: 1.2; cursor: default; }
+.badge { display: inline-flex; align-items: center; gap: 3px; width: fit-content; min-height: 24px; border: 0; border-radius: var(--radius-small); padding: 3px 7px; color: var(--color-content-label-emphasis); background: var(--color-background-label-emphasis); font-family: var(--font-content-title); font-size: var(--text-control); font-weight: 400; line-height: 1.2; cursor: default; }
 .badge-sm { font-size: var(--text-label); }
 .badge-neutral { color: var(--color-content-tertiary); background: var(--color-background-field); box-shadow: var(--shadow-control-raised); }
 button.badge-neutral:hover:not(:disabled) { background: var(--color-background-field-hover); }
 .badge-selected { color: var(--color-content-muted); background: var(--color-background-surface-secondary); box-shadow: var(--shadow-control-raised); cursor: pointer; }
 
 .field { display: grid; gap: 7px; }
-.field label, .tag-input-label { color: var(--color-content-secondary); font-family: var(--font-system); font-size: var(--text-control); font-weight: 400; }
-.field-input { width: 100%; border: 0; border-radius: var(--radius-control); padding: 10px 12px; color: var(--color-content-secondary); outline: none; font-family: var(--font-system); font-size: var(--text-body); }
+.field label, .tag-input-label, .form-checkbox .checkbox-choice { color: var(--color-content-secondary); font-family: var(--font-system); font-size: var(--text-control); font-weight: 500; }
+.form-checkbox { display: grid; gap: 4px; }
+.form-checkbox .checkbox-choice { min-height: 24px; width: fit-content; }
+.form-checkbox .checkbox-choice:has(:focus-visible) .checkbox-indicator { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.form-help, .form-checkbox small { color: var(--color-content-tertiary); font-size: var(--text-label); line-height: 1.55; font-weight: 400; }
+.field-input, .tag-input-control input { font-family: var(--font-system); font-size: var(--text-body); font-weight: 400; }
+.field-input { width: 100%; border: 0; border-radius: var(--radius-control); padding: 10px 12px; color: var(--color-content-secondary); outline: none; }
 .field-input:focus { color: var(--color-content-primary); }
 :is(.field-input, .tag-input-control) {
   background-color: var(--color-background-surface);
@@ -105,11 +219,12 @@ button.badge-neutral:hover:not(:disabled) { background: var(--color-background-f
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .tag-input { position: relative; display: grid; gap: 7px; color: var(--color-content-secondary); font-size: var(--text-control); }
 .tag-input-control { min-height: 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius-control); cursor: text; }
-.tag-input-control input { min-width: 110px; flex: 1; height: 28px; border: 0; padding: 0 3px; color: var(--color-content-secondary); background: transparent; outline: none; font-family: var(--font-system); font-size: var(--text-body); }
+.tag-input-control input { min-width: 110px; flex: 1; height: 28px; border: 0; padding: 0 3px; color: var(--color-content-secondary); background: transparent; outline: none; }
 .tag-input-control input:focus { color: var(--color-content-primary); }
 .tag-input-chip { min-height: 28px; padding-left: 9px; cursor: pointer; }
+html[data-theme="dark"] .tag-input-chip:is(:hover, :focus-visible) { color: var(--color-content-label-emphasis); }
 .tag-input-chip:hover, .tag-input-chip:focus-visible { color: var(--color-action-primary-hover); outline: 2px solid var(--color-border-primary-hover); outline-offset: 1px; }
-.tag-input-popover { position: fixed; z-index: 100; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; display: grid; gap: 2px; padding: 8px; border-radius: var(--radius-panel); background: var(--color-background-surface-panel); box-shadow: var(--shadow-floating); }
+.tag-input-popover { font-weight: 400; position: fixed; z-index: 100; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; display: grid; gap: 2px; padding: 8px; border-radius: var(--radius-panel); background: var(--color-background-surface-panel); box-shadow: var(--shadow-floating); }
 .tag-input:has(> .tag-input-popover) { gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .tag-input > .tag-input-popover {
   position: static;
@@ -131,3 +246,15 @@ button.badge-neutral:hover:not(:disabled) { background: var(--color-background-f
   outline:none !important;
   box-shadow:none !important;
 }
+
+/* Embedded suggestions keep their parent layout and have no entrance motion. */
+.tag-input-popover[data-floating] { border-radius: var(--radius-card); }
+.tag-input-popover[data-floating] > button { border-radius: calc(var(--radius-card) - 8px); }
+@media (prefers-reduced-motion: no-preference) {
+  .tag-input-popover[data-floating], .wd-reading-options > .popover-surface,
+  .facet-menu, .facet-submenu, .item-context-popover, .menu-popover,
+  .popover-surface:is(.facet-filter-popover, .collection-picker-popover, .mobile-navigation-popover, .display-options, .select-menu-popover)[data-entering] {
+    animation: facet-popover-in 160ms cubic-bezier(.16, 1, .3, 1);
+  }
+}
+@keyframes facet-popover-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

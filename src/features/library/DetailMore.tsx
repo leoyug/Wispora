@@ -1,8 +1,9 @@
 import {
   ArchiveIcon,
-  CheckIcon,
-  CircleIcon,
+  SunIcon,
+  MoonIcon,
   ContrastIcon,
+  CopyIcon,
   FileIcon,
   GlobeIcon,
   SparklesIcon,
@@ -30,22 +31,24 @@ export function DetailMore({
 }) {
   const current = item.siteIconBackgroundOverride ?? "auto";
   const backgrounds = [
-    { id: "auto", label: t("自动") },
-    { id: "light", label: t("浅底") },
-    { id: "dark", label: t("深底") },
+    { id: "auto", label: t("自动"), Icon: ContrastIcon },
+    { id: "light", label: t("浅底"), Icon: SunIcon },
+    { id: "dark", label: t("深底"), Icon: MoonIcon },
   ] as const;
   return (
     <AnchoredContextMenu
       label={t("更多")}
       trigger={<Button variant="ghost" size="icon" aria-label={t("更多")}><MoreIcon size={20} /></Button>}
       actions={[
+        { id: "copy", label: t("复制链接"), icon: <CopyIcon size={18} />, onAction: () => action("copy") },
         ...(hasSnapshot ? [{ id: "snapshot", label: t("查看快照"), icon: <FileIcon size={18} />, onAction: () => action("snapshot") }] : []),
         { id: "ai", label: t("AI 整理"), icon: <SparklesIcon size={18} />, disabled: aiBusy, onAction: () => action("ai") },
         {
           id: "icon", label: t("图标底色"), icon: <ContrastIcon size={18} />,
-          children: backgrounds.map(({ id, label }) => ({
+          selectedId: current,
+          children: backgrounds.map(({ id, label, Icon }) => ({
             id, label,
-            icon: current === id ? <CheckIcon size={18} /> : <CircleIcon size={16} />,
+            icon: <Icon size={18} />,
             onAction: () => { if (current !== id) update({ siteIconBackground: id }); },
           })),
         },

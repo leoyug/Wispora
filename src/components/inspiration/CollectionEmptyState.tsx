@@ -15,6 +15,6 @@ export function CollectionEmptyState({ onCreate, onClear, onSearch }: Collection
     actions={onClear ? <>
       <Button variant="primary" onPress={onClear}>{t("清除搜索与筛选")}</Button>
       <Button variant="secondary" onPress={onSearch}>{t("调整搜索与筛选")}</Button>
-    </> : <Button variant="primary" onPress={onCreate}><PlusIcon size={18} aria-hidden="true" />{t("新建灵感集")}</Button>}
+    </> : <Button variant="primary" raisedVariant="raisedPrimary" onPress={onCreate}><PlusIcon size={18} aria-hidden="true" />{t("新建灵感集")}</Button>}
   />;
 }

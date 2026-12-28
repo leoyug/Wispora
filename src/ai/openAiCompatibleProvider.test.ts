@@ -22,8 +22,25 @@ describe("OpenAiCompatibleProvider", () => {
 
     await expect(provider.testConnection()).resolves.toBeUndefined();
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body).toMatchObject({ model: "test", max_tokens: 1, messages: [{ role: "user", content: "Reply OK." }] });
+    expect(body).toMatchObject({ model: "test", max_tokens: 16, messages: [{ role: "user", content: "Reply OK." }] });
     expect(body).not.toHaveProperty("response_format");
+  });
+
+  it("retries a gateway minimum once using the original parameter and deadline", async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce(new Response("Invalid 'max_output_tokens': integer below minimum value. Expected a value >= 256, but got 16 instead.", { status: 400 }))
+      .mockResolvedValueOnce(new Response("{}"));
+    vi.stubGlobal("fetch", send);
+    await new OpenAiCompatibleProvider({ endpoint: "https://api.example.com/v1", model: "test", apiKey: "secret" }).testConnection();
+    expect(send.mock.calls.map(([, init]) => JSON.parse(init.body).max_tokens)).toEqual([16, 256]);
+    expect(send.mock.calls[0]![1].signal).toBe(send.mock.calls[1]![1].signal);
+  });
+
+  it.each([[401, "max_tokens must be at least 64"], [400, "max_tokens must be <= 300"], [400, "max_tokens must be at least 999999"], [400, "context length must be >= 32"]] as const)("does not retry %s %s", async (status, message) => {
+    const send = vi.fn().mockResolvedValue(new Response(message, { status }));
+    vi.stubGlobal("fetch", send);
+    await expect(new OpenAiCompatibleProvider({ endpoint: "https://api.example.com/v1", model: "test", apiKey: "" }).testConnection()).rejects.toBeInstanceOf(AiProviderError);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it.each(["gemini", "qwen", "moonshot", "openrouter"] as const)("uses %s parameters for both testing and analysis", async (id) => {
@@ -63,7 +80,7 @@ describe("OpenAiCompatibleProvider", () => {
   });
 
   it("accepts a valid structured response", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
       choices: [{ message: { content: "{\"description\":\"一篇设计文章\",\"tags\":[\"设计\",\"排版\",\"前端\"]}" } }],
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -73,7 +90,9 @@ describe("OpenAiCompatibleProvider", () => {
     expect(fetch).toHaveBeenCalledWith("https://api.example.com/v1/chat/completions", expect.objectContaining({ method: "POST" }));
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ redirect: "error" });
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body).toMatchObject({ thinking: { type: "disabled" }, max_tokens: 600 });
+    expect(body.thinking).toEqual({ type: "disabled" });
+    await provider.analyze({ ...input, pageText: "示例内容".repeat(2500) });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).max_tokens).toBeGreaterThan(body.max_tokens);
     expect(body.messages[0].content).toContain("description 必须使用自然、简洁的简体中文");
   });
 

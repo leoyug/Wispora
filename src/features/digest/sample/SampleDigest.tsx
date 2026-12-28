@@ -1,19 +1,11 @@
 import { DigestCollage } from "@/src/components/inspiration/DigestCollage";
-import { DigestEditionLayout } from "@/src/components/inspiration/DigestEditionCard";
-import { Fragment, useLayoutEffect, useState } from "react";
-import { EditionSearch } from "../DigestSearch";
-import { t, tf } from "@/src/i18n/ui";
-import {
-  editionId,
-  editionRange,
-  sampleEditions,
-  entries,
-  issue,
-  editionPeriod,
-  photo,
-  meta,
-  positionKey,
-} from "./data";
+import { getAppLanguageSnapshot } from "@/src/i18n/language";
+import { digestCardDescription } from "../editionView";
+import { issueName } from "../issueArchive";
+import { IssueList } from "../IssueList";
+import { useLayoutEffect, useState } from "react";
+
+import { editionId, editionRange, sampleEditions, entries, editionPeriod, photo, meta, positionKey } from "./data";
 import { normalizeDigestSchedule, readDigestPreference } from "../digestPreferences";
 import { Reader } from "./Reader";
 
@@ -28,28 +20,34 @@ const topics: Record<number, string> = {
   22: "READ",
 };
 
-function sampleCover(edition: ReturnType<typeof sampleEditions>[number], art: boolean) {
+function sampleCover(edition: ReturnType<typeof sampleEditions>[number], art: boolean, archiveLabel?: string) {
   return (
     <DigestCollage
       kind={edition.daily ? "daily" : "weekly"}
       {...editionPeriod(edition)}
+      archiveLabel={archiveLabel}
       number={edition.number}
       art={art}
       topic={edition.daily?.topic ?? topics[edition.number] ?? "WEEKLY"}
-      photos={entries(edition).slice(0, 2).map((entry) => ({ image: photo(entry) }))}
+      photos={entries(edition)
+        .slice(0, 2)
+        .map((entry) => ({ image: photo(entry) }))}
     />
   );
 }
 
-let historyState = { query: "", scroll: 0, selected: "" };
 export default function SampleDigest({ route }: { route: string }) {
   const [art, setArt] = useState(false);
   useLayoutEffect(() => {
     let active = true;
-    void readDigestPreference("digestDemo.schedule").then((value) => {
-      if (active) setArt(normalizeDigestSchedule(value).options?.style === "art");
-    }).catch(() => undefined);
-    return () => { active = false; };
+    void readDigestPreference("digestDemo.schedule")
+      .then((value) => {
+        if (active) setArt(normalizeDigestSchedule(value).options?.style === "art");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
   const editions = sampleEditions();
   const edition = editions.find((e) => route.split("?")[0] === "#digest/" + editionId(e));
@@ -58,84 +56,57 @@ export default function SampleDigest({ route }: { route: string }) {
       localStorage.setItem(positionKey(edition), "0");
     }
   }, [edition]);
-  return edition ? <Reader key={editionId(edition)} edition={edition} cover={sampleCover(edition, art)} /> : <History art={art} />;
+  return edition ? (
+    <Reader key={editionId(edition)} edition={edition} cover={sampleCover(edition, art)} />
+  ) : (
+    <History art={art} />
+  );
 }
 
+// List headlines follow the original sample IDs, independent of archive numbering.
+const headlines: Record<string, [string, string]> = {
+  "daily-4": ["字号缩小，谁还看得清？", "Can you read the fine print?"],
+  "daily-3": ["让鼠标拖出一串圆", "A trail of circles"],
+  "daily-2": ["两座图库，挑三张图", "Two galleries, three picks"],
+  "daily-1": ["第一笔，从空白还是样板开始？", "Blank page or starter scene?"],
+  29: ["一张白纸的 50 种开场", "50 ways to start a blank page"],
+  28: ["首屏只露半张图，够吗？", "Half a picture above the fold"],
+  27: ["把画笔换成几行代码", "Painting with a few lines of code"],
+  26: ["跟着野牛、花园和企鹅散步", "Bison, gardens and penguins"],
+  25: ["给标题试几件新衣服", "A fitting room for headlines"],
+  24: ["从空间站望向八颗行星", "Eight planets from orbit"],
+  23: ["拿掉标志，还认得出它吗？", "Would you know it without the logo?"],
+  22: ["读完这一页，留下哪一行？", "Which line is worth keeping?"],
+};
+
 function History({ art }: { art: boolean }) {
-  const [query, setQuery] = useState(historyState.query);
   const editions = sampleEditions();
-  const searchable = editions.map((e) => ({ ...e, id: editionId(e) }));
-  const filter = (items: readonly (typeof searchable)[number][], text: string) =>
-    items.filter((e) =>
-      [issue(e), e.title, e.intro, editionRange(e), e.date, "2026", ...entries(e).map((x) => x.name)]
-        .join(" ")
-        .toLowerCase()
-        .includes(text.trim().toLowerCase()),
-    );
-  const matches = filter(searchable, query);
-  useLayoutEffect(() => {
-    window.scrollTo(0, historyState.scroll);
-    document
-      .querySelector<HTMLAnchorElement>('a[href="#digest/' + historyState.selected + '"]')
-      ?.focus({ preventScroll: true });
-    return () => {
-      historyState.scroll = window.scrollY;
-    };
-  }, []);
+  const reader = new URLSearchParams(location.search).get("reader");
+  const legacy = reader === "v1";
+  const paperVersion = reader === "v2" ? "v2" : "v3";
   return (
-    <div className="library-page digest-library-page press-list">
-      <header className="library-intro">
-        <EditionSearch
-          digests={searchable}
-          filter={filter}
-          range={editionRange}
-          search={query}
-          onSearch={(q) => {
-            setQuery(q);
-            historyState.query = q;
-          }}
-          onOpen={(id) => {
-            historyState.selected = id;
-            location.hash = "digest/" + id;
-          }}
-        />
-      </header>
-      <div className="collection-toolbar">
-        <div className="digest-list-heading">
-          <h1 className="breadcrumb-title">{t("内容简报")}</h1>
-          <span className="breadcrumb-count" role="status">
-            {matches.length === 1 ? t("1 期") : tf("{count} 期", { count: matches.length })}
-          </span>
-        </div>
-      </div>
-      {!matches.length && <p role="status">{t("没有找到匹配的简报")}</p>}
-      <div className="digest-edition-grid press-grid">
-        {matches.map((e, index) => {
-          const hero = index === 0 && !query.trim();
-          const pos = localStorage.getItem(positionKey(e));
-          const unread = pos === null && (e.daily ? e.number >= 3 : e.number >= 27);
-          return (
-            <Fragment key={e.id}>
-              {index === 1 && !query.trim() && <h2>{t("往期简报")}</h2>}
-              <div className={hero ? "latest" : undefined}>
-                <DigestEditionLayout
-                  kind={e.daily ? "daily" : "weekly"}
-                  number={e.number}
-                  featured={hero}
-                  href={"#digest/" + editionId(e)}
-                  onOpen={() => (historyState.selected = e.id)}
-                  title={e.title}
-                  date={editionRange(e)}
-                  unread={unread}
-                  cover={sampleCover(e, art)}
-                  introduction={e.intro}
-                  metadata={meta(e)}
-                />
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
-    </div>
+    <IssueList
+      scope="sample"
+      issues={editions.map((e, index) => {
+        const key = positionKey(e);
+        const number = editions.length - index;
+        const names = entries(e).map((entry) => entry.name);
+        const screenshot = entries(e).map(photo).find(Boolean);
+        const headline = headlines[editionId(e)];
+        return {
+          id: editionId(e),
+          number,
+          date: editionRange(e),
+          names,
+          title: headline?.[getAppLanguageSnapshot() === "en-US" ? 1 : 0] ?? e.title,
+          introduction: digestCardDescription(names, e.intro),
+          original: [e.title, e.intro],
+          metadata: meta(e),
+          positionKey: legacy ? key : key + "." + paperVersion,
+          unread: localStorage.getItem(key) === null && (e.daily ? e.number >= 3 : e.number >= 27),
+          cover: screenshot ? <div className="digest-cover"><img src={screenshot} alt="" /></div> : sampleCover(e, art, issueName(number)),
+        };
+      })}
+    />
   );
 }

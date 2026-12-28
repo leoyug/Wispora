@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { useLayoutEffect, useRef } from "react";
 import type { ViewConfig } from "@/src/components/inspiration/LayoutPreferences";
 const key = "wispora.layout";
@@ -29,9 +30,11 @@ export function useLayoutPreferences(cfg: ViewConfig, set: (c: ViewConfig) => vo
     if (cfg.view === "l") return;
     animations.current.forEach((a) => a.cancel());
     animations.current.clear();
-    const nodes = cards(),
-      heights = nodes.map((c) => c.offsetHeight);
-    nodes.forEach((c, i) => (c.style.gridRowEnd = "span " + Math.ceil(heights[i]! + cfg.cards.gap)));
+    const nodes = cards();
+    if (cfg.view === "m") {
+      const heights = nodes.map((c) => c.offsetHeight);
+      nodes.forEach((c, i) => (c.style.gridRowEnd = "span " + Math.ceil(heights[i]! + cfg.cards.gap)));
+    }
     if (!previous.current.size) return;
     const end = nodes.map((c) => c.getBoundingClientRect());
     nodes.forEach((c, i) => {
@@ -63,7 +66,7 @@ export function useLayoutPreferences(cfg: ViewConfig, set: (c: ViewConfig) => vo
     previous.current.clear();
   }, [cfg]);
   function change(next: ViewConfig) {
-    if (next.view !== "l" && cfg.view !== "l" && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+    if (next.view !== "l" && cfg.view !== "l" && !prefersReducedMotion()) {
       for (const c of cards()) {
         const rect = c.getBoundingClientRect();
         if (rect.top < innerHeight + 450 && rect.bottom > -100) previous.current.set(c, rect);

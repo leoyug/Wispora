@@ -9,9 +9,13 @@ interface EmptyStateProps {
   heading?: "h1" | "h2";
 }
 
+export function EmptyStateIcon({ children }: { children: ReactNode }) {
+  return <div className="empty-mark" aria-hidden="true">{children}</div>;
+}
+
 export function EmptyState({ title, description, icon, detail, actions, heading: Heading = "h2" }: EmptyStateProps) {
   return <section className="empty-state" aria-label={title}>
-    <div className="empty-mark" aria-hidden="true">{icon}</div>
+    <EmptyStateIcon>{icon}</EmptyStateIcon>
     <Heading>{title}</Heading>
     <p>{description}</p>
     {detail ? <div className="empty-state-detail">{detail}</div> : null}

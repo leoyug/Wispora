@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import {
   AdjustIcon,
   ArchiveIcon,
@@ -90,7 +91,7 @@ function Breakdown({ title, rows }: { title: string; rows: RestoreRow[] }) {
           return (
             <div key={label} className={added ? "restore-added" : value === 0 ? "restore-zero" : undefined}>
               <dt>
-                <Icon size={20} aria-hidden="true" />
+                <Icon size={18} aria-hidden="true" />
                 {t(label, "storage")}
               </dt>
               <dd>{added ? <Badge size="sm">+{count}</Badge> : count}</dd>
@@ -128,7 +129,7 @@ function RestoreDialog({
   ];
   return (
     <ModalOverlay
-      className="detail-overlay"
+      className="detail-overlay restore-overlay"
       isOpen
       isDismissable={!busy}
       isKeyboardDismissDisabled={busy}
@@ -145,14 +146,14 @@ function RestoreDialog({
             }}
           >
             <FormDialogHeader
-              icon={<ArchiveIcon size={20} aria-hidden="true" />}
+              icon="archive"
               title={t("恢复备份")}
               description={t("保留已有收藏和你的修改。")}
               closeLabel={t("关闭")}
               onClose={close}
               isDisabled={busy}
             />
-            <div className="form-dialog-body restore-body">
+            <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body restore-body" }}>
               <div className="restore-file">
                 <ArchiveIcon size={28} aria-hidden="true" />
                 <span>{preview.name}</span>
@@ -188,7 +189,7 @@ function RestoreDialog({
                   {error}
                 </p>
               )}
-            </div>
+            </ScrollArea>
             <FormDialogFooter
               onCancel={close}
               isPending={busy}
@@ -296,20 +297,20 @@ export function BackupSettings() {
       : t("尚未发起备份。");
   return (
     <div className="settings-form">
-      <SettingsHeader title={t("存储与备份")} description={t("收藏保存在当前浏览器中。更换设备前，记得下载备份。")} />
+      <SettingsHeader title={t("数据备份")} />
       <section className="settings-form-section">
         <SettingsSectionHeading title={t("存储空间")} />
         {usage ? <StorageBreakdown usage={usage} /> : <p role="status">{t("正在读取…")}</p>}
       </section>
       <section className="settings-form-section">
-        <SettingsSectionHeading title={t("备份")} />
+        <SettingsSectionHeading title={t("备份")} description={t("收藏保存在当前浏览器中。更换设备前，记得下载备份。")} />
         <SettingsCard className="backup-settings-card">
           <SettingsRow
             title={t("完整备份")}
             description={message + (remind ? " " + t("收藏库有变化，建议备份。") : "")}
             control={
-              <Button variant="soft" isDisabled={!!busy} onPress={() => void download()}>
-                <DownloadIcon size={20} aria-hidden="true" />
+              <Button variant="muted" raisedVariant="raisedContrast" size="sm" isDisabled={!!busy} onPress={() => void download()}>
+                <DownloadIcon size={18} aria-hidden="true" />
                 {busy === "export" ? t("正在生成备份…") : t("下载备份")}
               </Button>
             }
@@ -355,12 +356,12 @@ export function BackupSettings() {
             control={
               <FilePickerButton
                 ref={picker}
-                variant="soft"
+                variant="muted" size="sm"
                 isDisabled={!!busy}
                 accept=".zip,.json,application/zip,application/json"
                 onSelect={(file) => void select(file)}
               >
-                <FolderIcon size={20} aria-hidden="true" />
+                <FolderIcon size={18} aria-hidden="true" />
                 {busy === "check" ? t("正在校验…") : t("选择备份文件")}
               </FilePickerButton>
             }

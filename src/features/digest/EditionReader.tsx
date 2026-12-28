@@ -1,3 +1,7 @@
+import { DigestItemDetail } from "./DigestItemDetail";
+import { OverlayScrollbar } from "@/src/components/ui/OverlayScrollbar";
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { useLayoutEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Moon, Sun } from "kubai-icons-react/line";
@@ -6,11 +10,15 @@ import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { useLocalImage } from "@/src/components/inspiration/CoverArt";
 import { setThemePreference } from "@/src/lib/themePreferences";
 import { t, tf } from "@/src/i18n/ui";
+import { DigestPaper } from "./DigestPaper";
 import { ReadingIndex } from "./ReadingIndex";
-import type { Group, Story, Neighbor } from "./editionView";
-const backgrounds = Object.values(import.meta.glob<string>("./backgrounds/*.jpg", { eager: true, import: "default" }));
-type Overlay = { kind: "detail"; entry: Story } | { kind: "photo"; origin: HTMLImageElement; entry: Story };
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { sourceNotice, type Group, type Story, type Neighbor } from "./editionView";
+const backgrounds = Object.values(
+  import.meta.glob<string>("./backgrounds/*.jpg", { eager: true, import: "default" }),
+);
+export type Overlay =
+  { kind: "detail"; entry: Story } | { kind: "photo"; origin: HTMLElement; entry: Story; cover?: React.ReactNode };
+const reduced = () => prefersReducedMotion();
 function ThemeButton() {
   const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
   useLayoutEffect(() => {
@@ -18,7 +26,7 @@ function ThemeButton() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => observer.disconnect();
   }, []);
-  const Icon = dark ? Sun : Moon;
+  const Icon = dark ? Moon : Sun;
   return (
     <Button
       variant="ghost"
@@ -26,15 +34,10 @@ function ThemeButton() {
       aria-label={dark ? t("切换到浅色模式") : t("切换到深色模式")}
       onPress={() => void setThemePreference(dark ? "light" : "dark")}
     >
-      <Icon size={20} aria-hidden="true" focusable="false" />
+      <Icon trigger="none" size={18} aria-hidden="true" focusable="false" />
     </Button>
   );
 }
-function sourceNotice(entry: Story) {
-  if (entry.sourceState === "deleted") return t("原收藏已删除，当前显示简报快照。");
-  if (entry.sourceState === "archived") return t("原收藏已归档，当前显示简报快照。");
-}
-
 function StoryView({
   item,
   background,
@@ -69,7 +72,7 @@ function StoryView({
           {item.url ? (
             <a href={item.url} target="_blank" rel="noopener noreferrer">
               {item.name}
-              <ArrowUpRight size={15} aria-hidden="true" />
+              <ArrowUpRight size={15} aria-hidden="true" trigger="none" focusable="false" />
             </a>
           ) : (
             item.name
@@ -123,8 +126,12 @@ function StoryView({
     </div>
   );
 }
-type Props = {
+export type EditionProps = {
+  periodEnd: number;
+  legacy?: boolean;
+  paperVersion?: "v2" | "v3";
   cover?: React.ReactNode;
+  coverSource?: { id: string; name: string };
   onBack?: () => void;
   title: string;
   issue: string;
@@ -138,21 +145,22 @@ type Props = {
   daily?: boolean;
   offset: number;
 };
-export function EditionReader({
-  cover,
-  title,
-  issue,
-  intro,
-  meta,
-  closing,
-  groups,
-  related,
-  neighbors,
-  positionKey,
-  daily,
-  offset,
-  onBack,
-}: Props) {
+export function EditionReader(props: EditionProps) {
+  const {
+    cover,
+    title,
+    issue,
+    intro,
+    meta,
+    closing,
+    groups,
+    related,
+    neighbors,
+    positionKey,
+    daily,
+    offset,
+    onBack,
+  } = props;
   const [overlay, setOverlay] = useState<Overlay>();
   const viewport = useRef<HTMLElement>(null);
   // A source may be archived or deleted in another tab while its snapshot is open.
@@ -161,8 +169,23 @@ export function EditionReader({
       ? (groups.flatMap((group) => group.items).find((item) => item.id === overlay.entry.id) ??
         related.find((item) => item.id === overlay.entry.id))
       : undefined;
+  const lightbox = selected?.sourceState === "active" ? (
+    <DigestItemDetail key={selected.id} id={selected.id} close={() => setOverlay(undefined)} />
+  ) : overlay && (
+    <Lightbox
+      overlay={selected ? { kind: "detail", entry: selected } : overlay}
+      close={() => setOverlay(undefined)}
+    />
+  );
+  if (!import.meta.env.DEV || !props.legacy)
+    return (
+      <DigestPaper {...props} viewport={viewport} open={setOverlay} theme={<ThemeButton />}>
+        {lightbox}
+      </DigestPaper>
+    );
   let number = offset;
   return (
+    <div className="scroll-area digest-reader-area">
     <main tabIndex={-1} ref={viewport} className="press-reader">
       <header className="press-top">
         <Button variant="ghost" onPress={onBack ?? (() => (location.hash = "digests"))}>
@@ -254,17 +277,15 @@ export function EditionReader({
         viewport={viewport}
         positionKey={positionKey}
       />
-      {overlay && (
-        <Lightbox
-          overlay={selected ? { kind: "detail", entry: selected } : overlay}
-          close={() => setOverlay(undefined)}
-        />
-      )}
+      {lightbox}
     </main>
+    <OverlayScrollbar viewport={viewport} local />
+    </div>
   );
 }
 function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
-  const image = useRef<HTMLImageElement>(null);
+  const image = useRef<HTMLElement | null>(null);
+  const cover = overlay.kind === "photo" && overlay.cover;
   const detailShot = useRef<HTMLButtonElement>(null);
   const exiting = useRef(false);
   const [inside, setInside] = useState<HTMLImageElement>();
@@ -314,6 +335,7 @@ function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
   useLayoutEffect(() => {
     if (!origin) return;
     origin.style.visibility = "hidden";
+    if (cover) animate(false);
     return () => {
       origin.style.visibility = "";
     };
@@ -331,18 +353,31 @@ function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
         <Dialog aria-label={entry.name}>
           {zoom && entry && (
             <button autoFocus onClick={dismiss} aria-label={t("关闭")}>
-              <img
-                ref={image}
-                onLoad={() => {
-                  if (!exiting.current) animate(false);
-                }}
-                src={src}
-                alt={entry.name}
-              />
+              {cover ? (
+                <span
+                  ref={(el) => {
+                    image.current = el;
+                  }}
+                  className="paper-zoom-cover"
+                >
+                  {cover}
+                </span>
+              ) : (
+                <img
+                  ref={(el) => {
+                    image.current = el;
+                  }}
+                  onLoad={() => {
+                    if (!exiting.current) animate(false);
+                  }}
+                  src={src}
+                  alt={entry.name}
+                />
+              )}
             </button>
           )}
           {overlay.kind !== "photo" && (
-            <div className="press-panel" inert={zoom}>
+            <ScrollArea orientation="vertical" inert={zoom} viewportProps={{ className: "press-panel", inert: zoom }}>
               <CloseButton label={t("关闭")} onClose={dismiss} />
               <h2>{entry.name}</h2>
               {entry.savedDate && <small>{tf("收藏于 {date}", { date: entry.savedDate })}</small>}
@@ -368,13 +403,14 @@ function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
                   {entry.sourceState === "active" && (
                     <p>
                       <a href={"?item=" + encodeURIComponent(entry.id)} target="_blank" rel="noopener noreferrer">
-                        {t("在收藏库中打开")} <ArrowUpRight size={15} aria-hidden="true" />
+                        {t("在收藏库中打开")}{" "}
+                        <ArrowUpRight size={15} aria-hidden="true" trigger="none" focusable="false" />
                       </a>
                     </p>
                   )}
                 </>
               )}{" "}
-            </div>
+            </ScrollArea>
           )}
         </Dialog>
       </Modal>

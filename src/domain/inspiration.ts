@@ -40,6 +40,8 @@ export interface CoverData {
   width?: number;
   height?: number;
   isUserSelected?: boolean;
+  source?: "default" | "og" | "screenshot" | "upload";
+  ogImage?: string;
 }
 
 /** The durable SavedItem shape stored in IndexedDB. */
@@ -52,6 +54,8 @@ export interface SavedItem {
   description: string;
   descriptionSource?: DescriptionSource;
   cover: CoverData;
+  // Stored separately from the cover so a card preference never destroys the original.
+  pageShot?: { blob: Blob; preview: Blob; width: number; height: number };
   kind: SavedItemKind;
   tagIds: string[];
   isFavorite: boolean;
@@ -111,10 +115,22 @@ export interface SavedView {
   updatedAt: number;
 }
 
+export const collectionIcons = [
+  "layers", "palette", "pen-tool", "lightbulb", "shapes", "image",
+  "sparkles", "pencil", "puzzle", "monitor", "smartphone", "code",
+  "globe", "terminal", "database", "cpu", "cloud", "link",
+  "rocket", "settings", "package", "book-open", "camera", "bookmark",
+  "newspaper", "graduation-cap", "music", "film", "headphones", "mic",
+  "gamepad", "notebook", "heart", "star", "coffee", "compass",
+  "plane", "home", "shopping-bag", "briefcase", "calendar", "leaf",
+] as const;
+export type CollectionIconName = typeof collectionIcons[number];
+
 /** A manually curated set. Membership is explicit and independent of filters. */
 export interface InspirationCollection {
   position?: number;
   pinPosition?: number;
+  sidebarIcon?: CollectionIconName;
   manualItems?: boolean;
   id: string;
   name: string;
@@ -160,7 +176,10 @@ export interface UpdateSavedItemInput {
   title?: string;
   description?: string;
   tags?: string[];
+  pageShot?: SavedItem["pageShot"];
   coverBlob?: Blob;
+  coverSource?: CoverData["source"];
+  coverOgImage?: string;
   descriptionEdited?: boolean;
   siteIconBackground?: "auto" | "light" | "dark";
 }

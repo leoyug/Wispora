@@ -1,12 +1,19 @@
-import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ComponentPropsWithoutRef, type RefObject, type PointerEvent } from "react";
+import { OverlayScrollbar } from "./OverlayScrollbar";
 import { cn } from "@/src/lib/cn";
 
 // Intent UI registry: https://intentui.com/r/scroll-area.json (2026-10-28).
 // Keep wrapper → native viewport, orientation, overflow markers and rAF/resize tracking.
 // Horizontal scrollbars use the same pointer-capture pattern as AppShell so their
 // hover visibility does not depend on the operating system's overlay scrollbar.
-export function ScrollArea({ orientation = "both", className, children, ...props }: ComponentPropsWithRef<"div"> & { orientation?: "vertical" | "horizontal" | "both" }) {
-  const viewportRef = useRef<HTMLDivElement>(null);
+type ScrollAreaProps = ComponentPropsWithRef<"div"> & {
+  viewportProps?: ComponentPropsWithoutRef<"div"> & { ref?: RefObject<HTMLDivElement | null> };
+  orientation?: "vertical" | "horizontal" | "both";
+};
+
+export function ScrollArea({ orientation = "both", viewportProps, className, children, ...props }: ScrollAreaProps) {
+  const internalRef = useRef<HTMLDivElement>(null);
+  const viewportRef = viewportProps?.ref ?? internalRef;
   const dragRef = useRef<{ pointerId: number; offset: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [bar, setBar] = useState({ visible: false, width: 0, start: 0 });
@@ -36,7 +43,7 @@ export function ScrollArea({ orientation = "both", className, children, ...props
     viewport.addEventListener("scroll", schedule, { passive: true });
     update();
     return () => { cancelAnimationFrame(frame); observer.disconnect(); viewport.removeEventListener("scroll", schedule); };
-  }, [orientation]);
+  }, [orientation, viewportRef]);
 
   const move = (event: PointerEvent<HTMLDivElement>, offset: number) => {
     const viewport = viewportRef.current;
@@ -49,7 +56,8 @@ export function ScrollArea({ orientation = "both", className, children, ...props
   const stop = () => { dragRef.current = null; setDragging(false); };
 
   return <div {...props} className={cn("scroll-area", className)} data-orientation={orientation} data-has-overflow-x={bar.visible || undefined}>
-    <div ref={viewportRef} className="scroll-area-viewport" data-slot="scroll-area-viewport">{children}</div>
+    <div {...viewportProps} ref={viewportRef} className={cn("scroll-area-viewport", viewportProps?.className)} data-slot="scroll-area-viewport">{children}</div>
+    {orientation === "vertical" && <OverlayScrollbar viewport={viewportRef} local />}
     {bar.visible ? <div className="scroll-area-scrollbar" aria-hidden="true" data-dragging={dragging || undefined} onPointerDown={(event) => {
       if (event.button !== 0) return;
       event.preventDefault();

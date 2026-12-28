@@ -6,7 +6,8 @@ const typeScale = [
   { role: "Heading / Section", token: "--text-section-heading", lineHeight: 27, weight: 500, usage: "设计系统预览的章节标题。" },
   { role: "Heading / Dialog", token: "--text-section-heading", lineHeight: 27, weight: 500, usage: "表单、确认和简短提示弹窗的标题。" },
   { role: "Heading / Item", token: "--text-title", lineHeight: 22, weight: 500, usage: "收藏卡片标题与较短的内容标题。" },
-  { role: "Body / Prose", token: "--text-prose", lineHeight: 24, weight: 300, usage: "收藏详情描述等需要连续阅读的内容。" },
+  { role: "Body / Prose", token: "--text-prose", lineHeight: 24, weight: 400, usage: "需要连续阅读的内容。" },
+  { role: "Body / Description", token: "--text-control", lineHeight: 20, weight: 400, usage: "收藏卡片与详情描述。" },
   { role: "Body / Default", token: "--text-body", lineHeight: 20, weight: 400, usage: "侧栏导航和常用操作文字。" },
   { role: "Label / Group", token: "--text-body", lineHeight: 20, weight: 500, usage: "设置页内容区的分组标题。" },
   { role: "Label / Control", token: "--text-control", lineHeight: 20, weight: 400, usage: "紧凑控件的文字及辅助说明。" },
@@ -41,7 +42,7 @@ export function TypographyPreview() {
       <h3>{t("系统字体")}</h3>
       <p className="token-catalog-note">{t("界面由系统字体渲染中文、英文与数字。品牌字标使用独立的轮廓图形。")}</p>
       <code className="typography-family">{primitiveTokens["--font-system"]}</code>
-      <p className="token-catalog-note">{t("字重 300 / 400 / 500，按内容层级和控件用途选用。")}</p>
+      <p className="token-catalog-note">{t("字重 400 / 500，按内容层级和控件用途选用。")}</p>
     </div>
   </div>;
 }

@@ -60,6 +60,13 @@ const shadowExamples = [
     usage: "筛选菜单、提示气泡，以及卡片、搜索入口和部分按钮的悬停态。",
   },
   {
+    label: "纸张阴影",
+    shadow: "--shadow-paper",
+    light: "细外描边与轻投影",
+    dark: "细内描边与轻投影",
+    usage: "文章阅读纸面",
+  },
+  {
     label: "窗口阴影",
     shadow: "--shadow-window",
     light: "0.5px 黑色外描边，叠加 40px 和 32px 模糊的投影。",
@@ -83,6 +90,7 @@ const primitiveShadowUsage = [
   ["--shadow-base-floating-drop-light", "浅色主题 · 浮层阴影和通知共用的三层投影。"],
   ["--shadow-base-floating-drop-dark", "深色主题 · 浮层阴影和通知共用的三层投影。"],
   ["--shadow-base-window-outline", "浅色主题 · 窗口阴影的外描边。"],
+  ["--shadow-base-paper-drop", "文章阅读纸面"],
   ["--shadow-base-window-drop", "深浅主题 · 窗口阴影共用的两层投影。"],
   ["--shadow-base-inset", "深色主题 · 控件阴影、浮层阴影和窗口阴影共用的内描边。"],
 ] as const;

@@ -1,9 +1,15 @@
+.t-check { transition: border-color var(--check-box) var(--check-ease), background var(--check-box) var(--check-ease), box-shadow var(--check-box) var(--check-ease); }
+.t-check svg { width: 8px; height: 8px; display: block; overflow: visible; }
+.t-check svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--check-len, 15); stroke-dashoffset: var(--check-len, 15); transition: stroke-dashoffset var(--check-uncheck) var(--check-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .t-check, .t-check svg path { transition: none !important; }
+}
 .checkbox-group { display: grid; gap: 8px; }
 .checkbox-group > .react-aria-Label { color: var(--color-content-primary); font-size: var(--text-body); font-weight: 400; }
-.checkbox-group > [slot="description"] { color: var(--color-content-tertiary); font: 300 var(--text-label)/1.6 var(--font-description); }
+.checkbox-group > [slot="description"] { color: var(--color-content-tertiary); font: 400 var(--text-label)/1.6 var(--font-description); }
 .checkbox-group-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .checkbox-field { min-width: 0; }
-.checkbox-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--color-content-secondary); font-size: var(--text-body); font-weight: 300; cursor: pointer; outline: none; }
+.checkbox-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--color-content-secondary); font-size: var(--text-body); font-weight: 400; cursor: pointer; outline: none; }
 .checkbox-indicator { display: grid; place-items: center; width: 16px; height: 16px; flex-shrink: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-tag); color: transparent; background: var(--color-background-surface-secondary); }
 .checkbox-indicator[data-selected], .checkbox-indicator[data-indeterminate] { border-color: var(--color-action-primary); background: var(--color-action-primary); color: var(--color-action-selected-indicator); }
 .checkbox-indicator[data-selected] svg path, .checkbox-indicator[data-indeterminate] svg path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--check-draw) var(--check-ease) var(--check-delay); }

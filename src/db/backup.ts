@@ -1,3 +1,4 @@
+import { collectionIcons } from "@/src/domain/inspiration";
 import { generatedCoverSchema, editorialSchema, validDigestSources } from "@/src/domain/digestEdition";
 import Dexie from "dexie";
 import { z } from "zod";
@@ -15,9 +16,10 @@ const digestEntrySchema = z.object({
   title: z.string(), url: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol)),
   siteHost: z.string(), description: z.string(), tags: z.array(z.string()), createdAt: z.number().finite(),
   siteIcon: z.string().optional(), siteIconAutoBackground: z.literal("dark").optional(), siteIconBackgroundOverride: z.enum(["light", "dark"]).optional(),
-  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional() }),
+  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional(), source: z.enum(["default", "og", "screenshot", "upload"]).optional(), ogImage: z.string().optional() }),
 });
 const digestSchema = z.object({
+  archiveCopy: z.object({ title: z.string(), names: z.array(z.string()) }).optional(),
   coverStyle: z.enum(["collage","art"]).optional(),
   editorial: editorialSchema.optional(),
   generatedCover: generatedCoverSchema.optional(),
@@ -33,6 +35,10 @@ const backupSchema = z.object({
   digests: z.array(digestSchema).optional(),
   savedItems: z.array(z.object({
     id: z.string().min(1), kind: z.enum(["website", "article", "follow"]),
+    pageShot: z.object({
+      blob: z.union([z.string(), z.instanceof(Blob)]), preview: z.union([z.string(), z.instanceof(Blob)]),
+      width: z.number().int().positive(), height: z.number().int().positive(),
+    }).optional(),
     canonicalUrl: z.string().url(), originalUrl: z.string().url(),
     title: z.string(), siteHost: z.string(), description: z.string(),
     tagIds: z.array(z.string()), cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), blob: z.union([z.string(), z.instanceof(Blob)]).optional() }).passthrough(),
@@ -50,7 +56,7 @@ const backupSchema = z.object({
   tags: z.array(z.object({ id: z.string().min(1), name: z.string(), normalizedName: z.string().min(1), usageCount: z.number(), createdAt: z.number(), updatedAt: z.number() })),
   savedViews: z.array(z.object({ id: z.string().min(1), name: z.string(), scope: z.enum(["all", "unprocessed", "favorites", "website", "article", "follow"]), tagIds: z.array(z.string()), isSystem: z.boolean(), sortOrder: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
   tasks: z.array(z.object({ id: z.string().min(1), itemId: z.string().min(1), type: z.enum(["capture", "ai"]), status: z.enum(["pending", "running", "failed", "complete"]), attempts: z.number(), createdAt: z.number(), updatedAt: z.number() }).passthrough()),
-  collections: z.array(z.object({ position: z.number().optional(), pinPosition: z.number().optional(), manualItems: z.boolean().optional(), id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
+  collections: z.array(z.object({ position: z.number().optional(), pinPosition: z.number().optional(), sidebarIcon: z.enum(collectionIcons).optional().catch(undefined), manualItems: z.boolean().optional(), id: z.string().min(1), name: z.string().min(1), createdAt: z.number(), updatedAt: z.number() }).passthrough()).optional(),
   collectionMemberships: z.array(z.object({ position: z.number().optional(), id: z.string().min(1), collectionId: z.string().min(1), itemId: z.string().min(1), createdAt: z.number() }).passthrough()).optional(),
 });
 
@@ -62,13 +68,18 @@ function encodeBytes(bytes: Uint8Array) {
   return btoa(value);
 }
 
+async function encodeBlob(blob: Blob) {
+  return `data:${blob.type || "application/octet-stream"};base64,${encodeBytes(new Uint8Array(await blob.arrayBuffer()))}`;
+}
+
 async function encodeCover<T extends { cover: CoverData }>(item: T) {
   const blob = item.cover.blob;
-  return { ...item, cover: { ...item.cover, blob: blob ? `data:${blob.type || "application/octet-stream"};base64,${encodeBytes(new Uint8Array(await blob.arrayBuffer()))}` : undefined } };
+  return { ...item, cover: { ...item.cover, blob: blob ? await encodeBlob(blob) : undefined } };
 }
 
 function decodeCover(item: Backup["savedItems"][number]): SavedItem {
-  const { lastOpenedAt: _history, ...fields } = item;
+  const { lastOpenedAt: _history, pageShot, ...rest } = item;
+  const fields = pageShot ? { ...rest, pageShot: { ...pageShot, blob: decodeCoverBlob(pageShot.blob), preview: decodeCoverBlob(pageShot.preview) } } : rest;
   const { blob, ...cover } = normalizeCoverColors(item.cover);
   if (!blob) return { ...fields, cover } as SavedItem;
   return { ...fields, cover: { ...cover, blob: decodeCoverBlob(blob) } } as SavedItem;
@@ -113,7 +124,11 @@ export async function createBackup(database: WisporaDatabase = db) {
   const { savedItems, digests, ...rest } = await readLibrary(database);
   return {
     ...rest,
-    savedItems: await Promise.all(savedItems.map(encodeCover)),
+    savedItems: await Promise.all(savedItems.map(async item => {
+      const encoded = await encodeCover(item);
+      const shot = item.pageShot;
+      return shot ? { ...encoded, pageShot: { ...shot, blob: await encodeBlob(shot.blob), preview: await encodeBlob(shot.preview) } } : encoded;
+    })),
     digests: await Promise.all(digests.map(async (digest) => ({ ...digest, entries: await Promise.all(digest.entries.map(encodeCover)), retrospective: await Promise.all(digest.retrospective.map(encodeCover)) }))),
   };
 }
@@ -218,7 +233,7 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
       }
       const id = nextId(collection.id);
       collectionMap.set(collection.id, id);
-      collectionsToAdd.push({ position: collection.position, pinPosition: collection.pinPosition, manualItems: collection.manualItems, id, name: collection.name, createdAt: collection.createdAt, updatedAt: collection.updatedAt });
+      collectionsToAdd.push({ position: collection.position, pinPosition: collection.pinPosition, sidebarIcon: collection.sidebarIcon, manualItems: collection.manualItems, id, name: collection.name, createdAt: collection.createdAt, updatedAt: collection.updatedAt });
       collectionsById.set(id, id);
     }
     const membershipKeys = new Set(existingMemberships.map((membership) => `${membership.collectionId}\0${membership.itemId}`));

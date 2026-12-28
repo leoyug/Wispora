@@ -1,0 +1,56 @@
+/* Digest roles are local to the publication and its language menu. */
+:where(.digest-paper, .issue-library, .menu-popover:has(.paper-languages)) {
+  --digest-canvas: #F5F3EE;
+  --digest-paper: #FFFDF8;
+  --digest-ink: #4F483F;
+  --digest-lead: #6F6A61;
+  --digest-meta: #8A7D6C;
+  --digest-nav: #736E67;
+  --digest-rule: rgb(79 72 63 / 20%);
+  --digest-menu-hover: rgb(79 72 63 / 6%);
+}
+@supports (color: color(display-p3 1 1 1)) {
+  :where(.digest-paper, .issue-library, .menu-popover:has(.paper-languages)) {
+    --digest-canvas: color(display-p3 0.961 0.953 0.933);
+    --digest-paper: color(display-p3 1 0.992 0.973);
+    --digest-ink: color(display-p3 0.31 0.282 0.247);
+    --digest-lead: color(display-p3 0.435 0.416 0.38);
+    --digest-meta: color(display-p3 0.541 0.49 0.4235);
+    --digest-nav: color(display-p3 0.451 0.431 0.404);
+    --digest-rule: color(display-p3 0.31 0.282 0.247 / 20%);
+    --digest-menu-hover: color-mix(in display-p3, var(--digest-ink) 6%, transparent);
+  }
+}
+html[data-theme="dark"] :where(.digest-paper, .issue-library, .menu-popover:has(.paper-languages)) {
+  --digest-canvas: #171716;
+  --digest-paper: #242321;
+  --digest-ink: #EFE8DE;
+  --digest-lead: #C7BFB4;
+  --digest-meta: #BCB2A6;
+  --digest-nav: #BBB4AC;
+  --digest-rule: rgb(242 227 209 / 22%);
+  --digest-menu-hover: rgb(239 232 222 / 8%);
+}
+@supports (color: color(display-p3 1 1 1)) {
+  html[data-theme="dark"] :where(.digest-paper, .issue-library, .menu-popover:has(.paper-languages)) {
+    --digest-canvas: color(display-p3 0.09 0.09 0.086);
+    --digest-paper: color(display-p3 0.141 0.137 0.129);
+    --digest-ink: color(display-p3 0.933 0.91 0.875);
+    --digest-lead: color(display-p3 0.78 0.749 0.706);
+    --digest-meta: color(display-p3 0.737 0.698 0.651);
+    --digest-nav: color(display-p3 0.733 0.706 0.675);
+    --digest-rule: color(display-p3 0.949 0.89 0.82 / 22%);
+    --digest-menu-hover: color-mix(in display-p3, var(--digest-ink) 8%, transparent);
+  }
+}
+
+.digest-paper {
+  --digest-font-title: 500 clamp(36px, 7vw, 56px)/1.15 var(--font-system);
+  --digest-font-body: 400 16px/28px var(--font-system);
+  --digest-font-lead: 400 14px/24px var(--font-system);
+  --digest-font-caption: 400 13px/20px var(--font-system);
+  --digest-column: 640px;
+  --digest-lead-width: 580px;
+  --digest-image-radius: var(--radius-media);
+  --digest-arrow-duration: 180ms;
+}

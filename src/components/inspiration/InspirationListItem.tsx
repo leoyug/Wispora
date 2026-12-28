@@ -1,10 +1,10 @@
-import {tf} from "@/src/i18n/ui"
+import {t, tf} from "@/src/i18n/ui"
 import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
 import type { MouseEventHandler } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
-import { CoverArt } from "./CoverArt";
-import { FavoriteButton } from "./FavoriteButton";
+import { WorkbenchCover } from "./WorkbenchCover";
+import { FavoriteArt } from "./FavoriteButton";
 import { InspirationSourceIcon, InspirationSourceLink } from "./InspirationSourceIcon";
 import { getInspirationPresentation } from "./getInspirationPresentation";
 import { SiteIcon } from "./SiteIcon";
@@ -17,7 +17,6 @@ interface InspirationListItemProps {
   variant?: "detail" | "compact";
   onOpen: () => void;
   onTagClick: (tag: string) => void;
-  onToggleFavorite: () => void;
   onContextMenu?: MouseEventHandler<HTMLElement>;
 }
 
@@ -27,7 +26,6 @@ export function InspirationListItem({
   selection,
   onOpen,
   onTagClick,
-  onToggleFavorite,
   onContextMenu,
   variant = "detail",
 }: InspirationListItemProps) {
@@ -83,7 +81,6 @@ export function InspirationListItem({
             </h2>
           </div>
           <InspirationSourceLink item={item} compact inactive={!!selection} />
-          {item.isFavorite && !selection && <FavoriteButton isFavorite onToggle={onToggleFavorite} />}
         </>
       ) : (
         <>
@@ -96,14 +93,16 @@ export function InspirationListItem({
           </div>
           {item.kind === "website" ? (
             <div className="list-item-cover">
-              <CoverArt item={item} />
+              <WorkbenchCover item={item} />
             </div>
           ) : null}
           {item.kind === "follow" ? <SiteIcon item={item} variant="avatar" /> : null}
-          <div className="source-actions" inert={!!selection}>
-            <FavoriteButton isFavorite={item.isFavorite} onToggle={onToggleFavorite} />
-          </div>
         </>
+      )}
+      {item.isFavorite && (
+        <span className="list-star" role="img" aria-label={t("已星标")}>
+          <FavoriteArt isFavorite ref={null} />
+        </span>
       )}
     </article>
   );

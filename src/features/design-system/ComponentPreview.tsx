@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { ContextMenu } from "@/src/components/ui/ContextMenu";
 import { Dialog, FormDialogHeader, FormDialogFooter, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
-import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
+import { FacetFilterOption, FacetOptions } from "@/src/components/ui/FacetFilter";
 import { KeywordInput, TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
@@ -62,16 +62,17 @@ export function ComponentPreview() {
       <TabPanel id="primitive">{t("浅色和深色主题共用的基础值。")}</TabPanel>
       <TabPanel id="semantic">{t("按界面用途选择的变量。")}</TabPanel>
     </Tabs>
-    <SegmentedControl label={t("添加方式")} value={segment} onChange={setSegment}
+    <SegmentedControl wide label={t("添加方式")} value={segment} onChange={setSegment}
       options={[{ id: "single", label: t("单个") }, { id: "multiple", label: t("多个") }]} />
     <h3>{t("标签输入与普通搜索")}</h3>
-    <div className="facet-filter-options">
+    <FacetOptions>
       {tagsOptions.slice(0, 3).map(({ id, name }) => (
         <FacetFilterOption key={id} label={name} isSelected={tags.includes(name)}
           onChange={(add) => setTags(add ? [...tags, name] : tags.filter((tag) => tag !== name))} />
       ))}
-    </div>
+    </FacetOptions>
     <TagInput label={t("标签")} tags={tags} options={tagsOptions} onChange={setTags} />
+    <TagInput closeOnSelect placement="bottom" label={t("标签（可选）")} tags={tags} options={tagsOptions} onChange={setTags} />
     <KeywordInput label={t("关注方向")} placeholder={t("留空时自动提炼重点")} defaultValue={keywords} maxLength={300} onChange={setKeywords} />
     <TagInput collections placement="inline" label={t("加入灵感集")} tags={folders} options={tagsOptions} onChange={setFolders} />
     <SelectedTagBar tags={selectedTags} onRemove={(tag) => setSelectedTags((current) => current.filter((item) => item !== tag))} />
@@ -93,12 +94,13 @@ export function ComponentPreview() {
     <p role="status">{t(feedback)}</p>
     {context ? <ContextMenu label={t("菜单示例")} position={context} onClose={closeContext} actions={[{ id: "edit", label: t("编辑名称"), icon: <PencilIcon size={18} />, onAction: () => setFeedback("编辑名称") }, { id: "disabled", label: t("禁用选项"), icon: <PencilIcon size={18} />, disabled: true, onAction: () => undefined }, { id: "delete", label: t("删除"), icon: <TrashIcon size={18} />, separatorBefore: true, danger: true, onAction: () => setDialog("confirm") }]} /> : null}
     <ConfirmDialog pendingLabel={t("删除中…")} isOpen={dialog === "confirm"} title={t("删除示例？")} description={t("此操作只演示组件，不会修改收藏库。")} onClose={() => setDialog(null)} onConfirm={() => setFeedback("操作已完成")} />
-    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon={<PencilIcon size={20} />} closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
+    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon="pencil" closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
     <h3>{t("图标、封面与标签展开")}</h3>
     <div className="component-row preview-favorite"><FavoriteButton isFavorite={favorite} onToggle={() => setFavorite((value) => !value)} showLabel /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} /><SiteIcon item={{ url: "", siteIcon: "/icon/32.png" }} variant="avatar" /><SiteIcon item={{ url: "" }} /></div>
     <TagSummary previewLimit={1} tags={["Interaction", "Design", "Motion"]} onTagClick={setFeedback} />
     <TagSummary tags={["React", "Design", "Motion", "Type", "CSS"]} onTagClick={setFeedback} />
     <div className="card-preview-grid">{coverExamples.map((item) => <CoverArt key={item.id} item={item} />)}</div>
+    <h3>{t("纵向滚动区域")}</h3><ScrollArea orientation="vertical" style={{ maxHeight: 64 }}>{tagsOptions.map(tag => <p key={tag.id}>{tag.name} · Wispora design system</p>)}</ScrollArea>
     <h3>{t("横向滚动区域")}</h3><ScrollArea orientation="horizontal"><div className="preview-scroll-items">{tagsOptions.map((tag) => <span key={tag.id}>{tag.name} · Wispora design system</span>)}</div></ScrollArea>
     <SettingsHeader title={t("设置布局示例")} description={t("设置页与简报共用的布局组件。")} />
     <SettingsSectionHeading title={t("模型与连接")} description={t("选择服务并配置请求地址、模型和 API Key。")} />

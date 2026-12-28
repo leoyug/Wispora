@@ -1,6 +1,8 @@
+import { getButtonStyle, setButtonStyle, subscribeButtonStyle, type ButtonStyle } from "@/src/lib/buttonPreference";
 import { PrivacySettings } from "./PrivacySettings";
 import { AiPreferences, AiTasks } from "./AiPreferences";
 import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
+import { appearanceChoices, saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { GeneralSettings } from "./GeneralSettings";
 import {
   ShieldIcon,
@@ -15,6 +17,7 @@ import {
   ImportIcon,
   InfoCircleIcon,
   SparklesIcon,
+  KeySquareIcon,
   LinkIcon,
   SettingsIcon,
   BookmarkIcon,
@@ -24,16 +27,15 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { watchAiRevocations, isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
-import { importSavedUrls } from "@/src/features/import/importSavedUrls";
+import { TransferSettings } from "./TransferSettings";
 import type { AiSettings, AiSettingsView, PageAnalysis, ApiKeyStorage } from "@/src/ai/types";
-import { BookmarkImportFields } from "@/src/components/import/BookmarkImportFields";
-import { useBookmarkImport } from "@/src/features/import/useBookmarkImport";
 import { AiModelSelect } from "@/src/components/ai/AiModelSelect";
-import { aiProviderOptions, aiProviderPresets } from "@/src/ai/presets";
+import { AiProviderPicker } from "@/src/components/ai/AiProviderPicker";
+import { aiProviderPresets } from "@/src/ai/presets";
 import type { ExtensionRequest } from "@/src/capture/types";
 import { AppShell } from "@/src/components/layout/AppShell";
 import { SidebarNavItem } from "@/src/components/layout/SidebarNavItem";
-import { Button } from "@/src/components/ui/Button";
+import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Field, Input } from "@/src/components/ui/Field";
@@ -45,8 +47,6 @@ import { Switch } from "@/src/components/ui/Switch";
 import { useToast } from "@/src/components/ui/Toast";
 import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repository";
 import { getThemePreferenceSnapshot, setThemePreference, subscribeThemePreference, type ThemePreference } from "@/src/lib/themePreferences";
-import { setLanguagePreference, type LanguagePreference } from "@/src/i18n/language";
-import { useLanguagePreference } from "@/src/i18n/useLanguage";
 import { t, tf } from "@/src/i18n/ui";
 import { formatUiDate } from "@/src/i18n/date";
 import { SettingsHeader, SettingsSectionHeading, SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
@@ -70,41 +70,6 @@ function sendExtensionMessage<T>(request: ExtensionRequest) {
   return browser.runtime.sendMessage(request) as Promise<T>;
 }
 
-async function importBookmarkUrls(urls: string[], enrichMetadata: boolean) {
-  const result = await importSavedUrls("website", urls, enrichMetadata);
-  void sendExtensionMessage({ type: "ai:process" } satisfies ExtensionRequest).catch(() => undefined);
-  return result;
-}
-
-function BookmarkSettings({ onImported }: { onImported?: () => void }) {
-  const { showToast, showUndoToast } = useToast();
-  const [result, setResult] = useState("");
-  const { value, setValue, enrichMetadata, setEnrichMetadata, error, isSubmitting, submit } = useBookmarkImport({
-    onImport: async (urls, enrich) => { setResult(""); return importBookmarkUrls(urls, enrich); },
-    onImported: (result) => {
-      setResult(tf("导入完成：新增 {added} 个收藏项，跳过 {skipped} 个已有项。", { added: result.added, skipped: result.skipped }));
-      showUndoToast(tf("已添加 {count} 个收藏项", { count: result.added }), {
-        onUndo: async () => {
-          try {
-            await inspirationRepository.deleteSavedItems(result.addedItems.map((item) => item.id));
-            setResult(tf("已撤回本次导入的 {count} 个收藏项。", { count: result.added }));
-            showToast(t("已撤回批量添加"), { tone: "success" });
-          } catch {
-            showToast(t("撤回添加失败，请稍后重试"), { tone: "danger" });
-          }
-        },
-      });
-      onImported?.();
-    },
-  });
-
-  return <form className="settings-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <SettingsHeader title={t("导入书签")} description={t("从浏览器导出书签，复制 HTML 文件的全部内容并粘贴到下方。")} action={<Button type="submit" variant="primary" size="sm" isDisabled={isSubmitting}>{isSubmitting ? t("正在导入…") : t("开始导入")}</Button>} />
-    <BookmarkImportFields variant="settings" value={value} onChange={setValue} enrichMetadata={enrichMetadata} onEnrichChange={setEnrichMetadata} />
-    {error ? <p className="form-error" role="alert">{error}</p> : null}{result ? <p className="form-success" role="status">{result}</p> : null}
-  </form>;
-}
-
 function TagsSettings() {
   const { showToast } = useToast();
   const tags = useLiveQuery(() => inspirationRepository.listTags(), []) ?? [];
@@ -120,7 +85,7 @@ function TagsSettings() {
   const save = async (id: string) => { const result = await inspirationRepository.renameTag(id, name); setEditingId(undefined); showToast(t(result === "merged" ? "标签已合并" : "标签已保存"), { tone: "success" }); };
   const deleteTagItem = async (id: string) => { await inspirationRepository.deleteTag(id); showToast(t("标签已删除"), { tone: "success" }); };
   return <><div className="settings-form">
-    <SettingsHeader title={t("管理标签")} description={t("重命名或删除标签后，所有使用该标签的收藏项都会同步更新。")} />
+    <SettingsHeader title={t("管理标签")} />
     <section className="settings-form-section">
       <div className="settings-section-heading-row">
         <SettingsSectionHeading title={t("全部标签")} description={t("改名后与其他标签同名时，两个标签会自动合并。")} />
@@ -131,14 +96,14 @@ function TagsSettings() {
       <SettingsCard className="tag-settings-list">
         {visibleTags.length ? visibleTags.map((tag) => <div className="settings-list-row" key={tag.id}>
           {editingId === tag.id ? <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void save(tag.id); if (event.key === "Escape") setEditingId(undefined); }} aria-label={tf("重命名 {name}", { name: tag.name })} /> : <div><strong>{tag.name}</strong><span>{tag.usageCount}{t(" 个收藏项")}</span></div>}
-          <div className="settings-list-actions">{editingId === tag.id ? <Button size="sm" variant="primary" onPress={() => void save(tag.id)}>{t("保存")}</Button> : <Button size="sm" variant="soft" onPress={() => { setEditingId(tag.id); setName(tag.name); setDeleteId(undefined); }}>{t("重命名")}</Button>}<Button size="sm" variant="dangerGhost" onPress={() => setDeleteId(tag.id)}>{t("删除")}</Button></div>
+          <div className="settings-list-actions">{editingId === tag.id ? <Button size="sm" variant="primary" onPress={() => void save(tag.id)}>{t("保存")}</Button> : <Button size="sm" variant="muted" onPress={() => { setEditingId(tag.id); setName(tag.name); setDeleteId(undefined); }}>{t("重命名")}</Button>}<Button size="sm" variant="dangerGhost" onPress={() => setDeleteId(tag.id)}>{t("删除")}</Button></div>
         </div>) : <div className="settings-empty-row">{normalizedQuery ? t("没有匹配的标签。") : t("还没有标签。可在收藏项详情中添加。")}</div>}
       </SettingsCard>
     </section>
   </div><ConfirmDialog isOpen={Boolean(deleteTag)} title={t("删除标签？")} description={deleteTag ? tf("这将从收藏项中移除“{name}”，此操作无法撤销。", { name: deleteTag.name }) : ""} onClose={() => setDeleteId(undefined)} onConfirm={() => deleteTag ? deleteTagItem(deleteTag.id) : undefined} /></>;
 }
 
-function AiSettings() {
+function AiSettings({ providers }: { providers: boolean }) {
   const { showToast } = useToast();
   const [settings, setSettings] = useState<AiSettings>(defaultAiSettings);
   const [savedSettings, setSavedSettings] = useState<AiSettingsView>();
@@ -183,7 +148,7 @@ function AiSettings() {
       setSettings(view); setSavedSettings(view); setDraftKey(undefined); setState("saved");
       showToast(t("AI 设置已保存"), { tone: "success" });
     } catch (reason) {
-      if (reason instanceof Error && reason.message === "请填写 API Key。") setKeyError(true);
+      if (providers && reason instanceof Error && reason.message === "请填写 API Key。") setKeyError(true);
       else {
         const message = reason instanceof Error ? t(reason.message) : t("保存 AI 设置失败");
         setError(message);
@@ -223,24 +188,21 @@ function AiSettings() {
     setSettings((current) => ({ ...current, ...next }));
   };
   const selectedStorageDescription = t(apiKeyStorageOptions.find((option) => option.value === settings.apiKeyStorage)?.description ?? "退出浏览器后需重新填写。");
-  const title = t("AI 助手");
-  const description = t("使用云端或本地模型整理收藏。修改后请保存设置。");
+  const title = providers ? t("提供商") : t("AI 功能");
+  const description = providers ? t("连接云端或本地模型，供 AI 整理和内容简报使用。") : t("请先在「提供商」中配置模型。");
 
   if (!savedSettings) return <div className="settings-form">
-    <SettingsHeader title={title} description={description} />
+    <SettingsHeader title={title} />
     {error ? <p className="form-error" role="alert">{error}</p> : <p role="status">{t("正在读取…")}</p>}
   </div>;
 
   return <div className="settings-form">
-    <SettingsHeader title={title} description={description} action={<Button variant="primary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>{state === "saving" ? t("保存中…") : t("保存设置")}</Button>} />
+    <SettingsHeader title={title} action={<Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>{state === "saving" ? t("保存中…") : t("保存设置")}</Button>} />
+    {providers ? (
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("整理收藏")} />
-      <SettingsCard><Switch className="settings-option-switch" label={t("启用 AI 整理")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
-    </section>
-    <section className="settings-form-section">
-      <SettingsSectionHeading title={t("服务与模型")} />
+      <SettingsSectionHeading title={t("服务与模型")} description={description} />
       <SettingsCard className="ai-settings-card">
-        <SettingsRow title={t("服务商")} description={t("选择服务商后会自动填入默认接口地址和模型。")} control={<SelectMenu<AiSettings["provider"]> label={t("服务商")} value={settings.provider} options={aiProviderOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={setProvider} className="ai-provider-select" />} />
+        <SettingsRow title={t("服务商")} description={t("选择服务商后会自动填入默认接口地址和模型。")} control={<AiProviderPicker value={settings.provider} onChange={setProvider} />} />
         <SettingsRow title={t("接口地址")} description={local ? t("请先启动 Ollama 并下载模型。本地连接无需密钥。") : t("请确认接口地址与密钥所属的服务区域一致。")} control={<Field className="field-reset-background" label={t("接口地址")} value={settings.endpoint} onChange={(endpoint) => {
           if (!canReuseAiKey(settings, { ...settings, endpoint })) setDraftKey(undefined);
           setSettings((current) => ({ ...current, endpoint }));
@@ -253,14 +215,20 @@ function AiSettings() {
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
         </SettingsRow>}
         {!local && <SettingsRow title={t("密钥保存方式")} description={selectedStorageDescription} control={<SelectMenu<ApiKeyStorage> label={t("密钥保存方式")} value={settings.apiKeyStorage} options={apiKeyStorageOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={(apiKeyStorage) => setSettings((current) => ({ ...current, apiKeyStorage }))} className="settings-select-menu" />} />}
-        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<div className="ai-connection-test">{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}<Button variant="quiet" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><LinkIcon size={18} aria-hidden="true" />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button></div>} />
+        <SettingsRow title={t("测试连接")} description={t("发送一条测试请求，不会保存设置或密钥。")} control={<div className="ai-connection-test">{connectionMessage ? <span className={connectionState === "success" ? "is-success" : "is-error"} role="status">{connectionMessage}</span> : null}<Button variant="muted" size="sm" isDisabled={connectionState === "testing"} onPress={() => void testConnection()}><LinkIcon size={18} aria-hidden="true" />{connectionState === "testing" ? t("正在测试…") : t("测试连接")}</Button></div>} />
       </SettingsCard>
+    </section>
+    ) : <>
+    <section className="settings-form-section">
+      <SettingsSectionHeading title={t("整理收藏")} description={description} />
+      <SettingsCard><Switch className="settings-option-switch" label={t("启用 AI 整理")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
     </section>
     <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("整理任务")} />
       <AiTasks saved={savedSettings} retry={retryFailed} />
     </section>
+    </>}
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     {state === "saved" ? <p className="form-success" role="status">{t("AI 设置已保存")}</p> : null}
   </div>;
@@ -298,8 +266,8 @@ function ArchiveSettings() {
     showUndoToast(t("已删除收藏项"), { subject: deleted.item.title, onUndo: () => restoreDeletedItem(deleted) });
   };
   return <div className="settings-form">
-    <SettingsHeader title={t("归档")} description={t("归档后，收藏项会从收藏库中隐藏。你可以在这里恢复或永久删除它们。")} />
-    <section className="settings-form-section"><SettingsSectionHeading title={t("已归档的收藏项")} /><SettingsCard className="archive-settings-list">{items.length ? items.map((item) => <article className="settings-list-row" key={item.id}><div><strong>{item.title}</strong><span>{formatUiDate(item.archivedAt!, true)}</span></div><div className="settings-list-actions"><Button size="sm" variant="soft" onPress={() => void restoreItem(item.id)}>{t("恢复")}</Button><Button size="sm" variant="dangerGhost" onPress={() => void deleteArchivedItem(item.id)}>{t("删除")}</Button></div></article>) : <div className="settings-empty-row">{t("归档的收藏项会显示在这里。")}</div>}</SettingsCard></section>
+    <SettingsHeader title={t("归档")} />
+    <section className="settings-form-section"><SettingsSectionHeading title={t("已归档的收藏项")} description={t("归档后，收藏项会从收藏库中隐藏。你可以在这里恢复或永久删除它们。")} /><SettingsCard className="archive-settings-list">{items.length ? items.map((item) => <article className="settings-list-row" key={item.id}><div><strong>{item.title}</strong><span>{formatUiDate(item.archivedAt!, true)}</span></div><div className="settings-list-actions"><Button size="sm" variant="muted" onPress={() => void restoreItem(item.id)}>{t("恢复")}</Button><Button size="sm" variant="dangerGhost" onPress={() => void deleteArchivedItem(item.id)}>{t("删除")}</Button></div></article>) : <div className="settings-empty-row">{t("归档的收藏项会显示在这里。")}</div>}</SettingsCard></section>
   </div>;
 }
 
@@ -308,12 +276,6 @@ const themeOptions: ReadonlyArray<{ value: ThemePreference; label: string }> = [
   { value: "dark", label: "深色" },
   { value: "light", label: "浅色" },
 ];
-const languageOptions: ReadonlyArray<{ value: LanguagePreference; label: string }> = [
-  { value: "system", label: "跟随系统" },
-  { value: "zh-CN", label: "中文" },
-  { value: "en-US", label: "English" },
-];
-
 function ThemePreviewScene({ tone, half }: { tone: "dark" | "light"; half?: "left" | "right" }) {
   return <span className={`theme-preview-scene theme-preview--${tone}${half ? ` theme-preview-scene--${half}` : ""}`}>
     <span className="theme-preview-sidebar">
@@ -331,10 +293,20 @@ function ThemePreviewScene({ tone, half }: { tone: "dark" | "light"; half?: "lef
 }
 
 function AppearanceSettings() {
+  const prefs = useGeneralPreferences();
+  const { showToast } = useToast();
+  function preference(name: keyof typeof appearanceChoices, label: string, description?: string) {
+    const options = Object.entries(appearanceChoices[name]).map(([value, text]) => ({ value, label: t(text) }));
+    return <SettingsRow title={label} description={description} control={
+      <SelectMenu className="settings-select-menu" label={label} value={prefs[name]} options={options}
+        onChange={(value) => void saveGeneral({ ...prefs, [name]: value }).catch(() =>
+          showToast(t("保存失败，请稍后重试。"), { tone: "danger" }))} />
+    } />;
+  }
+  const style = useSyncExternalStore(subscribeButtonStyle, getButtonStyle);
   const theme = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot);
-  const language = useLanguagePreference();
   return <div className="settings-form">
-    <SettingsHeader title={t("外观与语言")} />
+    <SettingsHeader title={t("外观")} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("界面显示")} />
       <SettingsCard className="appearance-settings-card">
@@ -351,12 +323,25 @@ function AppearanceSettings() {
           }
         />
         <SettingsRow
-          title={t("界面语言")}
-          description={t("AI 默认跟随界面语言，也可在 AI 助手中单独设置。已保存的内容保持不变。")}
+          title={t("按钮样式")}
+          description={t("仅影响工作台的「＋」、详情页主按钮，以及快速收藏、保存、删除确认、导入和备份等关键操作。筛选、星标等按钮保持原样。")}
           control={
-            <SelectMenu label={t("界面语言")} value={language} options={languageOptions.map((option) => ({ ...option, label: t(option.label) }))} onChange={(next) => void setLanguagePreference(next)} />
+            <RadioGroup<ButtonStyle> label={t("按钮样式")} className="appearance-theme-options button-style-options"
+              orientation="horizontal" value={style}
+              options={[{ value: "flat", label: t("简约") }, { value: "raised", label: t("立体") }]}
+              onChange={next => void setButtonStyle(next).catch(() => showToast(t("未能保存按钮样式，请重试。"), { tone: "danger" }))}
+              renderOption={option => <span className="theme-preview button-style-preview">
+                <span className={buttonStyles({ variant: option.value === "flat" ? "primary" : "raisedPrimary" })}>{option.label}</span>
+              </span>}
+            />
           }
         />
+        {preference("interfaceDensity", t("界面密度"))}
+        {preference("cardRadius", t("卡片圆角"))}
+        {preference("coverSource", t("工作台卡片封面"), t("缺少所选图片时自动生成封面。"))}
+        {preference("detailPreview", t("网站详情默认预览"), t("没有截图时先显示封面，可在详情顶部切换。"))}
+        {preference("coverRatio", t("封面比例"), t("原始比例会完整显示图片，网格中可能留白。"))}
+        {preference("motion", t("减少动态效果"))}
       </SettingsCard>
     </section>
   </div>;
@@ -408,12 +393,14 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
       <p>{t("在浏览器中收藏、整理和回顾网站、文章与关注源。")}</p>
     </div>
     <SettingsCard className="about-details">
-      <SettingsRow title={t("开发者")} description="Leo" control={<a className="button button-soft" href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>} />
-      <SettingsRow title={t("当前版本")} description={tf("Wispora v{version} · 收藏库保存在当前浏览器中。", { version })} control={<Button variant="soft" isDisabled={isCheckingUpdate} onPress={() => void checkForUpdates()}>{isCheckingUpdate ? t("正在检查…") : t("检查更新")}</Button>} />
-      <SettingsRow title={t("更新与反馈")} control={<div className="about-support-links">
-        <Button variant="ghost" size="sm" onPress={onChangelog}>{t("查看更新日志")}</Button>
-        <a href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <ExternalLinkIcon size={18} aria-hidden="true" /></a>
-        <a href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>
+      <SettingsRow title={t("当前版本")} description={`Wispora v${version}`} control={<div className="about-support-links">
+        <Button variant="muted" size="sm" onPress={onChangelog}>{t("查看更新日志")}</Button>
+        <Button variant="muted" size="sm" isDisabled={isCheckingUpdate} onPress={() => void checkForUpdates()}>{isCheckingUpdate ? t("正在检查…") : t("检查更新")}</Button>
+      </div>} />
+      <SettingsRow title={t("开发者")} description="Leo" control={<a className={buttonStyles({ variant: "muted", size: "sm" })} href="https://github.com/leoyug" target="_blank" rel="noopener noreferrer">{t("访问 GitHub 主页")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>} />
+      <SettingsRow title={t("项目与反馈")} control={<div className="about-support-links">
+        <a className={buttonStyles({ variant: "muted", size: "sm" })} href="https://github.com/leoyug/Wispora" target="_blank" rel="noopener noreferrer">GitHub <ExternalLinkIcon size={18} aria-hidden="true" /></a>
+        <a className={buttonStyles({ variant: "muted", size: "sm" })} href="https://github.com/leoyug/Wispora/issues" target="_blank" rel="noopener noreferrer">{t("反馈问题")} <ExternalLinkIcon size={18} aria-hidden="true" /></a>
       </div>} />
     </SettingsCard>
   </div>;
@@ -422,20 +409,21 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
 const settingsGroups = [
   { title: "个人偏好", items: [
     { id: "general", icon: SettingsIcon, label: "通用" },
-    { id: "appearance", icon: ColorPaletteIcon, label: "外观与语言" },
+    { id: "appearance", icon: ColorPaletteIcon, label: "外观" },
   ] },
   { title: "收藏管理", items: [
     { id: "tags", icon: TagsIcon, label: "管理标签" },
     { id: "archive", icon: ArchiveIcon, label: "归档" },
-    { id: "bookmarks", icon: BookmarkIcon, label: "导入书签" },
     { id: "legacy-views", icon: ImportIcon, label: "迁移快捷视图" },
   ] },
   { title: "智能功能", items: [
-    { id: "ai", icon: SparklesIcon, label: "AI 助手" },
+    { id: "providers", icon: KeySquareIcon, label: "提供商" },
+    { id: "ai", icon: SparklesIcon, label: "AI 功能" },
     { id: "digest", icon: NewspaperIcon, label: "内容简报" },
   ] },
   { title: "数据与隐私", items: [
-    { id: "backup", icon: DatabaseIcon, label: "存储与备份" },
+    { id: "bookmarks", icon: BookmarkIcon, label: "导入与导出" },
+    { id: "backup", icon: DatabaseIcon, label: "数据备份" },
     { id: "privacy", icon: ShieldIcon, label: "隐私与权限" },
   ] },
   { title: "其他", items: [
@@ -464,7 +452,7 @@ export function SettingsPage({ initialSection = "appearance" }: { initialSection
     return () => animations.forEach((animation) => animation.cancel());
   }, [selectedSection]);
 
-  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("ai")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <BookmarkSettings /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" ? <AiSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("providers")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <TransferSettings items={items} /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" || selectedSection === "providers" ? <AiSettings key={selectedSection} providers={selectedSection === "providers"} /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}

@@ -11,6 +11,8 @@ interface SelectMenuOption<T extends string> {
   label: string;
   icon?: ReactNode;
   preview?: ReactNode;
+  hint?: string;
+  separatorBefore?: boolean;
 }
 
 interface SelectMenuProps<T extends string> {
@@ -20,17 +22,19 @@ interface SelectMenuProps<T extends string> {
   onChange: (value: T) => void;
   icon?: ReactNode;
   className?: string;
+  triggerLabel?: string;
+  isDisabled?: boolean;
   searchPlaceholder?: string;
   variant?: "default" | "visual";
 }
 
-export function SelectMenu<T extends string>({ label, value, options, onChange, icon, className, searchPlaceholder, variant = "default" }: SelectMenuProps<T>) {
+export function SelectMenu<T extends string>({ label, value, options, onChange, icon, className, triggerLabel, isDisabled, searchPlaceholder, variant = "default" }: SelectMenuProps<T>) {
   const selected = options.find((option) => option.value === value);
-  const { query, visibleOptions, searchField } = useFacetSearch(options, label, searchPlaceholder);
+  const { query, visibleOptions, searchField, resetQuery } = useFacetSearch(options, label, searchPlaceholder);
   const [open, setOpen] = useState(false);
   if (searchPlaceholder) {
     return <FieldInputContext.Provider value={null}><div className={cn("select-menu", className)}>
-      <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+      <DialogTrigger isOpen={open} onOpenChange={(next) => { if (next) resetQuery(); setOpen(next); }}>
         <Button className="toolbar-trigger select-menu-trigger" aria-label={label + " · " + (selected?.label ?? value)}>
           <span>{selected?.label ?? value}</span>
           <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
@@ -45,7 +49,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
                   onChange(String(key) as T);
                   setOpen(false);
                 }} renderEmptyState={() => <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}>
-                {option => <ListBoxItem id={option.value} className="select-menu-option" textValue={option.label}>
+                {option => <ListBoxItem id={option.value} className={cn("select-menu-option", option.separatorBefore && "menu-item-separated")} textValue={option.label}>
                   <span className="select-menu-option-label"><OptionMatch text={option.label} query={query.trim()} /></span>
                   <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
                 </ListBoxItem>}
@@ -56,18 +60,18 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
     </div></FieldInputContext.Provider>;
   }
   return (
-    <Select className={cn("select-menu", className)} aria-label={label} selectedKey={value} onSelectionChange={(key) => key !== null && onChange(String(key) as T)}>
+    <Select isDisabled={isDisabled} className={cn("select-menu", className)} aria-label={label} selectedKey={value} onSelectionChange={(key) => key !== null && onChange(String(key) as T)}>
       <Button className="toolbar-trigger select-menu-trigger" aria-label={label}>
         {selected?.icon ?? icon}
-        <SelectValue>{({ selectedText }) => selectedText}</SelectValue>
+        <SelectValue>{({ selectedText }) => triggerLabel ?? selectedText}</SelectValue>
         <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
       </Button>
       <Popover className={cn("popover-surface select-menu-popover", variant === "visual" && "select-menu-visual")} placement="bottom end" offset={6}>
         <ListBox className="select-menu-list" items={options} layout={variant === "visual" ? "grid" : "stack"}>
           {(option) => (
-            <ListBoxItem id={option.value} className="select-menu-option" textValue={option.label}>
+            <ListBoxItem id={option.value} className={cn("select-menu-option", option.separatorBefore && "menu-item-separated")} textValue={option.label}>
               {variant === "visual" ? <div className="select-menu-preview" aria-hidden="true">{option.preview}</div> : null}
-              <span className="select-menu-option-label">{variant === "default" && option.icon}{option.label}</span>
+              <span className="select-menu-option-label">{variant === "default" && option.icon}{option.label}{option.hint && <small>{option.hint}</small>}</span>
               <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
             </ListBoxItem>
           )}

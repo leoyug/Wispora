@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRightIcon } from "@/src/components/ui/icons";
+import { CheckIcon, ChevronRightIcon } from "@/src/components/ui/icons";
 import { Menu, MenuContent, MenuSubMenu, SubMenuContent, MenuSurface, MenuItem } from "./Menu";
 
 export interface ContextMenuAction {
@@ -14,13 +14,14 @@ export interface ContextMenuAction {
   disabled?: boolean;
 }
 
-type AnchoredAction = ContextMenuAction | (Omit<ContextMenuAction, "onAction"> & { children: ContextMenuAction[] });
+type AnchoredAction = ContextMenuAction | (Omit<ContextMenuAction, "onAction"> & { children: ContextMenuAction[]; selectedId?: string });
 
-function actionRow(action: AnchoredAction) {
+function actionRow(action: AnchoredAction, choice = false) {
   return (
     <MenuItem key={action.id} id={action.id} textValue={action.label} isDisabled={action.disabled}
       separatorBefore={action.separatorBefore} danger={action.danger}>
       {action.icon}<span>{action.label}</span>
+      {choice && <CheckIcon className="select-menu-check" size={18} />}
       {"children" in action && <ChevronRightIcon size={18} aria-hidden="true" />}
     </MenuItem>
   );
@@ -43,9 +44,12 @@ export function AnchoredContextMenu({ label, trigger, actions }: {
         {actions.map((action) => "children" in action ? (
           <MenuSubMenu key={action.id} delay={150}>
             {actionRow(action)}
-            <SubMenuContent className="item-context-menu" aria-label={action.label}
+            <SubMenuContent className={action.selectedId ? "item-context-menu choice-menu" : "item-context-menu"} aria-label={action.label}
+              selectionMode={action.selectedId ? "single" : "none"}
+              selectedKeys={action.selectedId ? [action.selectedId] : undefined}
+              disallowEmptySelection={!!action.selectedId}
               onAction={(id) => void action.children.find((entry) => entry.id === id)?.onAction()}>
-              {action.children.map(actionRow)}
+              {action.children.map(child => actionRow(child, !!action.selectedId))}
             </SubMenuContent>
           </MenuSubMenu>
         ) : actionRow(action))}
@@ -132,7 +136,7 @@ export function ContextMenu({ label, position, actions, onClose }: ContextMenuPr
           onClose();
         }}
       >
-        {actions.map(actionRow)}
+        {actions.map(action => actionRow(action))}
       </MenuSurface>
     </div>,
     document.body,

@@ -17,7 +17,7 @@ export function useDebouncedSearch(query: string, search: SearchItems, ready: bo
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef({ query, search, ready, composing });
   latest.current = { query, search, ready, composing };
-  const previousKey = useRef(immediateKey);
+  const previousKey = useRef<string | null>(null);
 
   const runNow = useCallback(() => {
     clearTimeout(timer.current);
@@ -35,8 +35,9 @@ export function useDebouncedSearch(query: string, search: SearchItems, ready: bo
 
   useEffect(() => {
     const immediate = previousKey.current !== immediateKey;
-    previousKey.current = immediateKey;
     if (ready && !composing) {
+      // Only debounce typing. Opening the panel and changing filters need a preview immediately.
+      previousKey.current = immediateKey;
       if (immediate) runNow();
       else timer.current = setTimeout(runNow, 200);
     }

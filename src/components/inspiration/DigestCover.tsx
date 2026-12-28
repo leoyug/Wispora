@@ -6,6 +6,7 @@ export function DigestCover({
   digest,
   large = false,
   number,
+  archiveLabel,
 }: {
   digest: Pick<
     ContentDigest,
@@ -13,6 +14,7 @@ export function DigestCover({
   >;
   large?: boolean;
   number?: number;
+  archiveLabel?: string;
 }) {
   const entries = digest.entries.length ? digest.entries : digest.retrospective;
   const illustrated = entries.filter((e) => e.cover.image || e.cover.blob);
@@ -24,11 +26,12 @@ export function DigestCover({
       </div>
     );
   const tag = entries.flatMap((e) => e.tags).find((t) => /^(?:[a-zA-Z]{2,8}|\p{Script=Han}{2,6})$/u.test(t));
-  const topic = tag?.toUpperCase() ?? (digest.kind === "daily" ? "DAILY" : "WEEKLY");
+  const topic = tag?.toUpperCase() ?? (archiveLabel ? "DIGEST" : digest.kind === "daily" ? "DAILY" : "WEEKLY");
   return (
     <DigestCollage
+      archiveLabel={archiveLabel}
       artwork={digest.generatedCover}
-      art={digest.coverStyle === "art"}
+      art={digest.coverStyle === "art" || (!!archiveLabel && !digest.coverStyle && !!digest.generatedCover)}
       kind={digest.kind}
       number={number}
       topic={topic}

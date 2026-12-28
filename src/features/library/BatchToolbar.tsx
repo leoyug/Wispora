@@ -151,7 +151,10 @@ export function BatchToolbar({ display, preview, batch, count, collections, memb
   const read = !!articles.length && articles.every((row) => display(row).isRead);
   const readAction = getReadStatusAction(read);
   const starred = !!n && selected.every((row) => display(row).isFavorite);
-  const summary = tf("已选择 {count} 项", { count: n });
+  const summary = full
+    ? tf("已全选 {count} 项", { count })
+    : n ? tf("已选择 {selected} / {count} 项", { selected: n, count })
+    : t("多选中，点击空白处退出");
   const button = (label: string, icon: React.ReactNode, press: () => void, unavailable = false, className?: string) => (
     <Tooltip content={label} placement="bottom">
       <Button
@@ -180,7 +183,7 @@ export function BatchToolbar({ display, preview, batch, count, collections, memb
           </CheckboxField>
           <span aria-live="polite">{summary}</span>
         </div>
-        <div className="batch-actions" aria-busy={busy}>
+        {n > 0 && <div className="batch-actions" aria-busy={busy}>
           {button(t("打开网页"), <ExternalLinkIcon />, () => open(selected))}
           <Menu>
             <Button variant="secondary" size="icon" aria-label={t("复制")} isDisabled={disabled}>
@@ -206,10 +209,11 @@ export function BatchToolbar({ display, preview, batch, count, collections, memb
           {button(t("归档"), <ArchiveIcon />, () => void submit({ kind: "archive" }))}
           {collectionId && button(t("从此灵感集移除"), <MinusCircleIcon />, () => void submit({ kind: "remove", collectionId }))}
           {button(t("删除"), <TrashIcon />, () => setDialog("delete"), false, "batch-delete")}
-        </div>
-        <Button variant="ghost" isDisabled={busy} onPress={batch.exit}>
+        </div>}
+        <Button variant={n ? "ghost" : "soft"} isDisabled={busy} onPress={batch.exit}>
           <CloseIcon size={18} />
           {t("退出多选")}
+          {!n && <kbd>Esc</kbd>}
         </Button>
       </div>
       {dialog === "join" && (

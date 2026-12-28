@@ -1,5 +1,5 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useState } from "react";
-import { TagsIcon } from "@/src/components/ui/icons";
 import type { Tag } from "@/src/domain/inspiration";
 import { t } from "@/src/i18n/ui";
 import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
@@ -29,7 +29,7 @@ export function TagDialog({ summary, tags, initialNames, close, onSave }: TagDia
         if (!value) close();
       }}
     >
-      <Modal className="form-modal">
+      <Modal className="form-modal library-picker-modal">
         <Dialog className="form-dialog" aria-label={title}>
           <form
             onSubmit={(event) => {
@@ -47,14 +47,14 @@ export function TagDialog({ summary, tags, initialNames, close, onSave }: TagDia
             <FormDialogHeader
               title={title}
               description={summary}
-              icon={<TagsIcon />}
+              icon="tags"
               onClose={close}
               closeLabel={t("关闭")}
               isDisabled={busy}
             />
-            <div className="form-dialog-body">
+            <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body" }}>
               <TagInput placement="inline" inputName="draft" label={editing ? t("标签") : title} options={tags} tags={names} onChange={setNames} autoFocus />
-            </div>
+            </ScrollArea>
             <FormDialogFooter onCancel={close} submitLabel={editing ? t("保存") : t("添加")} isPending={busy} />
           </form>
         </Dialog>

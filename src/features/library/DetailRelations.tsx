@@ -8,7 +8,7 @@ import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
-import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
+import { FacetFilterOption, FacetOptions } from "@/src/components/ui/FacetFilter";
 import { useToast } from "@/src/components/ui/Toast";
 
 export interface DetailCatalog {
@@ -116,7 +116,7 @@ export function DetailRelations({
                   else if (create) void toggle("", clean, true);
                 }}
               />
-              <div className="facet-filter-options relation-options">
+              <FacetOptions query={query} className="relation-options">
                 {create && (
                   <Button className="relation-create" variant="ghost" size="sm" isDisabled={busy} onPress={() => void toggle("", clean, true)}>
                     <OptionMatch text={folders ? tf("创建新灵感集“{name}”", { name: clean }) : t("创建新标签“") + clean + "”"} query={clean} />
@@ -124,7 +124,7 @@ export function DetailRelations({
                 )}
                 {matches.map((x) => (
                   <FacetFilterOption
-                    label={<OptionMatch text={x.name} query={clean} />}
+                    label={<OptionMatch text={folders ? x.name : "#" + x.name} query={clean} />}
                     key={x.id}
                     isSelected={x.chosen}
                     isDisabled={busy}
@@ -132,7 +132,7 @@ export function DetailRelations({
                   />
                 ))}
                 {!create && !matches.length && <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}
-              </div>
+              </FacetOptions>
             </>
           )}
         </PopoverDialog>
@@ -141,13 +141,13 @@ export function DetailRelations({
         {chosen.map((x) => (
             <Badge
               key={x.id}
-              variant={folders ? "neutral" : "accent"}
+              variant="neutral"
               removable
               aria-label={tf("移除 {name}", { name: x.name })}
               onPress={() => void toggle(x.id, x.name, false)}
             >
               {folders && <FolderIcon size={16} aria-hidden="true" />}
-              <span>{x.name}</span>
+              <span>{!folders && "#"}{x.name}</span>
             </Badge>
           ))}
       </div>

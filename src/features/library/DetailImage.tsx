@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { t } from "@/src/i18n/ui";
 
@@ -62,7 +63,7 @@ export function DetailImage({
     reset.current = () => { if (scale !== 1) resize(1, 0, 0, true); };
     function elasticLimit(next: number, cx: number, cy: number) {
       resize(next, cx, cy);
-      if (next === scale || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (next === scale || prefersReducedMotion()) return;
       const overshoot = Math.tanh((next - scale) / scale) * 0.06;
       node.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale * (1 + overshoot) + ")";
     }

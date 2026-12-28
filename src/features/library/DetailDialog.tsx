@@ -1,36 +1,41 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { attachDetailCaret } from "./detailCaret";
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { contentKindIcons } from "@/src/components/inspiration/InspirationSourceIcon";
 import { ReadStatusIcon } from "@/src/components/inspiration/ReadStatusButton";
 import {
+  CameraIcon,
+  ImageIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
-  CopyIcon,
   ExternalLinkIcon,
-  ImageIcon,
-  SidebarIcon,
+  PanelRightIcon,
 } from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
-import { useDeferredValue, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { CoverArt } from "@/src/components/inspiration/CoverArt";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { CoverArt, useLocalImage } from "@/src/components/inspiration/CoverArt";
 import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
-import { Tooltip } from "@/src/components/ui/Tooltip";
+import { captureSavedWebsite, fetchCoverOgImage, requestVisibleCover } from "@/src/capture/detailCover";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { SiteIcon } from "@/src/components/inspiration/SiteIcon";
 import { useToast } from "@/src/components/ui/Toast";
-import { Button } from "@/src/components/ui/Button";
-import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
+import { Button, buttonStyles, useButtonVariant } from "@/src/components/ui/Button";
+import { DetailCoverMenu, type CoverChoice } from "./DetailCoverMenu";
 import { Field } from "@/src/components/ui/Field";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { inspirationRepository as repo } from "@/src/db/repository";
 import type { ExtensionRequest } from "@/src/capture/types";
 import type { LibraryItem, SavedItemKind, UpdateSavedItemInput } from "@/src/domain/inspiration";
-import { onOriginalLink } from "@/src/lib/generalPreferences";
+import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { t, tf } from "@/src/i18n/ui";
 import { formatUiDate } from "@/src/i18n/date";
 import { DetailImage } from "./DetailImage";
 import { DetailMore } from "./DetailMore";
+import { FollowUpdates } from "./FollowUpdates";
 import { DetailReader } from "./DetailReader";
 import { DetailRelations, type DetailCatalog } from "./DetailRelations";
 import { enterDetail, openDetailMotion, closeDetailMotion, switchDetail } from "./detailMotion";
@@ -58,14 +63,11 @@ interface Props {
 type Active = Props & { item: LibraryItem };
 const narrow = "(max-width: 767px)";
 export function DetailDialog(props: Props) {
-  // Commit the backdrop on the input frame. Defer only the initial mount
-  // of the focus scope, never the selected item during navigation.
-  const ready = useDeferredValue(!!props.item);
   if (!props.item) return null;
   return (
     <>
       {createPortal(<div className="wd-backdrop" aria-hidden="true" />, document.body)}
-      {ready && <Session {...props} item={props.item} />}
+      <Session {...props} item={props.item} />
     </>
   );
 }
@@ -101,7 +103,7 @@ function Session(props: Active) {
   const beforeResize = useRef<{ stage: DOMRect; photo?: DOMRect } | null>(null);
   function expand(open: boolean) {
     root.current?.setAttribute("data-toggled", "");
-    if (!small && open !== panels[panel] && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!small && open !== panels[panel] && !prefersReducedMotion()) {
       const stage = root.current?.querySelector(".wd-stage:not(.wd-out)");
       if (stage) beforeResize.current = {
         stage: stage.getBoundingClientRect(),
@@ -234,6 +236,7 @@ function Detail({
   onShowSite,
   returnToSearch,
 }: Active & { positions: Map<string, number>; small: boolean; expanded: boolean; expand: (open: boolean) => void }) {
+  const linkClass = buttonStyles({ variant: useButtonVariant("primary", "raisedPrimary") });
   // Bridge the interval between a committed edit and the library live query.
   const [saved, setSaved] = useState<Partial<Pick<LibraryItem, "title" | "description">>>({});
   useEffect(() => {
@@ -258,7 +261,11 @@ function Detail({
   const [image, show] = useState<HTMLImageElement | null>(null);
   const [zoomed, zoom] = useState(false);
   useEffect(() => zoom(false), [item.kind]);
-  const [pending, preview] = useState<File | null>(null);
+  const { coverSource, detailPreview } = useGeneralPreferences();
+  const shot = useRef<AbortController | null>(null);
+  useEffect(() => () => shot.current?.abort(), []);
+  const [screenshot, setScreenshot] = useState<"screenshot" | "default" | null>(null);
+  const [pending, preview] = useState<{ file: File; source: CoverChoice } | null>(null);
   const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -270,6 +277,8 @@ function Detail({
   const [full, unfold] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const description = useRef<HTMLButtonElement>(null);
+  const caret = useRef<number | null>(null);
+  const keyboardEdit = useRef(true);
   const saving = useRef<Promise<boolean> | null>(null);
   const start = useRef<{ x: number; y: number; touch: boolean; time: number } | null>(null);
   const blockClick = useRef(false);
@@ -294,8 +303,11 @@ function Detail({
   const article = item.kind === "article";
   const follow = item.kind === "follow";
   const sheet = article || reading;
+  const [showPageShot, setShowPageShot] = useState(detailPreview === "screenshot");
+  const pageShot = item.kind === "website" && showPageShot ? item.pageShot : undefined;
+  const pageShotUrl = useLocalImage(pageShot?.blob);
   const cover = !!(item.cover.image || item.cover.blob) && !failed;
-  const blocked = !!image || !!pending || !!confirm;
+  const blocked = !!screenshot || !!image || !!pending || !!confirm;
 
   const panel = useRef<HTMLElement>(null);
   useEffect(() => fail(false), [item.cover.blob, item.cover.image]);
@@ -309,7 +321,15 @@ function Detail({
   }, [full, edit, item.description, expanded]);
   useLayoutEffect(() => {
     if (blocked) return;
-    if (edit) panel.current?.querySelector<HTMLElement>(".wd-edit input,.wd-edit textarea")?.focus();
+    const input = panel.current?.querySelector<HTMLTextAreaElement>(".wd-edit textarea");
+    if (!edit || !input) return;
+    input.focus();
+    if (caret.current !== null) {
+      input.setSelectionRange(caret.current, caret.current);
+      input.scrollTop = 0;
+      caret.current = null;
+    }
+    return attachDetailCaret(input);
   }, [edit, blocked]);
   async function update(input: UpdateSavedItemInput) {
     try {
@@ -328,7 +348,7 @@ function Detail({
     if (!edit) return Promise.resolve(true);
     if (edit === "title" && !draft.trim()) {
       report(t("标题不能为空"));
-      panel.current?.querySelector<HTMLInputElement>(".wd-edit input")?.focus();
+      panel.current?.querySelector<HTMLTextAreaElement>(".wd-edit textarea")?.focus();
       return Promise.resolve(false);
     }
     setSavingDraft(true);
@@ -339,7 +359,7 @@ function Detail({
           if (draft.trim() !== item[field]) setSaved((prev) => ({ ...prev, [field]: draft.trim() }));
           setEdit(null);
           report("");
-        } else panel.current?.querySelector<HTMLElement>(".wd-edit input,.wd-edit textarea")?.focus();
+        } else panel.current?.querySelector<HTMLElement>(".wd-edit textarea")?.focus();
         return ok;
       })
       .finally(() => {
@@ -349,8 +369,12 @@ function Detail({
     saving.current = promise;
     return promise;
   }
-  async function begin(field: "title" | "description") {
+  async function begin(field: "title" | "description", event: React.MouseEvent<HTMLButtonElement>) {
+    const point = event.detail ? document.caretPositionFromPoint?.(event.clientX, event.clientY) : null;
+    const offset = point && point.offsetNode === event.currentTarget.firstChild ? point.offset : null;
     if (!(await save())) return;
+    keyboardEdit.current = event.detail === 0;
+    caret.current = offset;
     write(item[field]);
     setEdit(field);
   }
@@ -383,6 +407,7 @@ function Detail({
   }
   function escape() {
     if (busy) return;
+    if (screenshot) { setScreenshot(null); return; }
     if (confirm) {
       ask(null);
       return;
@@ -392,7 +417,9 @@ function Detail({
       return;
     }
     if (edit) {
+      const button = panel.current?.querySelector<HTMLButtonElement>(".wd-copy:has(+ .wd-edit)");
       cancel();
+      requestAnimationFrame(() => button?.focus({ preventScroll: true }));
       return;
     }
     back();
@@ -457,6 +484,72 @@ function Detail({
       window.removeEventListener("paste", paste);
     };
   });
+  async function chooseCover(source: "default" | "og" | "screenshot", refresh: boolean) {
+    if (blocked || busy || !(await save())) return;
+    shot.current?.abort();
+    if (!refresh && item.kind === "website" && item.pageShot && (source === "screenshot" || (source === "default" && coverSource === "screenshot"))) {
+      setShowPageShot(true);
+      return;
+    }
+    if (source === "screenshot" || (source === "default" && coverSource === "screenshot")) {
+      setScreenshot(source);
+      return;
+    }
+    setBusy(true);
+    try {
+      const cached = item.cover.ogImage ?? (article ? undefined : item.cover.image);
+      const image = !refresh && cached ? cached : await fetchCoverOgImage(item.url);
+      if (!image || image === "denied") {
+        showToast(t(image ? "未获网站授权，已保留原封面" : "未找到页面 OG 图，已保留原封面"), { tone: "danger" });
+        return;
+      }
+      const test = new Image();
+      test.referrerPolicy = "no-referrer";
+      test.src = image;
+      const timeout = window.setTimeout(() => test.removeAttribute("src"), 12000);
+      try { await test.decode(); } finally { clearTimeout(timeout); }
+      if (await update({ coverSource: source, coverOgImage: image })) {
+        setShowPageShot(false);
+        zoom(false);
+        fail(false);
+      }
+    } catch {
+      showToast(t("无法读取页面 OG 图，已保留原封面"), { tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function startScreenshot() {
+    if (!screenshot) return;
+    const controller = new AbortController();
+    shot.current = controller;
+    setScreenshot(null);
+    if (item.kind === "website") {
+      setBusy(true);
+      try {
+        const pageShot = await captureSavedWebsite(item.url, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!pageShot) {
+          showToast(t("未获网站授权，已保留原封面"), { tone: "danger" });
+        } else if (await update({ pageShot })) {
+          setShowPageShot(true);
+          zoom(false);
+          fail(false);
+          panel.current?.closest(".wd-root")?.querySelector(".wd-shot-scroll")?.scrollTo(0, 0);
+        }
+      } catch {
+        if (!controller.signal.aborted) showToast(t("未能完成长截图，已保留原封面"), { tone: "danger" });
+      } finally { setBusy(false); }
+      return;
+    }
+    const failed = () => showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), { tone: "danger" });
+    try {
+      await requestVisibleCover(item.url, controller.signal, file => {
+        if (file) preview({ file, source: screenshot });
+        else failed();
+      });
+    } catch { failed(); }
+  }
   async function addCover(file: File) {
     if (blocked || busy || !(await save())) return;
     if (!file.type.startsWith("image/")) {
@@ -466,7 +559,8 @@ function Detail({
     try {
       const bitmap = await createImageBitmap(file);
       bitmap.close();
-      preview(file);
+      shot.current?.abort();
+      preview({ file, source: "upload" });
     } catch {
       showToast(t("图片加载失败"), { tone: "danger" });
     }
@@ -476,8 +570,9 @@ function Detail({
     setBusy(true);
     try {
       if (pending) {
-        if (await update({ coverBlob: pending })) {
+        if (await update({ coverBlob: pending.file, coverSource: pending.source })) {
           preview(null);
+          setShowPageShot(false);
           zoom(false);
           fail(false);
         }
@@ -495,6 +590,7 @@ function Detail({
   }
   async function more(action: string) {
     if (busy || !(await save())) return;
+    if (action === "copy") onCopy(item.url);
     if (action === "delete") ask("delete");
     if (action === "snapshot") {
       read(true);
@@ -577,59 +673,51 @@ function Detail({
       </Button>
     </>
   );
-  const exit = (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={small && expanded ? t("收起面板") : returnToSearch ? t("返回搜索") : t("关闭")}
-      onPress={async () => {
-        if (await save()) {
-          if (small && expanded) expand(false);
-          else onClose();
-        }
-      }}
-    >
-      <CloseIcon size={20} />
+  const togglePanel = (
+    <Button size="icon" variant="ghost" className="wd-panel-toggle"
+      aria-label={expanded ? t("收起信息") : t("展开信息")}
+      onPress={async () => { if (await save()) expand(!expanded); }}>
+      <PanelRightIcon size={20} />
     </Button>
   );
-  const picker = (
-    <Tooltip content={t("点击选择图片，或在详情中按 ⌘V / Ctrl+V 粘贴图片")} placement="top">
-      <FilePickerButton accept="image/*" variant="ghost" className="toolbar-trigger select-menu-trigger" onSelect={addCover}>
-        <ImageIcon className="wd-cover-icon" size={18} />{cover ? t("更换封面") : t("添加封面")}
-      </FilePickerButton>
-    </Tooltip>
-  );
-  function editor(field: "title" | "description") {
+  function editableText(field: "title" | "description") {
     const title = field === "title";
+    const editing = edit === field;
     return (
-      <div
-        className="wd-edit"
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node) && !document.querySelector(".wd-content .confirm-modal"))
-            void save();
-        }}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-          if (e.key === "Enter" && (title || !e.shiftKey)) {
-            e.preventDefault();
-            void save();
-          }
-        }}
-      >
-        <Field
-          label={title ? t("标题") : t("描述")}
-          hideLabel
-          isReadOnly={savingDraft}
-          value={draft}
-          onChange={write}
-          multiline={!title}
-          rows={5}
-        />
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
+      <div className={title ? "wd-title" : "wd-desc"}>
+        {/* Keep the reading text in flow so editing never moves the next control. */}
+        <button
+          ref={title ? undefined : description}
+          className="wd-copy"
+          data-full={title || full}
+          aria-label={title ? tf("编辑标题：{title}", { title: item.title }) : t("编辑描述")}
+          onClick={(event) => void begin(field, event)}
+        >
+          {item[field] || t("暂无描述")}
+        </button>
+        {editing && (
+          <div className="wd-edit" data-keyboard={keyboardEdit.current}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node) && !document.querySelector(".wd-content .confirm-modal"))
+                void save();
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.key !== "Enter") return;
+              if (e.metaKey || e.ctrlKey) {
+                e.preventDefault();
+                const button = e.currentTarget.previousElementSibling;
+                void save().then(ok => {
+                  if (ok && button instanceof HTMLButtonElement) requestAnimationFrame(() => button.focus({ preventScroll: true }));
+                });
+              } else if (title) e.preventDefault();
+            }}
+          >
+            <Field label={title ? t("标题") : t("描述")} hideLabel multiline rows={1}
+              isReadOnly={savingDraft} value={draft}
+              onChange={(value) => write(title ? value.replace(/[\r\n]+/g, " ") : value)} />
+          </div>
         )}
+        {editing && error && <p role="alert" className="form-error">{error}</p>}
       </div>
     );
   }
@@ -659,8 +747,30 @@ function Detail({
           if (e.target === e.currentTarget) background();
         }}
       >
+        {item.kind === "website" && !sheet && !zoomed && (
+          <div className="wd-preview-switch">
+            <SegmentedControl<"shot" | "cover"> label={t("切换预览")} value={pageShot ? "shot" : "cover"}
+              options={[
+                { id: "shot", label: t("截图"), icon: <CameraIcon size={16} /> },
+                { id: "cover", label: t("封面"), icon: <ImageIcon size={16} /> },
+              ]}
+              onChange={mode => {
+                if (mode === "shot" && !item.pageShot) void chooseCover("screenshot", false);
+                else setShowPageShot(mode === "shot");
+              }} />
+          </div>
+        )}
         {sheet ? (
-          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} background={background} />
+          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} />
+        ) : pageShot ? (
+          <div className="wd-web" onClick={e => { if (e.target === e.currentTarget) background(); }}>
+            <div className="wd-shot" style={{ aspectRatio: pageShot.width / pageShot.height }}>
+              <ScrollArea orientation="vertical" viewportProps={{ className: "wd-shot-scroll", role: "region", "aria-label": t("网页长截图"), tabIndex: 0 }}>
+                <img src={pageShotUrl} width={pageShot.width} height={pageShot.height}
+                  alt={tf("{title} 封面", { title: item.title })} onError={() => setShowPageShot(false)} />
+              </ScrollArea>
+            </div>
+          </div>
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -671,16 +781,18 @@ function Detail({
                 <SiteIcon item={item} variant="avatar" />
                 <span>{Array.from(item.title)[0]}</span>
               </div>
-              <div className="wd-profile-text">
-                <h2>{item.title}</h2>
-                <span>{item.siteHost}</span>
-                <p>{item.description}</p>
+              <div className="wd-identity">
+                <div><h2>{item.title}</h2><span>{item.siteHost}</span></div>
+                <a className={linkClass} href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
+                  {t("访问主页")}
+                  <ExternalLinkIcon size={18} aria-hidden="true" focusable="false" />
+                </a>
               </div>
-              <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
-                {t("访问主页")}
-                <ExternalLinkIcon size={18} />
-              </a>
+              {item.description && <ScrollArea orientation="vertical" className="wd-profile-area" viewportProps={{ className: "wd-profile-text" }}>
+                <p>{item.description}</p>
+              </ScrollArea>}
             </div>
+            <FollowUpdates key={item.url} url={item.url} />
           </div>
         ) : (
           <>
@@ -694,18 +806,10 @@ function Detail({
                 <CoverArt item={item} large fit="contain" onUnavailable={() => fail(true)} />
               </DetailImage>
             </div>
-            {!zoomed && (
-              <>
-                <div className="wd-note">
-                  {!cover && (
-                    <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
-                  )}
-                  <div className="wd-identity">
-                    <div><SiteIcon item={item} /><span>{item.siteHost}</span></div>
-                  </div>
-                </div>
-                <div className="wd-edges">{nav}</div>
-              </>
+            {!zoomed && !cover && (
+              <div className="wd-note">
+                <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
+              </div>
             )}
           </>
         )}
@@ -715,34 +819,17 @@ function Detail({
           </Button>
         )}
       </div>
-      {!expanded && (
-        <div inert={blocked} className="wd-controls">
-          {exit}
-          <Button size="icon" variant="ghost" aria-label={t("展开信息")} onPress={() => expand(true)}>
-            <SidebarIcon size={20} />
-          </Button>
-          {nav}
-        </div>
-      )}
+      <Button className="wd-close" variant="ghost" size="icon" isDisabled={blocked}
+        aria-label={returnToSearch ? t("返回搜索") : t("关闭")}
+        onPress={async () => { if (await save()) onClose(); }}>
+        <CloseIcon size={20} />
+      </Button>
+      {!expanded && <div inert={blocked} className="wd-controls">{togglePanel}</div>}
+      {nav && !expanded && !blocked && !zoomed && <div className="wd-edges">{nav}</div>}
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
-        <header>
-          {exit}
-          {!small && (
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={t("收起信息")}
-              onPress={async () => {
-                if (await save()) expand(false);
-              }}
-            >
-              <SidebarIcon size={20} />
-            </Button>
-          )}
-          {nav}
-        </header>
-        <div className="wd-info">
+        <header>{nav}{togglePanel}</header>
+        <ScrollArea orientation="vertical" viewportProps={{ className: "wd-info" }}>
           <div className="wd-domain">
             <SiteIcon item={item} />
             <span>{item.siteHost}</span>
@@ -755,46 +842,25 @@ function Detail({
               showSite={siteItemCount > 1 ? onShowSite : undefined}
             />
           </div>
-          {edit === "title" ? (
-            editor("title")
-          ) : (
-            <button
-              className="wd-title"
-              aria-label={tf("编辑标题：{title}", { title: item.title })}
-              onClick={() => void begin("title")}
-            >
-              {item.title}
-            </button>
-          )}
-          {edit === "description" ? (
-            editor("description")
-          ) : (
-            <>
-              <button
-                ref={description}
-                className="wd-desc"
-                data-full={full}
-                aria-label={t("编辑描述")}
-                onClick={() => void begin("description")}
-              >
-                {item.description || t("暂无描述")}
-              </button>
-              {overflow && (
-                <Button className="wd-expand" aria-expanded={full} size="sm" variant="ghost" onPress={() => unfold(!full)}>
-                  {full ? t("收起") : t("展开")}
-                </Button>
-              )}
-            </>
+          {editableText("title")}
+          {editableText("description")}
+          {overflow && (
+            <Button className="wd-expand" aria-expanded={full} size="sm" variant="ghost" onPress={() => unfold(!full)}>
+              {full ? t("收起") : t("展开")}
+            </Button>
           )}
           <div className="wd-actions">
-            <a className="button button-primary" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
+            <a className={linkClass} href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
               {article ? t("打开原文") : follow ? t("访问主页") : t("打开网页")}
-              <ExternalLinkIcon size={18} />
+              <ExternalLinkIcon trigger="none" size={18} aria-hidden="true" focusable="false" />
             </a>
             <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} />
-            <Button variant="ghost" size="icon" aria-label={t("复制链接")} onPress={() => onCopy(item.url)}>
-              <CopyIcon size={18} />
-            </Button>
+            {article && (
+              <Button variant="ghost" size="icon" aria-label={isRead ? t("标为未读") : t("标为已读")}
+                onPress={() => void toggleReading()}>
+                <ReadStatusIcon isRead={isRead} />
+              </Button>
+            )}
           </div>
           <DetailRelations catalog={catalog} item={item} />
           <DetailRelations catalog={catalog} item={item} folders />
@@ -804,34 +870,22 @@ function Detail({
               <SelectMenu<SavedItemKind>
                 label={t("内容类型")}
                 value={item.kind}
-                options={Object.entries(contentKindIcons).map(([value, [Icon, label]]) => ({
-                  value: value as SavedItemKind, label: t(label), icon: <Icon size={16} aria-hidden="true" />,
+                options={Object.entries(contentKindIcons).map(([value, [, label]]) => ({
+                  value: value as SavedItemKind, label: t(label),
                 }))}
                 onChange={(kind) => { if (kind !== item.kind) ask(kind); }}
               />
             </div>
-            {article && (
-              <div>
-                {t("阅读状态")}
-                <Button variant="ghost" className="toolbar-trigger select-menu-trigger wd-read"
-                  aria-label={isRead ? t("标为未读") : t("标为已读")}
-                  onPress={() => void toggleReading()}
-                >
-                  <ReadStatusIcon isRead={isRead} size={17} />
-                  {isRead ? t("已读") : t("未读")}
-                </Button>
-              </div>
-            )}
             <div>
               {t("封面")}
-              {picker}
+              <DetailCoverMenu cover={pageShot ? { ...item.cover, source: "screenshot" } : item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
             </div>
             <div>
               {t("收藏时间")}
               <span>{formatUiDate(item.createdAt)}</span>
             </div>
           </div>
-        </div>
+        </ScrollArea>
       </aside>
       {image && (
         <div
@@ -848,15 +902,23 @@ function Detail({
           </Button>
         </div>
       )}
+      {screenshot && (
+        <ConfirmDialog isOpen embedded variant="primary" title={item.kind === "website" ? t(item.pageShot ? "更新网页截图？" : "获取网页截图？") : t("网站截图")}
+          description={item.kind === "website"
+            ? t(item.pageShot ? "Wispora 将在新标签页重新截取网页，成功后替换现有截图。按 Esc 可停止并保留原图。" : "这条收藏还没有截图。Wispora 将临时访问网站，在新标签页自动滚动截图，完成后返回这里。按 Esc 可停止。")
+            : t("打开原网页后，滚动到想保留的位置，在 5 分钟内点击浏览器工具栏的 Wispora 图标。只截取当前可见区域，返回详情预览后再保存。")}
+          confirmLabel={item.kind === "website" ? (item.pageShot ? "重新截图" : "前往截图") : "打开网页"} onClose={escape} onConfirm={startScreenshot} />
+      )}
       {(confirm || pending) && (
         <ConfirmDialog
           isOpen
           embedded
           variant={confirm === "delete" ? "danger" : "primary"}
+          raisedVariant={pending ? "raisedPrimary" : undefined}
           title={pending ? t("预览封面") : confirm === "delete" ? t("删除收藏项") : t("切换类型")}
           description={
             pending ? (
-              <CoverArt item={{ ...item, cover: { ...item.cover, image: undefined, blob: pending } }} fit="contain" large />
+              <CoverArt item={{ ...item, cover: { ...item.cover, image: undefined, blob: pending.file } }} fit="contain" large />
             ) : confirm === "delete" ? (
               tf("确定删除「{title}」吗？", { title: item.title })
             ) : (

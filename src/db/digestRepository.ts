@@ -4,7 +4,7 @@ import {getAppLanguageSnapshot} from "@/src/i18n/language"
 import { localOnlyDigest, generatedCoverSchema, editorialSchema, validDigestSources } from "@/src/domain/digestEdition";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 import { z } from "zod";
-import { buildDigest, digestId, digestPeriod, type ContentDigest, type DigestEntry, type DigestKind } from "@/src/domain/digest";
+import { newestIssueFirst, buildDigest, digestId, digestPeriod, type ContentDigest, type DigestEntry, type DigestKind } from "@/src/domain/digest";
 import { db, type WisporaDatabase } from "./database";
 import { InspirationRepository } from "./repository";
 
@@ -25,10 +25,21 @@ export class DigestRepository {
   constructor(private readonly database: WisporaDatabase = db) {}
   list(kind?: DigestKind) {
     const editions = kind ? this.database.digests.where("kind").equals(kind) : this.database.digests.toCollection();
-    return editions.reverse().sortBy("periodEnd");
+    return editions.toArray().then(rows => rows.sort(newestIssueFirst));
   }
+  count() { return this.database.digests.count(); }
   latest() { return this.database.digests.orderBy("createdAt").last(); }
   get(id: string) { return this.database.digests.get(id); }
+  async productPreview(entries: readonly DigestEntry[]) {
+    for (const entry of entries) {
+      if (entry.cover.source === "screenshot" && (entry.cover.blob || entry.cover.image)) return entry;
+      const saved = await this.database.savedItems.get(entry.id);
+      if (saved?.pageShot && saved.kind === "website" && saved.originalUrl === entry.url) {
+        return { ...entry, cover: { ...entry.cover, source: "screenshot" as const, image: undefined, blob: saved.pageShot.preview } };
+      }
+    }
+    return null;
+  }
   async availableSources(entries: DigestEntry[]) {
     const rows = await this.database.savedItems.bulkGet(entries.map(entry => entry.id));
     return new Map(entries.map(({ id }, index) => {

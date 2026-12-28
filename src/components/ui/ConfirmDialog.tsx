@@ -10,6 +10,7 @@ interface ConfirmDialogProps {
   /** Render inside an existing controlled Modal without a second focus trap. */
   embedded?: boolean;
   variant?: "danger" | "primary";
+  raisedVariant?: "raisedPrimary" | "raisedContrast";
   confirmLabel?: string;
   pendingLabel?: string;
   cancelLabel?: string;
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   isOpen,
   embedded = false,
   variant = "danger",
+  raisedVariant,
   title,
   description,
   confirmLabel = "删除",
@@ -56,7 +58,7 @@ export function ConfirmDialog({
         <Button variant="ghost" autoFocus isDisabled={isPending} onPress={onClose}>
           {t(cancelLabel)}
         </Button>
-        <Button variant={variant} isDisabled={isPending} onPress={() => void confirm()}>
+        <Button variant={variant} raisedVariant={variant === "danger" ? "raisedDanger" : raisedVariant} isDisabled={isPending} onPress={() => void confirm()}>
           {isPending ? pendingLabel ?? (variant === "danger" ? t("删除中…") : t("正在保存")) : t(confirmLabel)}
         </Button>
       </div>

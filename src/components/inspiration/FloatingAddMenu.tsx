@@ -50,7 +50,7 @@ export function FloatingAddMenu({ onSelect, placement = "fixed" }: FloatingAddMe
 
 export function ToolbarAddMenu({onSelect}: Pick<FloatingAddMenuProps,"onSelect">){
  return <Menu>
- <Button variant="primary" size="icon" className="toolbar-add" aria-label={t("添加")}><PlusIcon size={18} aria-hidden="true"/></Button>
+ <Button variant="primary" raisedVariant="raisedPrimary" size="icon" className="toolbar-add" aria-label={t("添加")}><PlusIcon trigger="none" size={18} strokeWidth={2} focusable="false" aria-hidden="true"/></Button>
  <MenuContent aria-label={t("选择添加类型")} placement="bottom end">
  {actions.map(({kind,label,icon:Icon})=><MenuItem key={kind} onAction={()=>onSelect(kind)}><Icon size={17}/>{t(label)}</MenuItem>)}
  </MenuContent>

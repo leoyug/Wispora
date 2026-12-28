@@ -1,8 +1,9 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useEffect, useRef, useState } from "react";
 import { inspectAccess, openExtensionDetails, revokeAccess, watchAccess } from "@/src/ai/hostPermissions";
 import { aiProviderPresets, inferProvider } from "@/src/ai/presets";
 import { SettingsCard, SettingsHeader, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
-import { Button } from "@/src/components/ui/Button";
+import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { ChevronRightIcon, ExternalLinkIcon, InfoCircleIcon, WarningIcon, ShieldIcon } from "@/src/components/ui/icons";
 import { ProviderMark } from "./ProviderMark";
 import { Dialog, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
@@ -52,7 +53,7 @@ function SearchHistorySettings() {
         description={t("在搜索框中显示最近搜索，方便再次查找。关闭后保留已有记录。")}
         isSelected={enabled ?? false} isDisabled={busy || enabled === undefined} onChange={value => void update(value)} />
       <SettingsRow title={t("清空搜索历史")} description={tf("已保存 {count} 条搜索记录", { count })}
-        control={<Button size="sm" variant="soft" isDisabled={busy || !count} onPress={() => void update()}>{t("清空")}</Button>} />
+        control={<Button size="sm" variant="muted" isDisabled={busy || !count} onPress={() => void update()}>{t("清空")}</Button>} />
     </SettingsCard>
     {error && <p role="alert" className="form-error">{t("无法更新搜索历史，请重试。")}</p>}
   </section>;
@@ -89,7 +90,7 @@ function AccessDialog({ access, error, close, refresh }: {
   }
 
   const aiSelected = selected && (inferProvider(selected) !== "custom" || selected === access?.aiOrigin);
-  const aiRestore = t("在「AI 助手」中开启 AI 整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
+  const aiRestore = t("在「AI 功能」中开启 AI 整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
   const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全，并在浏览器中允许访问。");
   const aiWarning = t("AI 整理和简报将停止使用此服务。密钥、设置和收藏会保留，已发送的数据无法撤回。");
   const siteWarning = t("Wispora 将停止从这个网站获取标题和封面。已有收藏不受影响。");
@@ -98,13 +99,13 @@ function AccessDialog({ access, error, close, refresh }: {
   const temporaryNote = (access?.temporary ? tf("正在临时访问 {count} 个网站。", { count: access.temporary }) : "")
     + t("补全收藏信息时申请的临时授权会在任务结束后自动撤销。");
 
-  return <ModalOverlay className="detail-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy}
+  return <ModalOverlay className="detail-overlay privacy-access-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy}
     onOpenChange={open => { if (!open && !busy) close(); }}>
     <Modal className="form-modal privacy-modal">
       <Dialog className="form-dialog">
         <FormDialogHeader title={t("服务与网站授权")} description={t("撤销后，Wispora 会停止访问对应服务或网站。已保存的收藏和标签会保留。")}
-          icon={<ShieldIcon size={20} />} onClose={close} closeLabel={t("关闭")} isDisabled={busy} />
-        <div className="form-dialog-body privacy-access">
+          icon="shield" onClose={close} closeLabel={t("关闭")} isDisabled={busy} />
+        <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body privacy-access" }}>
           {error ? <Button onPress={refresh}>{t("读取授权失败，点击重试")}</Button> : !access ? <p>{t("正在读取…")}</p>
             : access.origins.length === 0 ? <div className="privacy-empty"><ShieldIcon size={32} />
               <p>{t("暂无授权记录")}</p><span>{t("当前没有可管理的授权。")}</span></div>
@@ -132,7 +133,7 @@ function AccessDialog({ access, error, close, refresh }: {
                 </div>
               </div>;
             })}
-        </div>
+        </ScrollArea>
         <div className="privacy-impact">
           <ImpactIcon size={20} aria-hidden="true" />
           <div className="privacy-impact-copy">
@@ -180,19 +181,19 @@ export function PrivacySettings() {
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("你的数据保存在本地")}
         description={t("收藏、标签和搜索历史保存在当前浏览器中。启用 AI 后，Wispora 会按你的设置将相关内容发送给你选择的 AI 服务。")} />
-      <div><a href={policy} className="button button-quiet button-sm" target="_blank" rel="noopener noreferrer">
-        {t("了解隐私政策")} <ExternalLinkIcon size={16} aria-hidden="true" /></a></div>
+      <div><a href={policy} className={buttonStyles({ variant: "muted", size: "sm" })} target="_blank" rel="noopener noreferrer">
+        <ExternalLinkIcon size={18} aria-hidden="true" />{t("了解隐私政策")}</a></div>
     </section>
     <SearchHistorySettings />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("权限管理")} />
       <SettingsCard>
         <SettingsRow title={t("服务与网站授权")} description={t("授权后，Wispora 可以调用 AI 整理收藏，或从网站获取标题和封面。撤销后，对应功能会暂停，已有收藏不受影响。")}
-          control={<Button variant="quiet" size="sm" aria-label={t("服务与网站授权")} onPress={() => setOpen(true)}>
+          control={<Button variant="muted" size="sm" aria-label={t("服务与网站授权")} onPress={() => setOpen(true)}>
             {error ? t("重试") : !access ? t("正在读取…") : access.origins.length ? tf("{count} 个", { count: access.origins.length }) : t("暂无授权")}
             <ChevronRightIcon size={16} /></Button>} />
         <SettingsRow title={t("浏览器权限")} description={t("查看 Wispora 使用的浏览器权限。")}
-          control={<Button size="sm" variant="quiet" onPress={() => void openExtensionDetails().catch(() => setManual(true))}>
+          control={<Button size="sm" variant="muted" onPress={() => void openExtensionDetails().catch(() => setManual(true))}>
             {t("查看")} <ExternalLinkIcon size={16} /></Button>}>
           {manual && <p role="status">{t("请打开浏览器的扩展程序管理页面，选择 Wispora → 详情。")}</p>}
         </SettingsRow>

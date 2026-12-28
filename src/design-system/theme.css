@@ -11,6 +11,20 @@ html[data-theme="dark"] {
   --color-background-subtle: var(--color-neutral-800);
   --color-background-ghost-hover: var(--color-neutral-800);
   --color-background-surface-hover: color-mix(in display-p3, var(--color-neutral-25) 8%, transparent);
+  --color-action-raised-contrast: var(--color-neutral-100);
+  --color-action-raised-contrast-hover: var(--color-neutral-200);
+  --color-content-raised-contrast: var(--color-neutral-900);
+  --color-border-raised-contrast: var(--color-neutral-400);
+  --raised-secondary-face: color-mix(in display-p3, var(--color-neutral-800) 80%, var(--color-neutral-700));
+  --raised-secondary-glint: color-mix(in display-p3, var(--color-neutral-25) 28%, transparent);
+  --raised-secondary-side: color-mix(in display-p3, var(--color-neutral-25) 8.5%, transparent);
+  --raised-secondary-shade: color-mix(in display-p3, var(--color-neutral-950) 42%, transparent);
+  --raised-secondary-surface: linear-gradient(color-mix(in display-p3, var(--color-neutral-25) 4%, transparent), transparent 65%, color-mix(in display-p3, var(--color-neutral-950) 9%, transparent));
+  --color-content-raised-secondary: var(--color-neutral-200);
+  --raised-secondary-outline: color-mix(in display-p3, var(--color-neutral-950) 60%, black);
+  --raised-secondary-hover: color-mix(in display-p3, var(--color-neutral-800) 70%, var(--color-neutral-700));
+  --raised-contrast-glint: color-mix(in display-p3, var(--color-neutral-25) 78%, transparent);
+  --raised-contrast-shade: color-mix(in display-p3, var(--color-neutral-950) 24%, transparent);
   --color-background-button-soft: var(--color-neutral-800);
   --color-background-button-soft-hover: var(--color-neutral-700);
   --color-background-surface-muted: var(--color-neutral-800);
@@ -30,17 +44,19 @@ html[data-theme="dark"] {
   --color-content-tertiary: var(--color-neutral-400);
   --color-content-muted: var(--color-neutral-500);
   --color-action-secondary-selected: var(--color-brand-900);
-  --color-action-secondary-content: var(--color-orange-400);
-  --color-action-filter-selected: var(--color-orange-400);
+  --color-action-secondary-content: var(--color-brand-500);
+  --color-action-filter-selected: var(--color-brand-500);
   --color-content-highlight-match: var(--color-brand-500);
   --color-background-highlight-match: var(--color-brand-900);
-  --color-content-label-emphasis: var(--color-orange-400);
+  --color-content-label-emphasis: var(--color-brand-500);
   --color-background-label-emphasis: var(--color-brand-900);
-  --color-background-label-emphasis-hover: var(--color-orange-900);
+  --color-background-label-emphasis-hover: color-mix(in display-p3, var(--color-brand-500) 18%, transparent);
   --color-background-hint-shortcut: var(--color-neutral-800);
   --color-background-scroll-thumb: var(--color-neutral-800);
   --color-background-scroll-thumb-hover: var(--color-neutral-700);
   --color-background-scroll-thumb-active: var(--color-neutral-600);
+  --color-content-caret: var(--color-brand-400);
+  --color-background-selection: var(--color-brand-800);
   --color-feedback-info-content: var(--color-blue-400);
   --color-feedback-info-background: var(--color-blue-900);
   --color-feedback-success-content: var(--color-green-400);
@@ -58,6 +74,7 @@ html[data-theme="dark"] {
   --shadow-floating-selected: var(--shadow-control-selected), var(--shadow-floating-drop);
   --shadow-floating-drop: var(--shadow-base-floating-drop-dark);
   --shadow-window: var(--shadow-base-inset), var(--shadow-base-window-drop);
+  --shadow-paper: var(--shadow-base-inset), var(--shadow-base-paper-drop);
 }
 
 html[data-theme="dark"] .saved-view-editor input { background: var(--color-background-subtle); }
@@ -102,7 +119,17 @@ html[data-theme="dark"] .floating-menu-panel { background: var(--color-backgroun
 /* sRGB fallback for browsers without Display-P3 color mixing. */
 @supports not (color: color-mix(in display-p3, white, transparent)) {
   html[data-theme="dark"] {
+    --color-background-label-emphasis-hover: rgb(255 118 14 / 18%);
     --color-border-subtle: rgb(44 44 44 / 70%);
+    --raised-secondary-outline: #0b0b0b;
+    --raised-secondary-hover: #353535;
+    --raised-contrast-glint: rgb(255 255 255 / 78%);
+    --raised-contrast-shade: rgb(18 18 18 / 24%);
+    --raised-secondary-face: #323232;
+    --raised-secondary-glint: rgb(255 255 255 / 28%);
+    --raised-secondary-side: rgb(255 255 255 / 8.5%);
+    --raised-secondary-shade: rgb(18 18 18 / 42%);
+    --raised-secondary-surface: linear-gradient(rgb(255 255 255 / 4%), transparent 65%, rgb(18 18 18 / 9%));
     --color-border-elevated: rgb(255 255 255 / 7%);
     --color-background-surface-hover: rgb(255 255 255 / 8%);
     --color-background-elevated-translucent: rgb(24 24 24 / 88%);

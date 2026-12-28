@@ -1,3 +1,4 @@
+import { digestPrompts } from "@/src/domain/digestPrompts";
 import { localOnlyDigest } from "@/src/domain/digestEdition";
 import "fake-indexeddb/auto";
 import { buildDigest } from "@/src/domain/digest";
@@ -593,4 +594,84 @@ it("checks host access after recording the dispatch marker", async () => {
   });
   expect(result).toBeNull();
   expect(send).not.toHaveBeenCalled();
+});
+
+it("analyzes each eligible save in the authorized full issue and merges once", async () => {
+  const { schedule, send } = await setup();
+  const grant = new Date(2024, 1, 1, 12).getTime();
+  Object.assign(schedule.options!, { automatic: true, wholeIssue: true, headlinePrompt: "Use the card headline style" });
+  schedule.automaticSince = grant;
+  expect(normalizeDigestSchedule(schedule).options?.wholeIssue).toBe(false);
+  schedule.wholeIssueGrant = schedule.authorization;
+  const rows = Array.from({ length: 95 }, (_, i) => item("Grid " + i, { createdAt: grant + i }));
+  const edition = buildDigest("daily", grant, rows);
+  const sizes: number[] = [];
+  let duplicate = false;
+  send.mockImplementation(async (_, init) => {
+    const { current, topics } = JSON.parse(JSON.parse(String(init.body)).messages[1].content);
+    sizes.push(current?.length ?? topics.length);
+    const sources = topics?.map((e: { source: number }) => e.source).reverse();
+    if (duplicate && sources) sources[0] = sources[1];
+    const content = JSON.stringify({
+      ...(current
+        ? { picks: current.slice(0, 5).map(({ source, title }: { source: string; title: string }) => ({
+            source, name: title,
+          })) }
+        : { title: "Layout", introduction: "Space", closing: "Compare grids." }),
+      groups: current ? [{ title: "Grids", summary: null, items: current.map(({ source }: { source: string }) =>
+        ({ source, level: "title", comment: "Compare grids.", related: null })) }]
+        : [{ title: "Spacing", summary: null, sources }],
+    });
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const run = () => generateDigest(digestConfirmation(schedule), async () => rows, { edition, grant });
+  const result = await run();
+  if (!result || result === localOnlyDigest) throw Error("No edition");
+  expect(sizes).toEqual([20, 20, 20, 20, 15, 95]);
+  expect(result.title).toBe("Layout");
+  // The final plan reverses the notes. The last batch starts at 80 and nominates its first five.
+  expect(result.editorial.picks?.map(pick => pick.entryId)).toEqual(result.entries.slice(80, 85).reverse());
+  const prompts = send.mock.calls.map(([, init]) => JSON.parse(String(init.body)).messages[0].content);
+  expect(prompts.filter(p => p.includes("Use the card headline style"))).toEqual([prompts[5]]);
+  expect(result.editorial.groups[0]?.items).toHaveLength(95);
+  expect(JSON.stringify(send.mock.calls)).not.toContain("PRIVATE");
+  duplicate = true;
+  expect(await run()).toBeNull();
+  send.mockClear();
+  const load = vi.fn(async () => {
+    if (send.mock.calls.length) delete schedule.wholeIssueGrant;
+    return rows;
+  });
+  expect(await generateDigest(digestConfirmation(schedule), load, { edition, grant })).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["zh", "en"] as const)("keeps the same editorial guidance in %s previews and scheduled issues", async language => {
+  const { schedule, send } = await setup();
+  const grant = new Date(2024, 1, 1, 12).getTime();
+  Object.assign(schedule.options!, { automatic: true, language });
+  schedule.automaticSince = grant;
+  const rows = [item("Gridline: layout editor", { createdAt: grant + 1 })];
+  const edition = buildDigest("daily", grant, rows);
+  const response = {
+    title: language === "zh" ? "让网格决定留白" : "Let the Grid Shape the Space",
+    introduction: "Gridline",
+    picks: [{ source: "C1", name: "Gridline" }],
+    closing: null,
+    groups: [{ title: "Gridline", summary: null, items: [{
+      source: "C1", level: "title", related: null,
+      comment: language === "zh" ? "如何调整列间距？" : "How can you adjust the gutters?",
+    }] }],
+  };
+  send.mockImplementation(async () => Response.json({ choices: [{ message: { content: JSON.stringify(response) } }] }));
+  const confirmation = digestConfirmation(schedule);
+  const preview = await previewDigest(confirmation, async () => rows);
+  const issue = await generateDigest(confirmation, async () => rows, { edition, grant });
+  expect(preview?.title).toBe(response.title);
+  expect(preview?.editorial.picks?.[0]?.name).toBe("Gridline");
+  expect(preview?.editorial.groups[0]?.items[0]?.comment).toBe(response.groups[0]?.items[0]?.comment);
+  expect(issue).toMatchObject({ title: response.title, editorial: preview?.editorial });
+  const prompts = send.mock.calls.map(([, init]) => JSON.parse(String(init.body)).messages[0].content);
+  expect(prompts).toEqual([prompts[0], prompts[0]]);
+  for (const guidance of Object.values(digestPrompts[language])) expect(prompts[0]).toContain(guidance);
 });

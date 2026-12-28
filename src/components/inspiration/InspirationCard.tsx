@@ -4,10 +4,10 @@ import { useLayoutEffect, useRef, type MouseEventHandler } from "react";
 import { Card } from "@/src/components/ui/Card";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
-import { CoverArt } from "./CoverArt";
+import { WorkbenchCover } from "./WorkbenchCover";
 import { FavoriteButton } from "./FavoriteButton";
 import { InspirationSourceLink } from "./InspirationSourceIcon";
-import { getArticleCardSummary, getInspirationPresentation } from "./getInspirationPresentation";
+import { getArticleCardExcerpt, getArticleCardSummary, getInspirationPresentation } from "./getInspirationPresentation";
 import { SiteIcon } from "./SiteIcon";
 import { TagSummary } from "./TagSummary";
 
@@ -35,6 +35,7 @@ export function InspirationCard({
   start,masonry = false,
 }: InspirationCardProps) {
   const shellRef = useRef<HTMLDivElement>(null);
+  const excerpt = item.kind === "article" ? getArticleCardExcerpt(item) : "";
   const presentation = getInspirationPresentation(item);
 
   useLayoutEffect(() => {
@@ -77,7 +78,7 @@ export function InspirationCard({
   );
   const cover = (
     <div className="card-cover-wrap">
-      <CoverArt item={item} />
+      <WorkbenchCover item={item} />
     </div>
   );
   const tags = <TagSummary previewLimit={compactTags ? 1 : undefined} key={item.id} className="card-tags" tags={item.tags} onTagClick={onTagClick} />;
@@ -142,7 +143,7 @@ export function InspirationCard({
               {body}
             </div>
           ) : null}
-          {item.kind === "article" ? <div className="article-content">{body}{item.snapshotText?.slice(0,500).trim()&&<div className="article-excerpt"><section><p>{item.snapshotText.slice(0,500)}</p></section></div>}</div> : null}
+          {item.kind === "article" ? <div className="article-content">{body}{excerpt && <div className="article-excerpt"><section><p>{excerpt}</p></section></div>}</div> : null}
           {item.kind === "follow" ? followContent : null}
           {tags}
         </div>

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { FolderIcon, RecentIcon, SearchIcon } from "@/src/components/ui/icons";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
@@ -131,7 +132,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
       }
     }}>
       <CommandMenuSearch inputRef={inputRef} label={t("搜索收藏项")} placeholder={searchingCollections || inCollection ? collectionSearchPlaceholder(searchingCollections) : t("搜索名称、描述或关键词…")} clearLabel={t("清除搜索词")} onClear={() => { change({ query: "" }, false); inputRef.current?.focus(); }} onCompositionStart={() => { composingRef.current = true; setComposing(true); }} onCompositionEnd={(event) => { composingRef.current = false; setComposing(false); change({ query: event.currentTarget.value }, false); }} />
-      <div className="command-menu-body" ref={listRef} onScroll={(event) => { if (restoredScroll.current && event.target === event.currentTarget) position.current.scrollTop = event.currentTarget.scrollTop; }} aria-busy={pending}>
+      <ScrollArea orientation="vertical" viewportProps={{ className: "command-menu-body", ref: listRef, "aria-busy": pending, onScroll: (event) => { if (restoredScroll.current && event.target === event.currentTarget) position.current.scrollTop = event.currentTarget.scrollTop; } }}>
         <p className="search-scope-note">{tf("搜索范围：{scope}", { scope: rangeLabel })}</p>
           {!ready || pending || failed || (showResults && !showAll) ? <div className="command-menu-status" role="status" aria-live="polite">{!ready ? t("正在准备本地搜索…") : pending ? t("正在更新…") : failed ? t("本地搜索暂时不可用") : tf("共 {count} 条结果 · 最多预览 8 条", { count: resultCount })}</div> : null}
           {draft.fields.length === 1 && draft.fields[0] === "snapshotText" ? <p className="search-snapshot-note">{t("仅搜索已保存的正文快照")}</p> : null}
@@ -172,7 +173,7 @@ export function LibrarySearchDialog({ draft, rangeLabel = t("全部收藏"), fix
             const presentation = presentations.get(item.id); return <CommandMenuItem id={item.id} textValue={item.title}><SiteIcon item={item} /><div className="command-menu-item-copy"><CommandMenuLabel><Highlight text={item.title} terms={presentation?.titleTerms ?? []} /></CommandMenuLabel><CommandMenuDescription><span className="command-menu-host">{item.siteHost}</span>{(presentation?.text || item.description) ? <span className="command-menu-excerpt">{presentation?.source === "snapshotText" ? `${t("正文")} · ` : presentation?.source === "tags" ? `${t("标签")} · ` : ""}<Highlight text={presentation?.text ?? item.description} terms={presentation?.terms ?? []} /></span> : null}</CommandMenuDescription></div><span className="command-menu-kind">{t(kindLabels[item.kind])}</span></CommandMenuItem>; }}
           </CommandMenuSection>
         </CommandMenuList>
-      </div>
+      </ScrollArea>
       <CommandMenuFooter><CommandMenuKeyboardHints action={t("打开")} />
         <svg aria-hidden="true" width="0" height="0" style={{ position: "absolute" }}>
           <filter id="search-brand-ink" colorInterpolationFilters="sRGB">

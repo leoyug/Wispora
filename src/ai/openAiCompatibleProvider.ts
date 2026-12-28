@@ -1,3 +1,5 @@
+import type { ModelLimits } from "./types";
+import { fitAnalysisText } from "./outputBudget";
 import { defaultPreferences, permits, validatePreferences, type Preferences } from "./preferences";
 import { pageAnalysisSchema, type AiAnalysisInput, type AiProvider, type PageAnalysis } from "./types";
 import { assertSecureAiEndpoint } from "./config";
@@ -17,6 +19,12 @@ export function completionUrl(endpoint: string) {
 
 function redactSecret(value: string, secret: string) {
   return secret ? value.replaceAll(secret, "[REDACTED]") : value;
+}
+
+// Gateways can report a different token parameter from the one sent.
+function minimumOutputTokens(detail: string) {
+  const match = /\bmax_(?:output_|completion_)?tokens\b[^\d]{0,120}?(?:>=|≥|at least|minimum(?: value)?(?: of| is)?|greater than or equal to|至少)[\s:=]*(\d+)\b/i.exec(detail);
+  return match ? Number(match[1]) : 0;
 }
 
 function extractJson(content: string) {
@@ -54,13 +62,13 @@ function prompt(p: Preferences, language: AppLanguage, article: boolean) {
 }
 
 export class OpenAiCompatibleProvider implements AiProvider {
-  constructor(private readonly options: { preferences?: Preferences; format?: "schema" | "prompt"; endpoint: string; model: string; apiKey: string; outputLanguage?: AppLanguage; timeoutMs?: number; maxTokens?: number; testMaxTokens?: number; omitTemperature?: boolean; tokenParameter?: "max_tokens" | "max_completion_tokens"; extraBody?: Record<string, unknown> }) {}
+  constructor(private readonly options: { preferences?: Preferences; format?: "schema" | "prompt"; endpoint: string; model: string; apiKey: string; outputLanguage?: AppLanguage; timeoutMs?: number; limits?: ModelLimits; maxTokens?: number; testMaxTokens?: number; omitTemperature?: boolean; tokenParameter?: "max_tokens" | "max_completion_tokens"; extraBody?: Record<string, unknown> }) {}
 
   async testConnection(): Promise<void> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 15_000);
     try {
-      const response = await fetch(completionUrl(this.options.endpoint), {
+      const request = (limit: number) => fetch(completionUrl(this.options.endpoint), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(this.options.apiKey ? { Authorization: `Bearer ${this.options.apiKey}` } : {}) },
         signal: controller.signal,
@@ -68,15 +76,23 @@ export class OpenAiCompatibleProvider implements AiProvider {
         body: JSON.stringify({
           model: this.options.model,
           ...(this.options.omitTemperature ? {} : { temperature: 0 }),
-          [this.options.tokenParameter ?? "max_tokens"]: this.options.testMaxTokens ?? 1,
+          [this.options.tokenParameter ?? "max_tokens"]: limit,
           ...this.options.extraBody,
           messages: [{ role: "user", content: "Reply OK." }],
         }),
       });
-      if (!response.ok) {
-        const detail = redactSecret((await response.text()).slice(0, 240), this.options.apiKey);
-        throw new AiProviderError(`Provider 返回 ${response.status}${detail ? `：${detail}` : ""}`, response.status === 408 || response.status === 429 || response.status >= 500);
+      const initial = this.options.testMaxTokens ?? 16;
+      let response = await request(initial);
+      if (response.ok) return;
+      let detail = redactSecret((await response.text()).slice(0, 240), this.options.apiKey);
+      const minimum = minimumOutputTokens(detail);
+      // One bounded retry for rejected parameters, sharing the original deadline.
+      if ((response.status === 400 || response.status === 422) && minimum > initial && minimum <= 4096) {
+        response = await request(minimum);
+        if (response.ok) return;
+        detail = redactSecret((await response.text()).slice(0, 240), this.options.apiKey);
       }
+      throw new AiProviderError(`Provider 返回 ${response.status}${detail ? `：${detail}` : ""}`, response.status === 408 || response.status === 429 || response.status >= 500);
     } catch (error) {
       if (error instanceof AiProviderError) throw error;
       if (error instanceof DOMException && error.name === "AbortError") throw new AiProviderError("连接测试超时", true);
@@ -94,6 +110,27 @@ export class OpenAiCompatibleProvider implements AiProvider {
     const timeout = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 30_000);
     const language = this.options.outputLanguage ?? "zh-CN";
     try {
+      const system = prompt(p, language, input.kind === "article");
+      const format = responseFormat(this.options.format);
+      const messagesFor = (pageText: string) => [
+        { role: "system", content: system },
+        {
+          role: "user",
+          content: JSON.stringify({
+            url: input.url,
+            kind: input.kind,
+            title: input.title,
+            currentDescription: input.currentDescription,
+            ...(p.body ? { excerpt: input.pageExcerpt, pageText } : {}),
+            ...(p.tags && p.reuse ? { existingTags: input.existingTags.slice(0, 100) } : {}),
+          }),
+        },
+      ];
+      const fitted = await fitAnalysisText(this.options, p, p.body ? input.pageText : "",
+        text => JSON.stringify([messagesFor(text), format]));
+      if (!fitted) throw new AiProviderError("输入内容超出模型上下文，请缩短输入或更换模型。", false);
+      const { budget, pageText } = fitted;
+      const messages = messagesFor(pageText);
       const response = await fetch(completionUrl(this.options.endpoint), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(this.options.apiKey ? { Authorization: `Bearer ${this.options.apiKey}` } : {}) },
@@ -102,33 +139,19 @@ export class OpenAiCompatibleProvider implements AiProvider {
         body: JSON.stringify({
           model: this.options.model,
           ...(this.options.omitTemperature ? {} : { temperature: 0.2 }),
-          response_format: responseFormat(this.options.format),
-          [this.options.tokenParameter ?? "max_tokens"]: this.options.maxTokens ?? 600,
+          response_format: format,
+          [this.options.tokenParameter ?? "max_tokens"]: budget.tokens,
           ...this.options.extraBody,
-          messages: [
-            {
-              role: "system",
-              content: prompt(p, language, input.kind === "article"),
-            },
-            {
-              role: "user",
-              content: JSON.stringify({
-                url: input.url,
-                kind: input.kind,
-                title: input.title,
-                currentDescription: input.currentDescription,
-                ...(p.body ? { excerpt: input.pageExcerpt, pageText: input.pageText.slice(0, 12_000) } : {}),
-                ...(p.tags && p.reuse ? { existingTags: input.existingTags.slice(0, 100) } : {}),
-              }),
-            },
-          ],
+          messages,
         }),
       });
       if (!response.ok) {
         const detail = redactSecret((await response.text()).slice(0, 240), this.options.apiKey);
         throw new AiProviderError(`Provider 返回 ${response.status}${detail ? `：${detail}` : ""}`, response.status === 408 || response.status === 429 || response.status >= 500);
       }
-      const body = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+      const body = await response.json() as { usage?: { completion_tokens?: number }; choices?: Array<{ finish_reason?: string; message?: { content?: string } }> };
+      if (await budget.observe(body.choices?.[0]?.finish_reason, body.usage?.completion_tokens))
+        throw new AiProviderError("模型输出被截断，请重试或更换模型。", false);
       const content = body.choices?.[0]?.message?.content;
       if (!content) throw new AiProviderError("Provider 没有返回可解析的内容", false);
       let raw: unknown;

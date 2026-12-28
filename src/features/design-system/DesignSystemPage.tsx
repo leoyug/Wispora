@@ -4,7 +4,6 @@ import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import {
   TagsIcon,
   StarIcon,
-  BookIcon,
   NewspaperIcon,
   CheckIcon,
   ArrowUpDownIcon,
@@ -13,8 +12,10 @@ import {
   RefreshIcon,
   SearchIcon,
   SettingsIcon,
+  MoonIcon,
+  SunIcon,
+  ContrastIcon,
   WarningIcon,
-  LayersIcon,
 } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FloatingAddMenu, ToolbarAddMenu } from "@/src/components/inspiration/FloatingAddMenu";
@@ -31,17 +32,24 @@ import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { InspirationListItem } from "@/src/components/inspiration/InspirationListItem";
 import { LibraryLayoutSelect } from "@/src/components/inspiration/LibraryLayoutSelect";
 import { SnapshotReader } from "@/src/features/library/SnapshotReader";
+import { CollectionIconPicker } from "@/src/features/library/CollectionIconPicker";
+import { CollectionIcon } from "@/src/features/library/CollectionIcon";
+import { collectionIcons } from "@/src/domain/inspiration";
 import { LibraryEmptyState } from "@/src/features/library/LibraryEmptyState";
 import { AnchoredContextMenu } from "@/src/components/ui/ContextMenu";
-import { PopoverDialog } from "@/src/components/ui/Menu";
+import { LibraryNavigation } from "@/src/components/layout/AppShell";
+import type { LibraryScope } from "@/src/domain/inspiration";
 import { SidebarNavItem } from "@/src/components/layout/SidebarNavItem";
 import { Badge } from "@/src/components/ui/Badge";
 import { Breadcrumbs, BreadcrumbsItem } from "@/src/components/ui/Breadcrumbs";
 import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/ToggleGroup";
 import { Checkbox, CheckboxField, CheckboxGroup } from "@/src/components/ui/Checkbox";
-import { Button } from "@/src/components/ui/Button";
+import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
+import { AiProviderPicker } from "@/src/components/ai/AiProviderPicker";
+import type { AiProviderId } from "@/src/ai/types";
+import { aiProviderPresets } from "@/src/ai/presets";
 import { AiModelSelect } from "@/src/components/ai/AiModelSelect";
 import { Field } from "@/src/components/ui/Field";
 import { EmptyState } from "@/src/components/ui/EmptyState";
@@ -199,8 +207,12 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
     return () => observer.disconnect();
   }, []);
   const { showToast, showUndoToast, updateToast, clearToasts } = useToast();
+  const [previewScope, setPreviewScope] = useState<LibraryScope>("all");
+  const iconAnchor = useRef<HTMLButtonElement>(null);
+  const [showIcons, setShowIcons] = useState(false);
   const [activePreviewDestination, setActivePreviewDestination] = useState<"library" | "read-later" | "collections" | "digests">("collections");
   const [previewTags, setPreviewTags] = useState<string[]>(["design"]);
+  const [previewProvider, setPreviewProvider] = useState<AiProviderId>("openai");
   const [previewModel, setPreviewModel] = useState("gpt-4.1-mini");
   const [previewSort, setPreviewSort] = useState<"newest" | "oldest">("newest");
   const [previewSwitch, setPreviewSwitch] = useState(true);
@@ -275,8 +287,10 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Button variant="primary"><PlusIcon size={18} />{t("添加链接")}</Button>
                 <Button variant="secondary"><SettingsIcon size={18} />{t("管理标签")}</Button>
                 <AnchoredContextMenu label={t("更多")} trigger={<Button>{t("更多")}</Button>} actions={[
-                  { id: "icon", label: t("图标底色"), icon: <SettingsIcon size={18} />, children: [
-                    { id: "auto", label: t("自动"), icon: <CheckIcon size={18} />, onAction: () => {} },
+                  { id: "icon", label: t("图标底色"), icon: <ContrastIcon size={18} />, selectedId: "auto", children: [
+                    { id: "auto", label: t("自动"), icon: <ContrastIcon size={18} />, onAction: () => {} },
+                    { id: "light", label: t("浅底"), icon: <SunIcon size={18} />, onAction: () => {} },
+                    { id: "dark", label: t("深底"), icon: <MoonIcon size={18} />, onAction: () => {} },
                   ] },
                 ]} />
                 <Button variant="contrast">{t("查看全部结果")}</Button>
@@ -291,12 +305,27 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 </ModalOverlay>
                 <Button variant="primary" isDisabled>{t("正在保存")}</Button>
               </div>
+              <div className="component-row" role="group" aria-label={t("立体按钮")}>
+                <span>{t("立体按钮")}</span>
+                <Button variant="primary" raisedVariant="raisedPrimary">{t("保存设置")}</Button>
+                <Button variant="raisedPrimary">{t("添加网站")}</Button>
+                <Button variant="raisedContrast">{t("查看全部结果")}</Button>
+                <Button variant="raisedSecondary">{t("导入收藏")}</Button>
+                <Button variant="muted" size="sm">{t("检查更新")}</Button>
+                <Button variant="muted" size="sm" isDisabled>{t("正在检查…")}</Button>
+                <Button variant="raisedDanger">{t("确认删除")}</Button>
+                <Button variant="raisedPrimary" isDisabled>{t("正在保存")}</Button>
+              </div>
               <div className="component-row">
                 <Switch controlOnly label={t("自动整理")} description={t("保存后生成描述与标签")} isSelected={previewSwitch} onChange={setPreviewSwitch} />
                 <Switch label={t("停用状态")} isDisabled />
                 <RadioGroup className="ai-key-storage" showOptionTooltips label={t("保存方式")} value={previewStorage} onChange={setPreviewStorage} options={[{ value: "session", label: t("仅当前会话") }, { value: "local", label: t("本地浏览器") }]} />
                 <Badge>{t("产品设计")}</Badge><Badge variant="neutral">React Aria</Badge>
                 <FacetFilter showSummary label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
+                <SelectMenu label={t("封面")} value="default" options={[
+                  { value: "default", label: t("默认"), hint: t("页面 OG 图") },
+                  { value: "refresh", label: t("重新生成"), separatorBefore: true },
+                ]} onChange={() => {}} />
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最近收藏"), icon: <ArrowUpDownIcon size={16} /> }, { value: "oldest", label: t("最早收藏"), icon: <ArrowUpDownIcon size={16} /> }]} onChange={setPreviewSort} icon={<ArrowUpDownIcon size={18} aria-hidden="true" />} />
                 <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
@@ -305,9 +334,13 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                   <div className="ai-preview-tags"><Badge>UI</Badge><Badge>React</Badge><Badge>{t("设计系统")}</Badge></div>
                 </SettingsRow>
                 <SettingsRow title={t("整理范围")} control={<FacetFilter presentation="select" label={t("整理范围")} disallowEmptySelection selectedValues={previewKinds} onChange={setPreviewKinds} options={[{ id: "website", label: t("网站") }, { id: "article", label: t("文章") }, { id: "follow", label: t("关注源") }]} />} />
-                <SettingsRow title="Endpoint" control={<Field label="Endpoint" defaultValue="https://generativelanguage.googleapis.com/v1beta/openai" />} />
-                <AiModelSelect provider="openai" value={previewModel} onChange={setPreviewModel} />
-                <SettingsRow title={t("测试连接")} description={t("发送最小请求，不保存当前表单或 API Key。")} control={<Button variant="quiet" size="sm"><RefreshIcon size={18} aria-hidden="true" />{t("测试连接")}</Button>} />
+                <SettingsRow title={t("服务商")} control={<AiProviderPicker value={previewProvider} onChange={(id) => {
+                  setPreviewProvider(id);
+                  if (id !== "custom") setPreviewModel(aiProviderPresets[id].model);
+                }} />} />
+                <SettingsRow title="Endpoint" control={<Field key={previewProvider} label="Endpoint" defaultValue={previewProvider === "custom" ? "" : aiProviderPresets[previewProvider].endpoint} />} />
+                <AiModelSelect provider={previewProvider} value={previewModel} onChange={setPreviewModel} />
+                <SettingsRow title={t("测试连接")} description={t("发送最小请求，不保存当前表单或 API Key。")} control={<Button variant="muted" size="sm"><RefreshIcon size={18} aria-hidden="true" />{t("测试连接")}</Button>} />
               </SettingsCard>
               <SelectedTagBar tags={["设计", "React", "动效", "组件库", "可访问性"]} onRemove={() => undefined} actions={<div className="filter-result-actions"><Button variant="ghost" size="sm">{t("清除全部")}</Button></div>} />
             </div>
@@ -318,29 +351,25 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             <div className="component-row" aria-label={t("快捷键提示")}><KeyboardShortcut keys={["⌘", "K"]} /><KeyboardShortcut keys={["Esc"]} /><KeyboardShortcut keys={["⌘", "↵"]} /><KeyboardShortcut keys={["Ctrl", "K"]} /></div>
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="sidebar" description={t("收藏库包含稍后阅读；灵感集只有一个入口，打开后再看到各个集。")}>
-            <div className="sidebar-component-preview">
-              <p className="nav-label">{t("收藏库")}</p>
-              <div className="nav-list">
-                <SidebarNavItem icon={<LayersIcon size={20} />} label={t("全部")} count={22} isActive={activePreviewDestination === "library"} onPress={() => setActivePreviewDestination("library")} />
+          <PreviewSection activeChapter={activeChapter} chapter="sidebar" description={t("内容类型始终展开，灵感集可折叠。")}>
+            <div className="component-row" role="group" aria-label={t("灵感集图标")}>
+              {collectionIcons.slice(0, 6).map(name => <CollectionIcon key={name} name={name} />)}
+              <Button ref={iconAnchor} size="sm" onPress={() => setShowIcons(true)}>{t("更换图标")}</Button>
+              {showIcons && <CollectionIconPicker anchor={iconAnchor} initial="layers" onCancel={() => setShowIcons(false)} onConfirm={() => setShowIcons(false)} />}
+            </div>
+            <div className="sidebar-component-preview library-shell">
+              <div className="sidebar-navigation">
+                <LibraryNavigation items={inspirationItems} activeScope={previewScope} destination={activePreviewDestination}
+                  collectionCount={2} onScopeChange={scope=>{setPreviewScope(scope);setActivePreviewDestination("library");}}
+                  onOpenReadLater={()=>setActivePreviewDestination("read-later")} onOpenCollections={()=>setActivePreviewDestination("collections")}
+                  onCreateCollection={()=>showToast(t("新建灵感集"))}
+                  pinnedNavigation={()=><SidebarNavItem icon={<FolderIcon size={20}/>} label={t("设计系统")} count={3} onPress={()=>setActivePreviewDestination("collections")} />} />
               </div>
-              <p className="nav-label">{t("常用")}</p>
               <div className="nav-list">
-                <SidebarNavItem icon={<BookIcon size={20} />} label={t("稍后阅读")} count={4} isActive={activePreviewDestination === "read-later"} onPress={() => setActivePreviewDestination("read-later")} />
-                <SidebarNavItem icon={<FolderIcon size={20} />} label={t("灵感集")} count={2} isActive={activePreviewDestination === "collections"} onPress={() => setActivePreviewDestination("collections")} />
-                <SidebarNavItem icon={<NewspaperIcon size={20} aria-hidden="true" />} label={t("内容简报")} status={activePreviewDestination === "digests" ? undefined : t("有新简报")} isActive={activePreviewDestination === "digests"} onPress={() => setActivePreviewDestination("digests")} />
+                <SidebarNavItem icon={<NewspaperIcon size={20} aria-hidden="true" />} label={t("内容简报")} count={activePreviewDestination === "digests" ? 12 : undefined} status={activePreviewDestination === "digests" ? undefined : t("有新简报")} isActive={activePreviewDestination === "digests"} onPress={() => setActivePreviewDestination("digests")} />
                 <SidebarNavItem icon={<SettingsIcon size={20} aria-hidden="true" />} label={t("设置")} status={t("收藏库有变化，建议备份。")} onPress={() => showToast(t("收藏库有变化，建议备份。"))} />
               </div>
             </div>
-            <PopoverDialog label={t("收藏库导航")} className="mobile-navigation-popover" trigger={<Button variant="ghost">{t("导航")}</Button>}>
-              {(close) => <>
-                <div className="mobile-navigation-list">
-                  <SidebarNavItem icon={<LayersIcon size={20} />} label={t("全部")} isActive={activePreviewDestination === "library"} onPress={() => { setActivePreviewDestination("library"); close(); }} />
-                  <SidebarNavItem icon={<FolderIcon size={20} aria-hidden="true" />} label={t("灵感集")} isActive={activePreviewDestination === "collections"} onPress={() => { setActivePreviewDestination("collections"); close(); }} />
-                </div>
-                <div className="mobile-navigation-bottom"><SidebarNavItem icon={<SettingsIcon size={20} aria-hidden="true" />} label={t("设置")} status={t("收藏库有变化，建议备份。")} onPress={close} /></div>
-              </>}
-            </PopoverDialog>
           </PreviewSection>
 
           <PreviewSection activeChapter={activeChapter} chapter="breadcrumbs" description={t("显示当前页面标题，并提供返回上一级的入口。")}>
@@ -380,9 +409,9 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
           <PreviewSection activeChapter={activeChapter} chapter="cards" description={t("卡片、列表和紧凑列表支持批量选择。")}>
             <div className="card-layout-specimens">
               <div><span>{t("卡片排列")}</span><div className="card-preview-grid">{previewItems.map((item) => <InspirationCard key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
-              <div><span>{t("批量选择")}</span><div className="inspiration-list">{previewItems.map((item,index) => <InspirationListItem key={item.id} item={item} selection={{checked: index===0, toggle:()=>undefined}} onOpen={()=>undefined} onTagClick={()=>undefined} onToggleFavorite={()=>undefined}/>)}</div></div>
-              <div><span>{t("紧凑列表")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} variant="compact" onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
-              <div><span>{t("列表排列")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} onToggleFavorite={() => undefined} />)}</div></div>
+              <div><span>{t("批量选择")}</span><div className="inspiration-list">{previewItems.map((item,index) => <InspirationListItem key={item.id} item={item} selection={{checked: index===0, toggle:()=>undefined}} onOpen={()=>undefined} onTagClick={()=>undefined}/>)}</div></div>
+              <div><span>{t("紧凑列表")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} variant="compact" onOpen={() => undefined} onTagClick={() => undefined} start={() => undefined} />)}</div></div>
+              <div><span>{t("列表排列")}</span><div className="inspiration-list">{previewItems.map((item) => <InspirationListItem key={item.id} item={item} onOpen={() => undefined} onTagClick={() => undefined} start={() => undefined} />)}</div></div>
               <div className="batch-actions">
                 <Button variant="secondary" size="icon" aria-label={t(previewStarred ? "取消星标" : "添加星标")} onPress={() => {
                   favoriteFeedback.play(!previewStarred);
@@ -406,7 +435,14 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             />
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="digest" description={t("往期简报使用横版封面，日期与期号之间用点线连接。红点表示未读。")}>
+          <PreviewSection activeChapter={activeChapter} chapter="digest" description={t("期号使用 15px、500 字重的品牌橙，与日期基线对齐。红点表示未读。")}>
+            <div className="flex flex-wrap gap-3">
+              {(["v1", "v2", "v3"] as const).map(version => (
+                <a key={version} className={buttonStyles({ variant: "secondary" })} href={`?digestDemo&reader=${version}#digest/28`} target="_blank" rel="noopener noreferrer">
+                  {t("简报详情预览")} · {version.toUpperCase()}
+                </a>
+              ))}
+            </div>
             <DigestEditionCard number={29} featured digest={digestPreview} href="?digestDemo#digest/29" />
             <div className="digest-edition-grid">
               <DigestEditionCard number={28} digest={{ ...dailyPreview, entries: dailyPreview.entries.slice(0, 1) }} href="#design-system" />
@@ -463,7 +499,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
           </PreviewSection>
           <PreviewSection activeChapter={activeChapter} chapter="empty-states" description={t("区分首次添加、当前范围为空和筛选无结果；恢复操作与当前状态一致。")}>
             <div className="empty-state-preview">
-              {(["library", "scope", "filtered"] as const).map((kind) => <LibraryEmptyState key={kind} kind={kind} scope="favorites" scopeTitle={t("星标")} onAdd={() => showToast(t("添加网站"))} onImport={() => showToast(t("导入收藏"))} onShowAll={() => showToast(t("查看全部收藏"))} onClear={() => showToast(t("清除搜索与筛选"))} onSearch={() => showToast(t("调整搜索与筛选"))} />)}
+              {(["library", "scope", "filtered"] as const).map((kind) => <LibraryEmptyState key={kind} kind={kind} scope="favorites" onAdd={() => showToast(t("添加网站"))} onImport={() => showToast(t("导入收藏"))} onShowAll={() => showToast(t("查看全部收藏"))} onClear={() => showToast(t("清除搜索与筛选"))} />)}
               <EmptyState title={t("还没有往期简报")} description={t("完整的一周结束后，有收藏内容时会生成首期简报。")} icon={<NewspaperIcon size={32} />} />
             </div>
           </PreviewSection>

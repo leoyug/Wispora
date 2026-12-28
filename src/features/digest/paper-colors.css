@@ -1,0 +1,69 @@
+.press-reader.digest-paper,
+.popover-surface.menu-popover:has(.paper-languages) {
+  color-scheme: light;
+}
+.press-reader.digest-paper {
+  background: var(--digest-canvas);
+}
+html[data-theme="dark"] .press-reader.digest-paper,
+html[data-theme="dark"] .popover-surface.menu-popover:has(.paper-languages) {
+  color-scheme: dark;
+}
+.digest-paper .paper-sheet,
+.popover-surface.menu-popover:has(.paper-languages) {
+  background: var(--digest-paper);
+}
+.digest-paper .paper-sheet {
+  box-shadow: 0 1px 12px rgb(53 33 11 / 2.4%);
+}
+.digest-paper :is(.paper-meta, .paper-caption > span, .paper-caption .button:not(:hover, [data-hovered], [data-focus-visible], [data-pressed]), .paper-copy small, .paper-note, figcaption, footer small) {
+  color: var(--digest-meta);
+}
+.digest-paper :is(.paper-lead, .paper-mast:after, footer:before) {
+  color: var(--digest-lead);
+}
+.digest-paper :is(.paper-ending small, .paper-bar, .paper-index .issue-top),
+.digest-paper .paper-index :is(nav a, .paper-first, .issue-related button):not(:hover, :focus-visible, [aria-current]) {
+  color: var(--digest-nav);
+}
+.digest-paper .paper-sheet h2 {
+  border-color: var(--digest-rule);
+}
+.digest-paper .paper-note {
+  border-color: var(--color-action-primary);
+}
+.digest-paper h2 span {
+  color: var(--color-action-primary);
+}
+.digest-paper :is(
+  .paper-title a,
+  .paper-lead button,
+  .paper-note button,
+  footer a
+):is(:hover, :focus-visible),
+.digest-paper footer a:is(:hover, :focus-visible) small {
+  color: var(--color-action-primary);
+}
+@media (width < 1180px), (height <= 490px) {
+  .digest-paper .paper-index .issue-toggle {
+    background: #333130;
+    background: color(display-p3 0.2 0.192 0.188);
+    color: #f6f2ea;
+    color: color(display-p3 0.965 0.949 0.918);
+    box-shadow: var(--shadow-floating);
+  }
+  .digest-paper .paper-index .issue-menu {
+    color: #fffaf2;
+    color: color(display-p3 1 0.98 0.949);
+    background: #171615;
+    background: color(display-p3 0.09 0.086 0.082 / 96%);
+  }
+  .digest-paper .paper-index .issue-menu :is(nav a, .paper-first, .issue-related button):not(:hover, :focus-visible, [aria-current]) {
+    color: #b6b2ac;
+    color: color(display-p3 0.714 0.698 0.675);
+  }
+}
+
+.popover-surface.menu-popover .paper-languages .menu-item:is([data-hovered], [data-focus-visible]):not([data-disabled]) {
+  background: var(--digest-menu-hover);
+}

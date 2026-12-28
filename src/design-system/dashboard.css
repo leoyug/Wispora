@@ -8,3 +8,8 @@
 @import "./keyboard-shortcut.css";
 @import "./shared-controls.css";
 @import "./styles.css";
+
+:root {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

@@ -94,3 +94,16 @@ it("orders a clear in another window after an in-flight history write", async ()
   expect(await Promise.all([recording, clearing])).toEqual([true, true]);
   expect(await second.list()).toEqual([]);
 });
+
+it("keeps the same keyword in different global ranges and removes only the chosen records", async () => {
+  let stored: unknown = [];
+  const repo = createSearchHistoryRepository({ read: async () => stored, write: async value => { stored = value; } });
+  await repo.record(query);
+  await repo.record({ ...query, range: "digests" });
+  await repo.record({ ...query, range: "collections" });
+  await repo.record({ ...query, range: "later" });
+  const rows = await repo.list();
+  expect(rows).toHaveLength(4);
+  await repo.remove(rows.filter(row => row.range === "collections"));
+  expect((await repo.list()).map(row => row.range)).toEqual(["later", "digests", undefined]);
+});

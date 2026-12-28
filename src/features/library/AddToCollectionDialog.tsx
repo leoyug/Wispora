@@ -10,7 +10,7 @@ import { FolderPlusIcon } from "@/src/components/ui/icons";
 import { useState } from "react";
 import type { InspirationCollection } from "@/src/domain/inspiration";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
-import { FacetFilterOption } from "@/src/components/ui/FacetFilter";
+import { FacetFilterOption, FacetOptions } from "@/src/components/ui/FacetFilter";
 import { Dialog, FormDialogFooter, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { t, tf } from "@/src/i18n/ui";
 
@@ -41,7 +41,7 @@ export function SaveResultsMenu({
       className="collection-picker-popover"
       trigger={
         <Button className="save-results" isDisabled={!items.length} size="sm" variant="ghost">
-          <FolderIcon size={17} />
+          <FolderIcon trigger="none" focusable="false" strokeWidth={1.2} aria-hidden="true" size={17} />
           {label}
         </Button>
       }
@@ -128,6 +128,13 @@ export function AddToCollectionDialog({
 
   const form = (close: () => void) => (
     <form
+      onKeyDownCapture={(event) => {
+        if (!compact || pending || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (query) setQuery("");
+        else close();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void save(close);
@@ -135,7 +142,7 @@ export function AddToCollectionDialog({
     >
       {!compact && (
         <FormDialogHeader
-          icon={<FolderPlusIcon size={20} />}
+          icon="folder-plus"
           title={t("加入灵感集")}
           description={title}
           onClose={close}
@@ -146,7 +153,9 @@ export function AddToCollectionDialog({
       <div className="form-dialog-body collection-picker-body">
         {compact && <strong>{title}</strong>}
         <CompactSearchField
-          autoFocus
+          className="facet-filter-search"
+          iconSize={15}
+          autoFocus={!compact}
           aria-label={t("搜索灵感集")}
           placeholder={t("搜索灵感集")}
           clearLabel={t("清除")}
@@ -164,7 +173,7 @@ export function AddToCollectionDialog({
             }
           }}
         />
-        <div className="facet-filter-options" role="group" aria-label={t("所有灵感集")}>
+        <FacetOptions query={query} label={t("所有灵感集")}>
           {canCreate && (
             <Button
               type="button"
@@ -212,14 +221,14 @@ export function AddToCollectionDialog({
             />
           ))}
           {!matches.length && !canCreate && !newName && <p className="facet-filter-empty">{t("没有匹配的选项")}</p>}
-        </div>
+        </FacetOptions>
         {error ? (
           <p className="form-error" role="alert">
             {error}
           </p>
         ) : null}
       </div>
-      <FormDialogFooter onCancel={close} submitLabel={t(compact ? "保存" : "加入")} isPending={pending} />
+      <FormDialogFooter onCancel={close} isSubmitDisabled={compact && !newName && !selected.some(id => !initialSelection.includes(id))} submitLabel={t(compact ? "保存" : "加入")} isPending={pending} />
     </form>
   );
   if (compact) return form(onClose);
@@ -232,7 +241,7 @@ export function AddToCollectionDialog({
         if (!open) onClose();
       }}
     >
-      <Modal className="form-modal">
+      <Modal className="form-modal library-picker-modal">
         <Dialog className="form-dialog" aria-label={t("加入灵感集")}>
           {({ close }) => form(close)}
         </Dialog>

@@ -1,18 +1,14 @@
-import { Grid, LayoutDashboard } from "kubai-icons-react/line";
+import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { LayoutIcon } from "@/src/components/icons/display";
 import { Prefs, type ViewConfig } from "./LayoutPreferences";
-import { CheckIcon, ListIcon, LayoutListIcon } from "@/src/components/ui/icons";
+import { CheckIcon } from "@/src/components/ui/icons";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { Button } from "@/src/components/ui/Button";
 
 import { t } from "@/src/i18n/ui";
 
 export type LibraryLayoutMode = "cards" | "list" | "compact-list";
-
-const layoutIcons = {
-  cards: Grid,
-  list: LayoutListIcon,
-  "compact-list": ListIcon,
-} as const;
 
 export function LibraryLayoutSelect<T extends string>({
   value,
@@ -29,7 +25,6 @@ export function LibraryLayoutSelect<T extends string>({
   options?: { value: T; label: string }[];
   onSort?: (sort: T) => void;
 }) {
-  const LayoutIcon = layoutIcons[value];
   return (
     <PopoverDialog
       className="display-options"
@@ -37,17 +32,14 @@ export function LibraryLayoutSelect<T extends string>({
       label={t("显示")}
       trigger={
         <Button variant="ghost" size="sm" className="toolbar-trigger display-trigger">
-          {cfg.view === "m" ? (
-            <LayoutDashboard focusable="false" trigger="none" size={20} aria-hidden="true" />
-          ) : (
-            <LayoutIcon trigger="parent" size={20} aria-hidden="true" />
-          )}
+          <LayoutIcon mode={cfg.view === "m" ? "masonry" : value} />
           {t("显示")}
         </Button>
       }
     >
       {() => (
-        <>
+        <ScrollArea orientation="vertical" viewportProps={{className:"highlight-viewport"}}>
+          <SlidingHighlight key={cfg.view} selector=".display-sort, .layout-control" />
           <p>{t("视图")}</p>
           <Prefs cfg={cfg} change={change} />
           {options && (
@@ -67,7 +59,7 @@ export function LibraryLayoutSelect<T extends string>({
               ))}
             </>
           )}
-        </>
+        </ScrollArea>
       )}
     </PopoverDialog>
   );

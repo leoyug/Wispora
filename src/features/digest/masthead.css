@@ -1,0 +1,44 @@
+@import "./digest-tokens.css";
+/* Digest artwork only. Both mastheads use the reader’s ink and original SVGs. */
+.press-reader.digest-paper,
+.issue-library .issue-masthead,
+.issue-library .workbench-header::after {
+  color: var(--digest-ink);
+}
+.issue-library .workbench-header::after,
+.paper-mast:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  border-block: 2px solid;
+  border-bottom-width: 1px;
+}
+.issue-library .issue-masthead::before,
+.paper-mast > div:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: url("/assets/digest/masthead.svg") center/contain no-repeat;
+}
+.paper-spark {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  vertical-align: top;
+  background: url("/assets/digest/spark.svg") center/contain no-repeat;
+}
+html[data-theme="dark"] .paper-spark {
+  background-image: url("/assets/digest/spark-dark.svg");
+}
+.issue-masthead .paper-spark,
+.paper-mast .paper-spark {
+  position: absolute;
+  left: 15.7%;
+  top: 4.84%;
+  width: 6.25%;
+  height: auto;
+  aspect-ratio: 1;
+}

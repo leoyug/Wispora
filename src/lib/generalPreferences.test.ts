@@ -8,6 +8,18 @@ describe("general preferences", () => {
     expect(normalizeGeneral({ layout: "constructor", start: 1, remember: "true" })).toEqual(defaults);
     expect(startupParams("", defaults, saved).toString()).toBe("layout=cards&sort=newest");
   });
+  it("keeps website card and detail preferences independent across upgrades", () => {
+    expect(normalizeGeneral({ coverSource: "og" }).detailPreview).toBe("screenshot");
+    expect(normalizeGeneral({ detailPreview: "cover", coverSource: "screenshot" }))
+      .toMatchObject({ detailPreview: "cover", coverSource: "screenshot" });
+    expect(normalizeGeneral({ detailPreview: "invalid" }).detailPreview).toBe("screenshot");
+  });
+  it("keeps reading preferences independent and resets unknown values", () => {
+    expect(normalizeGeneral({ readerFont: "serif", readerSize: "largest" }))
+      .toMatchObject({ readerFont: "serif", readerSize: "largest" });
+    expect(normalizeGeneral({ readerFont: "unknown", readerSize: -1 }))
+      .toMatchObject({ readerFont: "system", readerSize: "normal" });
+  });
   it("resumes a collection and repeated tag filters without reopening a dialog", () => {
     const params = startupParams("", resume, saved + "&item=private");
     expect(params.get("collection")).toBe("c");
@@ -52,4 +64,18 @@ it("restores workbench facets and update order only when enabled", () => {
   expect(restored.get("folder")).toBe("x");
   expect(restored.get("sort")).toBe("updated");
   expect(browseSnapshot(params, defaults)).toBe("");
+});
+
+describe("appearance preferences", () => {
+  it("keeps legacy settings and rejects unknown appearance options independently", () => {
+    expect(normalizeGeneral({ sort: "oldest", interfaceDensity: "constructor", cardRadius: 2,
+      coverRatio: "classic", motion: "reduce" })).toEqual({
+      ...defaults, sort: "oldest", coverRatio: "classic", motion: "reduce",
+    });
+  });
+
+  it("round trips each appearance setting through local storage serialization", () => {
+    const prefs = { ...defaults, interfaceDensity: "relaxed", cardRadius: "large", coverRatio: "original", motion: "reduce" };
+    expect(normalizeGeneral(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
+  });
 });

@@ -1,7 +1,7 @@
 import { resolveXArticleMetadata } from "@/src/capture/xArticleMetadata";
 import Dexie, { type Transaction } from "dexie";
 import { createFallbackTitle, formatUrlIdentity, isSprrrintHomepage, normalizeUrl } from "@/src/capture/normalizeUrl";
-import type { PageCapture } from "@/src/capture/types";
+import type { CaptureContext, PageCapture } from "@/src/capture/types";
 import type { AiAnalysisInput, AiTaskSummary, PageAnalysis } from "@/src/ai/types";
 import type {
   CollectionMembership,
@@ -165,19 +165,30 @@ export class InspirationRepository {
       const tagsChanged = item.tagIds.length !== requestedTagIds.length || item.tagIds.some((tagId) => !requestedTagIds.includes(tagId));
       const nextTagIds = kindChanged && !item.tagsEditedAt && !tagsChanged ? [] : requestedTagIds;
       const affectedIds = new Set([...item.tagIds, ...nextTagIds]);
+      const cover = { ...item.cover };
+      if (kindChanged) {
+        cover.label = kindLabels[nextKind];
+        cover.motif = nextKind === "follow" ? "orb" : "type";
+      }
+      if (input.coverBlob || input.coverOgImage) {
+        cover.source = input.coverSource ?? (input.coverBlob ? "upload" : "og");
+        cover.ogImage = input.coverOgImage ?? cover.ogImage ?? (item.kind !== "article" ? cover.image : undefined);
+        cover.image = input.coverOgImage;
+        cover.blob = input.coverBlob;
+        cover.isUserSelected = !!input.coverBlob || cover.source !== "default";
+        delete cover.width;
+        delete cover.height;
+      }
       await this.database.savedItems.update(itemId, {
         kind: nextKind,
+        ...(input.pageShot && nextKind === "website" ? { pageShot: input.pageShot } : {}),
         ...(kindChanged ? { isRead: undefined } : {}),
         title: title ?? item.title,
         description: description ?? item.description,
         descriptionSource: description === undefined || input.descriptionEdited === false ? item.descriptionSource : description ? "user" : undefined,
         tagIds: nextTagIds,
         tagsEditedAt: tagsChanged ? now : item.tagsEditedAt,
-        cover: input.coverBlob
-          ? { ...item.cover, image: undefined, blob: input.coverBlob, isUserSelected: true }
-          : kindChanged
-            ? { ...item.cover, label: kindLabels[nextKind], motif: nextKind === "follow" ? "orb" : "type" }
-            : item.cover,
+        cover,
         aiStatus: kindChanged ? "pending" : item.aiStatus,
         siteIconBackgroundOverride: input.siteIconBackground === undefined
           ? item.siteIconBackgroundOverride
@@ -358,6 +369,34 @@ export class InspirationRepository {
     });
   }
 
+  async captureContext(url: string): Promise<CaptureContext> {
+    const canonical = normalizeUrl(url);
+    const kinds = ["website", "article", "follow"] as const;
+    const [tags, items] = await Promise.all([
+      this.listTags(),
+      Promise.all(kinds.map(kind => this.findSavedItem(kind, canonical))),
+    ]);
+    const names = new Map(tags.map(tag => [tag.id, tag.name]));
+    const matches = items.filter((item): item is SavedItem => !!item && !item.archivedAt)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map(({ id, kind, description, tagIds }) => ({
+        id, kind, description, tags: tagIds.flatMap(key => names.get(key) ?? []),
+      }));
+    return { tags, matches };
+  }
+
+  async updateCapturedItem(id: string, input: CreateSavedItemInput): Promise<CreateSavedItemResult> {
+    const db = this.database;
+    return db.transaction("rw", db.savedItems, db.tags, db.tasks, async () => {
+      const item = await this.findSavedItem(input.kind, normalizeUrl(input.url));
+      if (!item || item.id !== id || item.archivedAt) throw new Error("收藏项不存在");
+      if (input.description !== undefined || input.tags !== undefined) {
+        await this.updateSavedItem(id, { description: input.description, tags: input.tags });
+      }
+      return { item, created: false };
+    });
+  }
+
   async listTags() {
     return this.database.tags.orderBy("usageCount").reverse().toArray();
   }
@@ -494,9 +533,15 @@ export class InspirationRepository {
     });
   }
 
+  async savePageShot(id: string, pageShot: NonNullable<SavedItem["pageShot"]>) {
+    const updated = await this.database.savedItems.where("id").equals(id)
+      .and(item => item.kind === "website").modify({ pageShot, updatedAt: Date.now() });
+    if (!updated) throw new Error("收藏项不存在。");
+  }
+
   async refreshArticleCover(id: string, canonicalUrl: string, image: string) {
     const updated = await this.database.savedItems.where("id").equals(id).and((item) =>
-      item.kind === "article" && item.canonicalUrl === canonicalUrl && !item.cover.isUserSelected && item.cover.image !== image,
+      item.kind === "article" && item.canonicalUrl === canonicalUrl && !item.cover.isUserSelected && !item.cover.source && item.cover.image !== image,
     ).modify((item) => {
       item.cover = { ...item.cover, image, blob: undefined };
       item.updatedAt = Date.now();
@@ -504,7 +549,7 @@ export class InspirationRepository {
     return updated > 0;
   }
 
-  async completeCapture(itemId: string, capture: PageCapture, captureMethod: PersistentTask["captureMethod"] = "active-tab") {
+  async completeCapture(itemId: string, capture: PageCapture, captureMethod: PersistentTask["captureMethod"] = "active-tab", preserveFields = false) {
     return this.database.transaction(
       "rw",
       this.database.savedItems,
@@ -552,8 +597,8 @@ export class InspirationRepository {
             || (previousSnapshot.completeness === "complete" && incomingSnapshot.completeness !== "complete"))
           ? previousSnapshot
           : incomingSnapshot;
-        const nextDescription = resolveDescription(targetItem, { description, source: "page" });
-        const automaticImage = targetItem.kind === "article"
+        const nextDescription = preserveFields ? targetItem : resolveDescription(targetItem, { description, source: "page" });
+        const automaticImage = targetItem.kind === "article" && !targetItem.cover.source
           ? capture.articleCover ?? capture.ogImage
           : capture.ogImage;
         const nextCover = targetItem.cover.isUserSelected
@@ -564,11 +609,12 @@ export class InspirationRepository {
               blob: undefined,
               label: title || targetItem.cover.label,
             };
+        if (capture.ogImage) nextCover.ogImage = capture.ogImage;
         await this.database.snapshots.put(snapshot);
         await this.database.savedItems.update(targetItem.id, {
           canonicalUrl,
           siteHost: new URL(candidateCanonical).hostname.replace(/^www\./, ""),
-          title: title.trim() || targetItem.title,
+          title: preserveFields ? targetItem.title : title.trim() || targetItem.title,
           description: nextDescription.description,
           descriptionSource: nextDescription.descriptionSource,
           cover: nextCover,
@@ -785,6 +831,22 @@ export class InspirationRepository {
     }, { pending: 0, running: 0, failed: 0, complete: 0 });
   }
 
+  async importBookmarks(records: (CreateSavedItemInput & { favorite?: boolean })[]): Promise<ImportSavedItemsResult> {
+    const { savedItems, tags, tasks } = this.database;
+    return this.database.transaction("rw", savedItems, tags, tasks, async () => {
+      const addedItems: ImportSavedItemsResult["addedItems"] = [];
+      for (const { url, kind, title, description, tags: names, favorite } of records) {
+        // Apply metadata only after confirming this record is new.
+        const { created, item } = await this.createSavedItem({ kind, url, title, captureMethod: "import" });
+        if (!created) continue;
+        if (description || names?.length) await this.updateSavedItem(item.id, { description, tags: names });
+        if (favorite) await savedItems.update(item.id, { isFavorite: true });
+        addedItems.push({ id: item.id, url });
+      }
+      return { addedItems, added: addedItems.length, skipped: records.length - addedItems.length };
+    });
+  }
+
   async importUrls(kind: SavedItem["kind"], urls: string[], collectionId?: string): Promise<ImportSavedItemsResult> {
     let added = 0;
     let skipped = 0;
@@ -888,6 +950,11 @@ export class InspirationRepository {
     const table = transaction.table<SavedView, string>("savedViews");
     const now = Date.now();
     await Promise.all(views.map((view, sortOrder) => table.update(view.id, { sortOrder, updatedAt: now })));
+  }
+
+  async setCollectionIcon(id: string, sidebarIcon: InspirationCollection["sidebarIcon"]) {
+    const updated = await this.database.collections.update(id, { sidebarIcon });
+    if (!updated) throw new Error("灵感集不存在");
   }
 
   async setPinned(id: string, pinned: boolean) {
@@ -1002,6 +1069,19 @@ export class InspirationRepository {
 
   async listMemberships() {
     return this.database.collectionMemberships.toArray();
+  }
+
+  async createPinnedCollection(name: string) {
+    const { collections } = this.database;
+    return this.database.transaction("rw", collections, async () => {
+      const created = await this.createCollection(name);
+      const pins = (await collections.toArray()).filter(row => row.pinPosition !== undefined);
+      await collections.bulkPut([
+        { ...created, pinPosition: 0 },
+        ...pins.map(row => ({ ...row, pinPosition: row.pinPosition! + 1 })),
+      ]);
+      return created.id;
+    });
   }
 
   async createCollection(name: string) {

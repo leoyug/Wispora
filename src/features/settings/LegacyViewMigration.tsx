@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useMemo, useState } from "react";
 import { itemMatchesSavedView, type LibraryItem, type LibrarySavedView } from "@/src/domain/inspiration";
 import { inspirationRepository } from "@/src/db/repository";
@@ -48,11 +49,11 @@ export function LegacyViewMigration({ views, items }: { views: LibrarySavedView[
               <SettingsRow title={view.name} description={tf("{scope} · 当前匹配 {count} 个收藏项", { scope: t(scopeLabels[view.scope]), count: matched.length })} control={<div className="legacy-view-actions"><Button variant="primary" isDisabled={busyId === view.id} onPress={() => void save(view)}>{t("存为灵感集")}</Button><Button variant="ghost" isDisabled={busyId === view.id} onPress={() => setSkipId(view.id)}>{t("跳过")}</Button></div>} />
               {view.tags.length ? <p className="legacy-view-tags">{view.tags.join(" · ")}</p> : null}
               {matched.length ? (
-                <CheckboxGroup className="legacy-view-items" label={t("选择要放入灵感集的收藏")} value={chosen} onChange={(values) => setSelected((current) => ({ ...current, [view.id]: values }))}>
+                <ScrollArea orientation="vertical" className="legacy-view-items"><CheckboxGroup label={t("选择要放入灵感集的收藏")} value={chosen} onChange={(values) => setSelected((current) => ({ ...current, [view.id]: values }))}>
                   <div className="checkbox-group-options">
                     {matched.map((item) => <CheckboxField key={item.id} value={item.id}><Checkbox>{item.title}</Checkbox></CheckboxField>)}
                   </div>
-                </CheckboxGroup>
+                </CheckboxGroup></ScrollArea>
               ) : <p className="legacy-view-empty">{t("当前没有匹配的收藏项。仍可存成空的灵感集，或跳过这条记录。")}</p>}
             </SettingsCard>
           );

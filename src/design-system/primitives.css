@@ -1,5 +1,11 @@
 /* Theme-independent values. Components use semantic aliases for theme colors. */
 :root {
+  --color-collection-violet: #9464ff;
+  --color-collection-pink: #f554a1;
+  --color-collection-orange: #ff791a;
+  --color-collection-green: #2ecc70;
+  --color-collection-blue: #5393ff;
+
   /* Twelve-step opaque palettes, from light to dark. */
   --color-neutral-25: #ffffff;
   --color-neutral-50: #fafafa;
@@ -137,6 +143,7 @@
   --shadow-base-floating-drop-light: 0 2px 3px -2px rgb(0 0 0 / 12%), 0 3px 12px -4px rgb(0 0 0 / 10%), 0 4px 16px -8px rgb(0 0 0 / 8%);
   --shadow-base-window-outline: 0 0 0 .5px rgb(0 0 0 / 6%);
   --shadow-base-window-drop: 0 8px 40px rgb(0 0 0 / 5%), 0 12px 32px -16px rgb(0 0 0 / 15%);
+  --shadow-base-paper-drop: 0 8px 40px rgb(0 0 0 / 3.75%), 0 12px 32px -16px rgb(0 0 0 / 11.25%);
   --shadow-base-inset: inset 0 0 0 .5px rgb(255 255 255 / 7%);
   --shadow-base-floating-drop-dark: 0 2px 3px -2px rgb(0 0 0 / 20%), 0 3px 8px -2px rgb(0 0 0 / 30%), 0 4px 12px -4px rgb(0 0 0 / 40%);
 
@@ -145,6 +152,12 @@
 /* Display-P3 is the canonical palette. The values above are sRGB fallbacks. */
 @supports (color: color(display-p3 1 1 1)) {
   :root {
+    --color-collection-violet: color(display-p3 0.552781 0.400241 0.966190);
+    --color-collection-pink: color(display-p3 0.889466 0.375009 0.623384);
+    --color-collection-orange: color(display-p3 0.934015 0.504307 0.221865);
+    --color-collection-green: color(display-p3 0.395408 0.788604 0.475099);
+    --color-collection-blue: color(display-p3 0.385518 0.570284 0.970006);
+
     --color-neutral-25: color(display-p3 1 1 1);
     --color-neutral-50: color(display-p3 0.98039 0.98039 0.98039);
     --color-neutral-100: color(display-p3 0.95294 0.95294 0.95294);
@@ -234,6 +247,7 @@
     --shadow-base-floating-drop-light: 0 2px 3px -2px color(display-p3 0 0 0 / 12%), 0 3px 12px -4px color(display-p3 0 0 0 / 10%), 0 4px 16px -8px color(display-p3 0 0 0 / 8%);
     --shadow-base-window-outline: 0 0 0 .5px color(display-p3 0 0 0 / 6%);
     --shadow-base-window-drop: 0 8px 40px color(display-p3 0 0 0 / 5%), 0 12px 32px -16px color(display-p3 0 0 0 / 15%);
+    --shadow-base-paper-drop: 0 8px 40px color(display-p3 0 0 0 / 3.75%), 0 12px 32px -16px color(display-p3 0 0 0 / 11.25%);
     --shadow-base-inset: inset 0 0 0 .5px color(display-p3 1 1 1 / 7%);
     --shadow-base-floating-drop-dark: 0 2px 3px -2px color(display-p3 0 0 0 / 20%), 0 3px 8px -2px color(display-p3 0 0 0 / 30%), 0 4px 12px -4px color(display-p3 0 0 0 / 40%);
 

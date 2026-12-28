@@ -1,7 +1,8 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { coverTransform } from "./detailGeometry";
 // Strict Mode and a quick reversal can start a second flight before the first cancel event.
 const flights = new WeakMap<HTMLElement, Animation>();
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => prefersReducedMotion();
 const easing = "cubic-bezier(.2,.75,.22,1)";
 export function switchDetail(root: HTMLElement, direction: number, quick: boolean) {
   const stage = root.querySelector<HTMLElement>(".wd-stage:not(.wd-out)");
@@ -45,9 +46,10 @@ function cancelShared(root: HTMLElement) {
 export function sharedMedia(root: HTMLElement, id: string, exit = false) {
   if (reduced()) return;
   cancelShared(root);
+  root.querySelectorAll(".wd-shot-bridge").forEach(node => node.remove());
   const card = document.querySelector<HTMLElement>(`[data-detail-id="${CSS.escape(id)}"]`);
   const source = card?.querySelector<HTMLElement>(".card-cover-wrap,.list-item-cover,.follow-avatar");
-  const target = root.querySelector<HTMLElement>(".wd-stage:not(.wd-out) .wd-photo,.wd-profile .wd-avatar");
+  const target = root.querySelector<HTMLElement>(".wd-stage:not(.wd-out) :is(.wd-photo,.wd-shot,.wd-profile .wd-avatar)");
   if (!source || !target || target.getAttribute("aria-pressed") === "true" || root.querySelector(".wd-lightbox,.wd-out")) return;
   const a = source.getBoundingClientRect(),
     b = target.getBoundingClientRect();
@@ -56,8 +58,8 @@ export function sharedMedia(root: HTMLElement, id: string, exit = false) {
     !a.height ||
     !b.width ||
     !b.height ||
-    a.top < 0 ||
-    a.bottom > innerHeight ||
+    a.bottom <= 0 ||
+    a.top >= innerHeight ||
     a.right <= 0 ||
     a.left >= innerWidth
   )
@@ -71,12 +73,44 @@ export function sharedMedia(root: HTMLElement, id: string, exit = false) {
   const small = { transform, clipPath: "inset(" + insetY + "px " + insetX + "px round " + corner + ")" };
   const full = { transform: "translate(0px,0px) scale(1)", clipPath: "inset(-64px round 64px)" };
   target.classList.add("wd-sharing");
-  const duration = exit ? 300 : 380;
+  const duration = exit ? 200 : 300;
+  // Keep the actual card artwork in view when the destination is a different asset.
+  const bridge = target.matches(".wd-shot") ? source.firstElementChild?.cloneNode(true) as HTMLElement | undefined : undefined;
+  let reveal: Animation | undefined;
+  if (bridge) {
+    bridge.classList.add("wd-shot-bridge");
+    bridge.ariaHidden = "true";
+    if (bridge instanceof HTMLImageElement) bridge.loading = "eager";
+    target.append(bridge);
+  }
   const animation = target.animate(exit ? [full, small] : [small, full], { duration, easing, fill: "both" });
   flights.set(target, animation);
+  if (bridge) {
+    const shot = target.querySelector<HTMLImageElement>(".wd-shot-scroll img");
+    if (exit) {
+      reveal = bridge.animate([{ opacity: 0 }, { opacity: 1, offset: .65 }, { opacity: 1 }], { duration, fill: "both" });
+    } else if (shot) {
+      // Keep the source visible while the screenshot decodes. A late image
+      // can finish its dissolve after the geometry has settled.
+      const dissolve = () => {
+        if (!bridge.isConnected || animation.playbackRate < 0 || reveal || root.closest(".wd-closing")) return;
+        const delay = Math.max(0, 120 - Number(animation.currentTime));
+        reveal = bridge.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 160, delay, easing: "ease-in-out", fill: "both",
+        });
+        reveal.onfinish = () => bridge.remove();
+      };
+      if (shot.complete && shot.naturalWidth) dissolve();
+      else {
+        shot.addEventListener("load", dissolve, { once: true });
+        shot.addEventListener("error", () => bridge.remove(), { once: true });
+      }
+    }
+  }
   const hide = source.animate([{ opacity: 0 }, { opacity: 0 }], { duration });
   function clear() {
     hide.cancel();
+    if (exit || animation.playState === "idle" || animation.playbackRate < 0) bridge?.remove();
     if (target && flights.get(target) === animation) {
       flights.delete(target);
       target.classList.remove("wd-sharing");
@@ -85,21 +119,38 @@ export function sharedMedia(root: HTMLElement, id: string, exit = false) {
   animation.oncancel = clear;
   animation.onfinish = () => {
     clear();
-    if (!exit && animation.playbackRate > 0) animation.cancel();
+    if (!exit && animation.playbackRate > 0) {
+      animation.oncancel = null;
+      animation.cancel();
+    }
   };
   return animation;
 }
 
+// The floating controls live outside the moving stage and panel.
+function animateControls(root: HTMLElement, closing: boolean) {
+  for (const node of root.querySelectorAll(".wd-close,.wd-controls,.wd-edges,.wd-preview-switch")) {
+    node.animate(closing ? [{ opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], {
+      duration: closing ? 85 : 130, easing: "ease-out", fill: closing ? "forwards" : "none",
+    });
+  }
+}
+
 export function openDetailMotion(root: HTMLElement, id: string, search: boolean) {
+  const backdrop = document.querySelector<HTMLElement>(".wd-backdrop");
+  if (backdrop) backdrop.style.opacity = "1";
   if (reduced()) return;
   const shared = !search && sharedMedia(root, id);
-  const panel = root.querySelector(".wd-panel:not([hidden]),.wd-controls");
+  // Use the same animation timeline as the cover, including after a slow mount.
+  backdrop?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: shared ? 235 : 150, easing: "ease-in-out" });
+  animateControls(root, false);
+  const panel = root.querySelector(".wd-panel:not([hidden])");
   panel?.animate(
     [
-      { opacity: 0, transform: "translateX(-12px)" },
+      { opacity: 0, transform: "translateX(12px)" },
       { opacity: 1, transform: "none" },
     ],
-    { duration: 260, delay: 0, fill: "backwards", easing },
+    { duration: 190, fill: "backwards", easing },
   );
   if (shared) {
     root.querySelector(".wd-note")?.animate(
@@ -107,15 +158,15 @@ export function openDetailMotion(root: HTMLElement, id: string, search: boolean)
         { opacity: 0, transform: "translateY(6px)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: 140, delay: 115, fill: "backwards", easing },
+      { duration: 120, delay: 65, fill: "backwards", easing },
     );
   } else {
     root.querySelector(".wd-stage")?.animate(
       [
-        { opacity: 0, transform: "translateY(14px) scale(.982)" },
+        { opacity: 0, transform: "translateY(8px) scale(.99)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: 240, easing },
+      { duration: 180, easing },
     );
   }
 }
@@ -135,30 +186,33 @@ export function closeDetailMotion(root: HTMLElement, id: string, search: boolean
       .querySelector(".wd-stage")
       ?.getAnimations()
       .some((a) => a.playState === "running");
-  const duration = current ? Math.max(160, Number(current.currentTime)) : 300;
-  if (current) current.reverse();
+  if (current) {
+    current.reverse();
+    root.querySelector(".wd-sharing .wd-shot-bridge")?.getAnimations().forEach(a => a.reverse());
+  }
   const shared = current || (!search && !interrupted && sharedMedia(root, id, true));
   root.closest(".wd-overlay")?.classList.add("wd-closing");
-  const panel = root.querySelector<HTMLElement>(".wd-panel:not([hidden]),.wd-controls");
-  panel?.animate(
-    [
-      { opacity: getComputedStyle(panel).opacity, transform: getComputedStyle(panel).transform },
-      { opacity: 0, transform: "translateX(-12px)" },
-    ],
-    { duration: 160, fill: "forwards", easing },
+  animateControls(root, true);
+  // Start from the current opacity even if the user closes during entry.
+  const backdrop = document.querySelector(".wd-backdrop")?.animate(
+    [{ opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" },
   );
-  const view = root.querySelector<HTMLElement>(".wd-stage");
+  root.querySelector(".wd-panel:not([hidden])")?.animate(
+    [{ opacity: 0, transform: "translateX(8px)" }],
+    { duration: 115, fill: "forwards", easing },
+  );
+  const view = root.querySelector(".wd-stage:not(.wd-out)");
   if (shared) {
-    root
-      .querySelectorAll(".wd-banner,.wd-bio > :not(.wd-avatar)")
-      .forEach((node) => node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" }));
-    root.querySelector(".wd-note")?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 125, fill: "forwards" });
-  } else if (view) {
-    view.animate([{ opacity: getComputedStyle(view).opacity }, { opacity: 0 }], { duration: 165, fill: "forwards" });
+    root.querySelectorAll(".wd-note,.wd-banner,.wd-bio > :not(.wd-avatar)").forEach(node =>
+      node.animate([{ opacity: 0 }], { duration: 95, fill: "forwards" }),
+    );
   }
-  const end = root.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], {
-    duration: shared ? duration : 175,
-    fill: "forwards",
+  const exit = shared || view?.animate([{ opacity: 0 }], { duration: 130, fill: "forwards" });
+  // Keep the source and the returning cover aligned without compositing the
+  // whole dialog a second time. Cancellation should also release the modal.
+  void Promise.allSettled([backdrop?.finished, exit?.finished]).then(() => {
+    if (!root.isConnected) return;
+    root.style.visibility = "hidden";
+    done();
   });
-  end.onfinish = done;
 }

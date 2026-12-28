@@ -70,11 +70,19 @@ describe("design system token integrity", () => {
     expect(hover).toMatchObject({ value: "#2C2C2C · 6%", darkValue: "#FFFFFF · 8%", alias: "--color-neutral-800", darkAlias: "--color-neutral-25" });
   });
 
+  it("keeps dark brand emphasis aligned with the logo", () => {
+    const roles = new Map(colorTokens.map((color) => [color.token, color]));
+    for (const role of ["action-primary", "action-secondary-content", "action-filter-selected", "content-highlight-match", "content-label-emphasis"]) {
+      expect(roles.get(`--color-${role}`)?.darkAlias, role).toBe("--color-brand-500");
+    }
+    expect(roles.get("--color-background-label-emphasis-hover")).toMatchObject({ darkAlias: "--color-brand-500", darkOpacity: "18%" });
+  });
+
   it("keeps equal roles distinct and maps the same role across themes", () => {
     const byName = Object.fromEntries(colorTokens.map((color) => [color.token, color]));
     expect(byName["--color-background-surface-secondary"]).toMatchObject({ alias: "--color-neutral-50", darkAlias: "--color-neutral-900" });
     expect(byName["--color-background-subtle"]).toMatchObject({ alias: "--color-neutral-50", darkAlias: "--color-neutral-800" });
-    expect(byName["--color-content-label-emphasis"]).toMatchObject({ alias: "--color-brand-500", darkAlias: "--color-orange-400" });
+    expect(byName["--color-content-label-emphasis"]).toMatchObject({ alias: "--color-brand-500", darkAlias: "--color-brand-500" });
     expect(tokens).toContain("--color-tag-text: var(--color-content-label-emphasis)");
     expect(tokens).toContain("--color-cover-text: var(--color-content-on-media)");
   });
@@ -82,7 +90,17 @@ describe("design system token integrity", () => {
   it("defines exactly twelve ordered grades for each opaque palette", () => {
     const grades = [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
     const families = ["neutral", "brand", "red", "orange", "yellow", "green", "blue"];
-    const scale = primitiveColorTokens.map(({ token }) => token);
+    const names = primitiveColorTokens.map(({ token }) => token);
+    const accents = ["violet", "pink", "orange", "green", "blue"];
+    expect(names.filter(name => name.startsWith("--color-collection-"))).toEqual(
+      accents.map(name => `--color-collection-${name}`),
+    );
+    for (const name of accents) {
+      const token = colorTokens.find(entry => entry.token === `--color-content-collection-${name}`);
+      expect(token?.alias).toBe(`--color-collection-${name}`);
+      expect(token?.darkAlias).toBe(token?.alias);
+    }
+    const scale = names.filter(name => !name.startsWith("--color-collection-"));
     expect(scale).toEqual(families.flatMap((family) => grades.map((grade) => `--color-${family}-${grade}`)));
   });
 });

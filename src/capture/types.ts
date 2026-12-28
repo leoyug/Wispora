@@ -1,4 +1,4 @@
-import type { SavedItemKind, SnapshotCompleteness } from "@/src/domain/inspiration";
+import type { Tag, SavedItemKind, SnapshotCompleteness } from "@/src/domain/inspiration";
 import type { AiSettings } from "@/src/ai/types";
 
 export interface PageCapture {
@@ -19,11 +19,17 @@ export interface PageCapture {
   favicon?: string;
 }
 
+export interface CaptureContext {
+  tags: Tag[];
+  matches: Array<{ id: string; kind: SavedItemKind; description: string; tags: string[] }>;
+}
+
 export type ExtensionRequest =
   | { type: "dashboard:open"; itemId?: string }
-  | { type: "tags:list" }
-  | { type: "capture:current"; kind: SavedItemKind; description: string; tags: string[] }
-  | { type: "capture:retry"; itemId: string }
+  | { type: "capture:context" }
+  | { type: "capture:current"; url: string; itemId?: string; fullPage?: boolean; kind: SavedItemKind; description?: string; tags?: string[] }
+  | { type: "capture:retry-shot"; itemId: string; url: string }
+  | { type: "capture:retry"; fullPage?: boolean; itemId: string }
   | { type: "capture:remote"; itemId: string; url: string; permissionPattern: string; refreshArticleCover?: boolean }
   | { type: "capture:remote-batch"; items: Array<{ itemId: string; url: string; permissionPattern: string }> }
   | { type: "ai:digest:sync" }
@@ -39,6 +45,8 @@ export type ExtensionRequest =
   | { type: "ai:retry-failed" }
   | { type: "ai:tasks:summary" };
 
+export type PageShotStatus = "saved" | "cancelled" | "hidden" | "changed" | "too-long" | "busy" | "permission" | "failed";
+
 export type CaptureResponse =
-  | { ok: true; created: boolean; itemId: string; title: string; completeness: SnapshotCompleteness; coverUpdated?: boolean; joinedCollectionIds?: string[] }
+  | { ok: true; pageShotStatus?: PageShotStatus; created: boolean; itemId: string; title: string; completeness: SnapshotCompleteness; coverUpdated?: boolean; joinedCollectionIds?: string[] }
   | { ok: false; itemId?: string; error: string };

@@ -40,3 +40,15 @@ it("uses local calendar boundaries and includes today in the last seven days", (
 it("orders by last update independently of save time", () => {
   expect(queryLibraryItems([other, article], null, { query: "", scope: "all", sort: "updated" })).toEqual([article, other]);
 });
+
+it("combines multiple date ranges regardless of selection order", () => {
+  for (const period of [["今天", "过去 7 天"], ["过去 7 天", "今天"]]) {
+    expect(refine([article, other], { period }, [], now)).toEqual([article, other]);
+  }
+});
+
+it("keeps only saves without manual descriptions or tags in Unprocessed", () => {
+  const pending = { ...article, descriptionSource: "ai" as const };
+  const rows = [pending, { ...article, descriptionSource: "user" as const }, { ...pending, tagIds: ["tag"] }];
+  expect(refine(rows, { status: ["未处理"] }, [])).toEqual([pending]);
+});

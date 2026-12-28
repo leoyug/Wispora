@@ -5,12 +5,12 @@ import { Button } from "@/src/components/ui/Button";
 import { ContextMenu, type ContextMenuAction } from "@/src/components/ui/ContextMenu";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
 import { t, tf } from "@/src/i18n/ui";
-import { CoverArt } from "./CoverArt";
+import { WorkbenchCover } from "./WorkbenchCover";
 
 interface CollectionCardProps {
   name: string;
   count: number;
-  covers: Array<Pick<LibraryItem, "id" | "kind" | "title" | "cover">>;
+  covers: Array<Pick<LibraryItem, "id" | "kind" | "title" | "cover" | "pageShot">>;
   onOpen: (animate: boolean) => void;
   order?: React.HTMLAttributes<HTMLElement>;
   extraActions?: ContextMenuAction[];
@@ -59,7 +59,7 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
         {preview.map((item) => (
           <div className="collection-preview-sheet" key={item.id} aria-hidden="true">
             <span>{item.title}</span>
-            {item.kind === "website" || item.cover.image || item.cover.blob ? <CoverArt item={item} /> : null}
+            {item.kind === "website" || item.cover.image || item.cover.blob ? <WorkbenchCover item={item} /> : null}
           </div>
         ))}
         <div className="collection-folder-front" aria-hidden="true" />

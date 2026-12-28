@@ -36,6 +36,63 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("prefills only the matching URL and keeps edits separate across capture kinds", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const url = createCapture().url;
+    const website = await repo.createSavedItem({ kind: "website", url, tags: ["Web"] });
+    const article = await repo.createSavedItem({ kind: "article", url, title: "Custom", description: "Notes", tags: ["UX"] });
+    await db.savedItems.update(article.item.id, { updatedAt: Date.now() + 100 });
+    const { matches } = await repo.captureContext(url + "?utm_source=test#intro");
+    expect(matches).toEqual([
+      { kind: "article", id: article.item.id, description: "Notes", tags: ["UX"] },
+      { kind: "website", id: website.item.id, description: "", tags: ["Web"] },
+    ]);
+    expect((await repo.captureContext(url + "/other")).matches).toEqual([]);
+    await expect(repo.updateCapturedItem(article.item.id, { kind: "website", url, tags: [] })).rejects.toThrow();
+    await repo.updateCapturedItem(article.item.id, { kind: "article", url, tags: [], description: "" });
+    await repo.completeCapture(article.item.id, createCapture(), "active-tab", true);
+    expect(await repo.getSavedItem(article.item.id)).toMatchObject({ title: "Custom", description: "", tagIds: [] });
+    expect((await repo.captureContext(url)).matches.find(row => row.kind === "website")?.tags).toEqual(["Web"]);
+    expect(await db.savedItems.count()).toBe(2);
+  });
+
+  it("adds and replaces a website screenshot independently of the OG image", async () => {
+    const repo = new InspirationRepository(createDatabase());
+    const { item } = await repo.createSavedItem({ kind: "website", url: createCapture().url });
+    const ogImage = "https://example.com/og.png";
+    await repo.completeCapture(item.id, createCapture({ ogImage }));
+    for (const text of ["first", "replacement"]) {
+      const blob = new Blob([text], { type: "image/webp" });
+      await repo.updateSavedItem(item.id, { pageShot: { blob, preview: blob, width: 800, height: 1200 } });
+      const saved = await repo.getSavedItem(item.id);
+      expect(saved?.cover.image).toBe(ogImage);
+      expect(await saved?.pageShot?.blob.text()).toBe(text);
+    }
+  });
+
+  it("keeps the OG source across local cover changes and isolates manual covers from capture", async () => {
+    const database = createDatabase();
+    const repo = new InspirationRepository(database);
+    const { item } = await repo.createSavedItem({ kind: "article", url: createCapture().url });
+    const ogImage = "https://example.com/og.png";
+    await repo.completeCapture(item.id, createCapture({ ogImage, articleCover: "https://example.com/article.jpg" }));
+    await repo.updateSavedItem(item.id, { coverBlob: new Blob(["shot"]), coverSource: "screenshot" });
+    await repo.completeCapture(item.id, createCapture({ ogImage }));
+    const shot = (await repo.getSavedItem(item.id))!.cover;
+    expect(shot).toMatchObject({ source: "screenshot", ogImage, isUserSelected: true });
+    expect(shot.image).toBeUndefined();
+    expect(await shot.blob?.text()).toBe("shot");
+    await repo.updateSavedItem(item.id, { coverSource: "og", coverOgImage: ogImage });
+    const explicit = (await repo.getSavedItem(item.id))!.cover;
+    expect(explicit).toMatchObject({ source: "og", image: ogImage, isUserSelected: true });
+    expect(explicit.blob).toBeUndefined();
+    await repo.updateSavedItem(item.id, { coverSource: "default", coverOgImage: ogImage });
+    expect(await repo.refreshArticleCover(item.id, item.canonicalUrl, "https://example.com/other.jpg")).toBe(false);
+    expect((await repo.getSavedItem(item.id))!.cover).toMatchObject({ source: "default", image: ogImage, isUserSelected: false });
+    database.close();
+  });
+
   it("keeps displayed tag IDs aligned across renames and missing references", async () => {
     const database = createDatabase();
     const repository = new InspirationRepository(database);
@@ -842,7 +899,13 @@ describe("0.8.5 batch operations", () => {
     const x = (await repo.createCollection("X")).id;
     const y = (await repo.createCollection("Y")).id;
     await repo.batch([a,b],{kind:"join",collections:[x,y],name:""});
+    await repo.setCollectionIcon(x, "layers");
     await repo.setPinned(x,true);
+    await repo.setPinned(x,false);
+    await repo.setPinned(x,true);
+    await repo.setCollectionIcon(y, "camera");
+    await repo.setCollectionIcon(y, undefined);
+    expect((await db.collections.get(y))?.sidebarIcon).toBeUndefined();
     await repo.setPinned(y,true);
     await repo.saveOrder("pins",[y,x]);
     await repo.saveOrder("overview",[x,y]);
@@ -852,7 +915,7 @@ describe("0.8.5 batch operations", () => {
     await db.open();
     const restored = createDatabase();
     await restoreBackup(parseBackup(await createBackup(db)),restored);
-    expect(await restored.collections.get(x)).toMatchObject({pinPosition:1,position:0,manualItems:true});
+    expect(await restored.collections.get(x)).toMatchObject({pinPosition:1,position:0,manualItems:true,sidebarIcon:"layers"});
     expect((await restored.collectionMemberships.where("itemId").equals(a).toArray()).map(r=>r.position).sort()).toEqual([0,1]);
     const removed = await repo.batch([a,b],{kind:"remove",collectionId:x});
     expect((await repo.listMemberships()).every(row=>row.collectionId===y)).toBe(true);
@@ -963,4 +1026,25 @@ it("restores the same tag in place after rename, name reuse and concurrent addit
   await expect(second.undo()).rejects.toThrow("标签不存在");
   expect((await repo.listTags()).some(tag => tag.name === "Renamed")).toBe(false);
   db.close();
+});
+
+it("imports metadata only on new records and rolls back incomplete bookmark batches", async () => {
+  const repository = new InspirationRepository(createDatabase());
+  const record = { kind: "website" as const, url: "https://example.org/", title: "Original", description: "Text", tags: ["design"], favorite: true };
+  const result = await repository.importBookmarks([record, { ...record, url: record.url + "?utm_source=x", title: "Duplicate", tags: ["other"] }]);
+  expect(result).toMatchObject({ added: 1, skipped: 1 });
+  expect(await repository.listLibraryItems()).toMatchObject([{ title: "Original", tags: ["design"], description: "Text", isFavorite: true }]);
+  await expect(repository.importBookmarks([{ ...record, kind: "article" }, { ...record, url: "invalid" }])).rejects.toThrow();
+  expect(await repository.listLibraryItems()).toHaveLength(1);
+});
+
+it("creates a sidebar collection first without pinning ordinary collections", async () => {
+  const repo = new InspirationRepository(createDatabase());
+  const ordinary = await repo.createCollection("Ordinary");
+  const a = await repo.createPinnedCollection("First");
+  const b = await repo.createPinnedCollection("Second");
+  const rows = await repo.listCollections();
+  expect(rows.find(row => row.id === ordinary.id)?.pinPosition).toBeUndefined();
+  expect(rows.find(row => row.id === a)?.pinPosition).toBe(1);
+  expect(rows.find(row => row.id === b)?.pinPosition).toBe(0);
 });
