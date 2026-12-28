@@ -1,4 +1,4 @@
-import { BookmarkIcon } from "@/src/components/ui/icons";
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useEffect } from "react";
 import { BookmarkImportFields } from "@/src/components/import/BookmarkImportFields";
 import { useBookmarkImport } from "@/src/features/import/useBookmarkImport";
@@ -20,12 +20,12 @@ export function DataImportDialog({ isOpen, onClose, onImport }: DataImportDialog
       <Modal className="form-modal import-modal">
         <Dialog className="form-dialog">
           {({ close }) => <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <FormDialogHeader icon={<BookmarkIcon size={20} />} title={t("导入浏览器书签")} description={t("导入后先保存链接，描述与标签可在后台逐步补全。")} onClose={close} closeLabel={t("关闭导入")} isDisabled={isSubmitting} />
-            <div className="form-dialog-body">
+            <FormDialogHeader icon="bookmark" title={t("导入浏览器书签")} description={t("导入后先保存链接，描述与标签可在后台逐步补全。")} onClose={close} closeLabel={t("关闭导入")} isDisabled={isSubmitting} />
+            <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body" }}>
               <BookmarkImportFields value={value} onChange={setValue} enrichMetadata={enrichMetadata} onEnrichChange={setEnrichMetadata} />
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-            </div>
-            <FormDialogFooter onCancel={close} isPending={isSubmitting} submitLabel={isSubmitting ? t("正在导入…") : t("开始导入")} />
+            </ScrollArea>
+            <FormDialogFooter raisedVariant="raisedContrast" onCancel={close} isPending={isSubmitting} submitLabel={isSubmitting ? t("正在导入…") : t("开始导入")} />
           </form>}
         </Dialog>
       </Modal>

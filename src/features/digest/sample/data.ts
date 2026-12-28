@@ -37,7 +37,7 @@ export function dateLabel(edition: Edition) {
     new Date(2026, 11, day + (edition.daily ? 0 : 6)),
   );
 }
-export const issue = (edition: Edition) => issueLabel(edition.daily ? "daily" : "weekly", edition.number);
+export const issue = (edition: Edition) => issueLabel(edition.daily ? "daily" : "weekly", sampleEditions().length - sampleEditions().findIndex(item => editionId(item) === editionId(edition)));
 export const meta = (edition: Edition) => {
   const count = entries(edition).length;
   return tf("{count} 条收藏 · 约 {minutes} 分钟阅读", { count, minutes: count === 50 ? 5 : Math.ceil(count * 0.45) });

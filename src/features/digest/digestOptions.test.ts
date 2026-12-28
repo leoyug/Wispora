@@ -4,7 +4,7 @@ import { applyLocalPreferences } from "@/src/domain/localEdition";
 import type { ContentDigest, DigestEntry } from "@/src/domain/digest";
 import { normalizeDigestSchedule } from "./digestPreferences";
 import { readingGroups } from "./editionView";
-import { anchors } from "./ReadingIndex";
+import { anchors, indexName } from "./ReadingIndex";
 function entry(id: string): DigestEntry {
   return {
     id,
@@ -85,4 +85,21 @@ describe("digest preferences and reader", () => {
     const groups = readingGroups({ ...digest, entries: [{ ...entry("test"), url: "javascript:alert(1)" }] });
     expect(groups[0]?.items[0]?.url).toBeUndefined();
   });
+});
+
+it("keeps product names on either side of a long title in the reading index", () => {
+  expect(indexName("Discover and Share the Best UI/UX Tools & Resources | UI root")).toBe("UI root");
+  expect(indexName("Search animated SVG icons – Kubai Icons")).toBe("Kubai Icons");
+  expect(indexName("Detent UI: React Components for shadcn and AI Apps")).toBe("Detent UI");
+  expect(indexName("Aave 101 – Aave Docs")).toBe("Aave 101");
+});
+
+it("lists every title-only save in the paper index without merging anchors", () => {
+  const items = ["a", "b"].map(id => ({ id, name: id, level: "source" }));
+  expect(anchors([{ title: "Group", items }], false, true).map(r => r.label)).toEqual(["Group", "a", "b"]);
+});
+
+it("persists a custom item prompt and restores the default on empty input", () => {
+  expect(digestOptions.parse({ itemPrompt: "  一句话  " }).itemPrompt).toBe("一句话");
+  expect(digestOptions.parse({ itemPrompt: " " }).itemPrompt).toBeUndefined();
 });

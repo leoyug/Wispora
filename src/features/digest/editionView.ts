@@ -15,6 +15,15 @@ export type Story = {
 };
 export type Group = { showCitations?: boolean; title: string; intro?: string; items: Story[] };
 export type Neighbor = { issue: string; href: string; title: string };
+export function digestCardDescription(names: string[], fallback: string, total = names.length) {
+  const picks = [...new Set(names.map(name => name.trim()).filter(Boolean))].slice(0, 5);
+  if (!picks.length) return fallback;
+  const titles = picks.join(t("、"));
+  return total > picks.length
+    ? tf("本期推荐：{titles} 等 {count} 个。", { titles, count: total })
+    : tf("本期推荐：{titles}。", { titles });
+}
+
 export function digestStats(d: ContentDigest) {
   const count = d.entries.length;
   return tf(count === 1 ? "1 条收藏 · 约 {minutes} 分钟阅读" : "{count} 条收藏 · 约 {minutes} 分钟阅读", {
@@ -37,6 +46,14 @@ export function localStory(e: DigestEntry, level: string, states?: SourceStates)
     level,
   };
 }
+function readingNote(entry: DigestEntry) {
+  const text = entry.description.trim();
+  if (!text || text === entry.title.trim()) return undefined;
+  const first = text.match(/^.*?[。！？!?]|^.*?\.(?=\s|$)/u)?.[0] ?? text;
+  const chars = Array.from(first);
+  return chars.length > 160 ? chars.slice(0, 159).join("") + "…" : first;
+}
+
 export function readingGroups(d: ContentDigest, states?: SourceStates): Group[] {
   const current = new Map(d.entries.map((e) => [e.id, e]));
   const past = new Map(d.retrospective.map((e) => [e.id, e]));
@@ -56,7 +73,7 @@ export function readingGroups(d: ContentDigest, states?: SourceStates): Group[] 
               item.level === "recommendation" ? "compact" : item.level === "title" ? "source" : item.level,
               states,
             ),
-            comment: item.level === "title" ? undefined : item.comment || entry.description,
+            comment: item.comment || (item.level === "title" ? readingNote(entry) : entry.description),
             related:
               other && item.related
                 ? { entry: localStory(other, "brief", states), reason: item.related.reason }
@@ -92,4 +109,9 @@ export function readingGroups(d: ContentDigest, states?: SourceStates): Group[] 
     const items = d.entries.filter((e) => e.kind === kind).map(withConnection);
     return items.length ? [{ title: t({ website: "网站", article: "文章", follow: "关注源" }[kind]), items }] : [];
   });
+}
+
+export function sourceNotice(entry: Story) {
+  if (entry.sourceState === "deleted") return t("原收藏已删除，当前显示简报快照。");
+  if (entry.sourceState === "archived") return t("原收藏已归档，当前显示简报快照。");
 }

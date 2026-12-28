@@ -1,4 +1,5 @@
-import { issueLabel } from "@/src/i18n/digestIssue";
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
+import { cardIssueLabel, issueLabel } from "@/src/i18n/digestIssue";
 import { ArrowRight } from "kubai-icons-react/line";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { digestRangeLabel, type ContentDigest } from "@/src/domain/digest";
@@ -42,7 +43,9 @@ type LayoutProps = (
 ) & {
   title: string;
   date: string;
-  kind: ContentDigest["kind"];
+  kind?: ContentDigest["kind"];
+  archiveLabel?: string;
+  resume?: boolean;
   number?: number;
   unread: boolean;
   cover: ReactNode;
@@ -51,6 +54,8 @@ type LayoutProps = (
 };
 
 export function DigestEditionLayout({
+  archiveLabel,
+  resume,
   title,
   date,
   kind,
@@ -64,8 +69,8 @@ export function DigestEditionLayout({
   featured,
   previewAction,
 }: LayoutProps) {
-  const issue = number ? issueLabel(kind, number) : undefined;
-  const action = unread ? t("开始阅读") : t("再次阅读");
+  const issue = archiveLabel ?? (number ? cardIssueLabel(number) : undefined);
+  const action = unread ? t("开始阅读") : resume ? t("继续阅读") : t("再次阅读");
   const [punch, setPunch] = useState<"press" | "release">();
   const pending = useRef<number[]>([]);
   useEffect(() => {
@@ -74,14 +79,14 @@ export function DigestEditionLayout({
       pending.current = [];
       setPunch(undefined);
     }
-    if (!featured || !unread) return;
+    if (!featured || archiveLabel || !unread) return;
     window.addEventListener("hashchange", cancel);
     return () => {
       window.removeEventListener("hashchange", cancel);
       pending.current.forEach(clearTimeout);
       pending.current = [];
     };
-  }, [href, featured, unread]);
+  }, [href, featured, unread, archiveLabel]);
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (
@@ -95,9 +100,10 @@ export function DigestEditionLayout({
       return;
     if (
       !featured ||
+      archiveLabel ||
       !unread ||
       !href?.startsWith("#digest/") ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
+      prefersReducedMotion()
     ) {
       onOpen?.();
       return;
@@ -119,24 +125,25 @@ export function DigestEditionLayout({
   const punched = !unread || punch === "release";
   const dateRow = (
     <div className="digest-edition-date">
-      {featured && (
+      {featured && archiveLabel && <Badge>{t("最新一期")}</Badge>}
+      {featured && !archiveLabel && (
         <span className="press-kicker">
           <Badge>{previewAction ? t("简报样张") : t("最新一期")}</Badge>
         </span>
       )}
-      {featured ? (
+      {featured && !archiveLabel ? (
         <span className="ticket-wrap">
           <span className="press-ticket" data-punch={punch} data-read={punched || undefined}>
-            {date}
             {issue && <span className="press-ticket-number">{issue}</span>}
+            {date}
             {!punched && <span className="digest-unread-dot" aria-hidden="true" />}
           </span>
           {punch === "release" && <span className="ticket-cutout" aria-hidden="true" />}
         </span>
       ) : (
         <>
-          <span>{date}</span>
           {issue && <span className="archive-issue">{issue}</span>}
+          <span>{date}</span>
           {unread && <span className="digest-unread-dot" aria-hidden="true" />}
         </>
       )}
@@ -144,26 +151,26 @@ export function DigestEditionLayout({
   );
   const content = (
     <>
-      {featured && dateRow}
+      {featured && !archiveLabel && dateRow}
       <div className={featured ? "press-cover" : "archive-cover"}>{cover}</div>
       <div className="digest-edition-copy">
-        {!featured && dateRow}
-        <h2>{title}</h2>
-        <p>{introduction}</p>
-        {featured ? (
+        {(!featured || archiveLabel) && dateRow}
+        <h2 title={archiveLabel ? title : undefined}>{title}</h2>
+        <p>{archiveLabel && !featured ? <span>{introduction}</span> : introduction}</p>
+        {featured && !archiveLabel ? (
           <div className="press-byline">
             <span className="digest-edition-meta">{metadata}</span>
             {previewAction ?? (
               <span className={buttonStyles({ variant: "contrast", className: "press-read" })}>
                 {action}
-                <ArrowRight size={18} aria-hidden="true" />
+                <ArrowRight trigger="none" focusable="false" size={18} aria-hidden="true" />
               </span>
             )}
           </div>
         ) : (
           <div className="archive-footer">
             <span className="digest-edition-meta">{metadata}</span>
-            <ArrowRight size={17} aria-hidden="true" />
+            <ArrowRight trigger="none" focusable="false" size={17} aria-hidden="true" />
           </div>
         )}
       </div>
@@ -178,7 +185,7 @@ export function DigestEditionLayout({
           className={featured ? "press-card press-hero" : undefined}
           href={href}
           onClick={open}
-          aria-label={[featured && t("最新一期"), title, date, issue, unread && t("未读"), featured && action]
+          aria-label={[featured && t("最新一期"), title, date, archiveLabel ?? (number && kind && issueLabel(kind, number)), unread && t("未读"), featured && action]
             .filter(Boolean)
             .join(" · ")}
         >

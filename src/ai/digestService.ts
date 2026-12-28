@@ -1,3 +1,6 @@
+import { outputBudget } from "./outputBudget";
+import { z } from "zod";
+import { editInBatches } from "./digestBatches";
 import { localOnlyDigest } from "@/src/domain/digestEdition";
 import { supportsVision, compressImage, describeScreenshot, generateCover } from "./digestMedia";
 import { assembleDigest, digestEvidence, digestInstruction, digestResponseFormat } from "./digestEngine";
@@ -65,7 +68,7 @@ async function prepareDigest(confirmation: string, load: () => Promise<LibraryIt
       JSON.stringify(item.tags) === JSON.stringify(entry.tags)
     );
   };
-  const entries = edition ? rankDigestEntries(edition.entries.filter(eligible), o.focus).slice(0, 20) : [];
+  const entries = edition ? rankDigestEntries(edition.entries.filter(eligible), o.focus).slice(0, o.wholeIssue ? undefined : 20) : [];
   const issue = edition
     ? {
         ...edition,
@@ -105,53 +108,71 @@ export async function generateDigest(confirmation: string, load: () => Promise<L
   const prepared = await prepareDigest(confirmation, load, scheduled);
   if (prepared === localOnlyDigest) return localOnlyDigest;
   if (!prepared) return null;
-  const { settings, apiKey, issue, options, outputLanguage, data } = prepared;
-  const config = aiRequestOptions(settings);
-  const response = await fetch(completionUrl(settings.endpoint), {
-    method: "POST",
-    redirect: "error",
-    credentials: "omit",
-    signal: AbortSignal.timeout(scheduled ? Math.min(27000, config.timeoutMs ?? 30000) : (config.timeoutMs ?? 30000)),
-    headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}) },
-    body: JSON.stringify({
-      model: settings.model,
-      ...config.extraBody,
-      [config.tokenParameter ?? "max_tokens"]: config.maxTokens ?? 4096,
-      response_format: digestResponseFormat(config.format),
-      messages: [
-        {
-          role: "system",
-          content: digestInstruction(options, outputLanguage, issue.kind),
-        },
-        { role: "user", content: JSON.stringify(data) },
-      ],
-    }),
-  });
-  if (!response.ok) return null;
-  const choice = (await response.json()).choices?.[0];
-  if (choice?.finish_reason && choice.finish_reason !== "stop") return null;
-  const text = choice?.message?.content;
-  if (typeof text !== "string" || !text.trim() || (apiKey && text.includes(apiKey))) return null;
-  // Drop stale results after revocation, exclusion, deletion or changes to the evidence.
-  const latest = await prepareDigest(confirmation, load, scheduled);
-  if (!latest || latest === localOnlyDigest || latest.identity !== prepared.identity) return null;
-  const result = assembleDigest(text, latest.issue, options, outputLanguage);
-  if (!result) return null;
+  const { issue, options, outputLanguage, data } = prepared;
   const refresh = async () => {
     const next = await prepareDigest(confirmation, load, scheduled);
     return next !== localOnlyDigest && next?.identity === prepared.identity ? next : null;
   };
+  const batched = issue.entries.length > 20;
+  const ask: Parameters<typeof editInBatches>[3] = async (instruction, payload, schema) => {
+    const state = batched ? await refresh() : prepared;
+    if (!state) return null;
+    const { settings, apiKey } = state;
+    const config = aiRequestOptions(settings);
+    const messages = [
+      {
+        role: "system",
+        content: instruction,
+      },
+      { role: "user", content: JSON.stringify(payload) },
+    ];
+    const format = schema && config.format === "schema"
+      ? { type: "json_schema", json_schema: { name: "groups", strict: true, schema: z.toJSONSchema(schema) } }
+      : digestResponseFormat(config.format);
+    const budget = await outputBudget({ ...settings, ...config }, { kind: "digest", length: options.length, payload },
+      JSON.stringify([messages, format]));
+    if (!budget) return null;
+    const response = await fetch(completionUrl(settings.endpoint), {
+      method: "POST",
+      redirect: "error",
+      credentials: "omit",
+      signal: AbortSignal.timeout(scheduled ? Math.min(27000, config.timeoutMs ?? 30000) : (config.timeoutMs ?? 30000)),
+      headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}) },
+      body: JSON.stringify({
+        model: settings.model,
+        ...config.extraBody,
+        [config.tokenParameter ?? "max_tokens"]: budget.tokens,
+        response_format: format,
+        messages,
+      }),
+    });
+    if (!response.ok) return null;
+    const body = await response.json();
+    const choice = body.choices?.[0];
+    await budget.observe(choice?.finish_reason, body.usage?.completion_tokens);
+    if (choice?.finish_reason && choice.finish_reason !== "stop") return null;
+    const text = choice?.message?.content;
+    if (typeof text !== "string" || !text.trim() || (apiKey && text.includes(apiKey))) return null;
+    return text;
+  };
+  const result = batched
+    ? await editInBatches(issue, options, outputLanguage, ask).catch(() => null)
+    : await ask(digestInstruction(options, outputLanguage, issue.kind), data)
+      .then(text => text ? assembleDigest(text, issue, options, outputLanguage) : null);
+  if (!result) return null;
+  const latest = await refresh();
+  if (!latest) return null;
   // One current feature at most. A website cover must be a local user-selected screenshot.
   const feature = result.editorial?.groups
     .flatMap((group) => group.items)
     .find((item) => {
       const entry = latest.issue.entries.find((e) => e.id === item.entryId);
-      return item.level === "feature" && entry?.kind === "website" && entry.cover.isUserSelected && entry.cover.blob;
+      return item.level === "feature" && entry?.kind === "website" && entry.cover.isUserSelected && (!entry.cover.source || entry.cover.source === "upload") && entry.cover.blob;
     });
   const screenshot = async (state: typeof prepared) => {
     if (!feature || !state || !state.options.vision || !supportsVision(state.settings)) return;
     const cover = state.live.get(feature.entryId)?.cover;
-    if (!cover?.isUserSelected || !cover.blob) return;
+    if (!cover?.isUserSelected || !cover.blob || (cover.source && cover.source !== "upload")) return;
     return compressImage(cover.blob, 768, 180000).catch(() => undefined);
   };
   const image = await screenshot(latest);

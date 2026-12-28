@@ -1,6 +1,8 @@
 import { expandSearchFields, hasSearchResultIntent, readSearchFields, readSearchTimeRange, type LibraryQuery } from "./searchQuery";
 
-export interface RecentSearch extends LibraryQuery { usedAt: number }
+type SearchRange = "later" | "collections" | "digests";
+type HistoryQuery = LibraryQuery & { range?: SearchRange };
+export interface RecentSearch extends HistoryQuery { usedAt: number }
 export const SEARCH_HISTORY_KEY = "wispora.search.history";
 const scopes = new Set(["all", "website", "article", "follow", "favorites", "unprocessed"]);
 
@@ -11,10 +13,10 @@ export function normalizeRecentSearches(value: unknown): RecentSearch[] {
     if (!entry || typeof entry !== "object" || typeof entry.query !== "string" || !scopes.has(entry.scope)
       || !Array.isArray(entry.tagIds) || !entry.tagIds.every((id: unknown) => typeof id === "string")
       || typeof entry.usedAt !== "number" || !Number.isFinite(entry.usedAt)) return [];
-    return [{ query: entry.query.trim().replace(/\s+/g, " "), scope: entry.scope, tagIds: [...new Set<string>(entry.tagIds)].sort(), timeRange: readSearchTimeRange(entry.timeRange), fields: readSearchFields(entry.fields ?? entry.field), ...(entry.starred === true ? { starred: true } : {}), ...(entry.readingStatus === "read" || entry.readingStatus === "unread" ? { readingStatus: entry.readingStatus } : {}), usedAt: entry.usedAt }];
+    return [{ ...(["later", "collections", "digests"].includes(entry.range) ? { range: entry.range } : {}), query: entry.query.trim().replace(/\s+/g, " "), scope: entry.scope, tagIds: [...new Set<string>(entry.tagIds)].sort(), timeRange: readSearchTimeRange(entry.timeRange), fields: readSearchFields(entry.fields ?? entry.field), ...(entry.starred === true ? { starred: true } : {}), ...(entry.readingStatus === "read" || entry.readingStatus === "unread" ? { readingStatus: entry.readingStatus } : {}), usedAt: entry.usedAt }];
   }).sort((a, b) => b.usedAt - a.usedAt).filter((entry) => {
     if (!hasSearchResultIntent(entry) && !entry.starred && !entry.readingStatus) return false;
-    const key = JSON.stringify([entry.query.toLocaleLowerCase(), entry.scope, expandSearchFields(entry.fields) ?? "all", entry.tagIds, entry.timeRange, entry.starred, entry.readingStatus]);
+    const key = JSON.stringify([entry.query.toLocaleLowerCase(), entry.scope, entry.range, expandSearchFields(entry.fields) ?? "all", entry.tagIds, entry.timeRange, entry.starred, entry.readingStatus]);
     if (seen.has(key)) return false;
     seen.add(key); return true;
   }).slice(0, 6);
@@ -75,7 +77,9 @@ export function createSearchHistoryRepository(adapter: SearchHistoryStorage = st
   };
   return {
     list: read,
-    record: (query: LibraryQuery) => mutate((current) => normalizeRecentSearches([{ ...query, usedAt: Date.now() }, ...current]), true),
+    remove: (entries: RecentSearch[]) => mutate((current) => current.filter(row => !entries.some(entry =>
+      entry.usedAt === row.usedAt && entry.query === row.query && entry.scope === row.scope && entry.range === row.range))),
+    record: (query: HistoryQuery) => mutate((current) => normalizeRecentSearches([{ ...query, usedAt: Date.now() }, ...current]), true),
     clear: () => mutate(() => []),
   };
 }

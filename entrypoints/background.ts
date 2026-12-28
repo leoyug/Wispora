@@ -1,3 +1,6 @@
+import { BUTTON_STYLE_KEY, initializeInstalledButtonStyle, normalizeButtonStyle } from "@/src/lib/buttonPreference";
+import { captureFullPage, shotFailure } from "@/src/capture/fullPageShot";
+import { readLimitedHtml } from "@/src/capture/readLimitedHtml";
 import { digestAlarm, runDigestCycle } from "@/src/ai/digestRunner";
 import { digestScheduleKey } from "@/src/features/digest/digestPreferences";
 import { previewDigest } from "@/src/ai/digestService";
@@ -13,7 +16,7 @@ import { OpenAiCompatibleProvider } from "@/src/ai/openAiCompatibleProvider";
 import { processAiQueue, retryAnalysis } from "@/src/ai/runner";
 import { readRemoteMetadata } from "@/src/capture/readRemoteMetadata";
 import { analyzeSiteIcon } from "@/src/capture/analyzeSiteIcon";
-import type { CaptureResponse, ExtensionRequest, PageCapture } from "@/src/capture/types";
+import type { CaptureResponse, ExtensionRequest, PageCapture, PageShotStatus } from "@/src/capture/types";
 import { inspirationRepository } from "@/src/db/repository";
 import { APP_LANGUAGE_KEY, normalizeLanguagePreference } from "@/src/i18n/language";
 
@@ -25,28 +28,6 @@ function permissionPatternForUrl(value: string) {
   const url = new URL(value);
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("只支持补全 http:// 或 https:// 网页。");
   return `${url.protocol}//${url.hostname}/*`;
-}
-
-async function readLimitedHtml(response: Response, limit = 2_000_000) {
-  const declaredSize = Number(response.headers.get("content-length") || 0);
-  if (declaredSize > limit) throw new Error("网页内容超过 2 MB，已停止补全。");
-  if (!response.body) return (await response.text()).slice(0, limit);
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let received = 0;
-  let html = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    received += value.byteLength;
-    if (received > limit) {
-      await reader.cancel();
-      throw new Error("网页内容超过 2 MB，已停止补全。");
-    }
-    html += decoder.decode(value, { stream: true });
-  }
-  return html + decoder.decode();
 }
 
 async function getActiveWebTab(candidate?: Browser.tabs.Tab) {
@@ -67,8 +48,8 @@ async function readTab(tabId: number) {
   return capture;
 }
 
-async function completeCaptureWithIconAnalysis(itemId: string, capture: PageCapture, captureMethod: "active-tab" | "manual-url" | "import" = "active-tab") {
-  const completed = await inspirationRepository.completeCapture(itemId, capture, captureMethod);
+async function completeCaptureWithIconAnalysis(itemId: string, capture: PageCapture, captureMethod: "active-tab" | "manual-url" | "import" = "active-tab", preserveFields = false) {
+  const completed = await inspirationRepository.completeCapture(itemId, capture, captureMethod, preserveFields);
   const appearance = await analyzeSiteIcon(capture.favicon, capture.url);
   if (appearance && capture.favicon) {
     await inspirationRepository.setSiteIconAutoBackground(completed.itemId, capture.favicon, appearance.background).catch(() => undefined);
@@ -76,11 +57,11 @@ async function completeCaptureWithIconAnalysis(itemId: string, capture: PageCapt
   return completed;
 }
 
-async function captureIntoItem(itemId: string, tab: Awaited<ReturnType<typeof getActiveWebTab>>) {
+async function captureIntoItem(itemId: string, tab: Awaited<ReturnType<typeof getActiveWebTab>>, preserveFields: boolean) {
   await inspirationRepository.markCaptureStarted(itemId);
   try {
     const capture = await readTab(tab.id!);
-    const completed = { capture, ...(await completeCaptureWithIconAnalysis(itemId, capture)) };
+    const completed = { capture, ...(await completeCaptureWithIconAnalysis(itemId, capture, "active-tab", preserveFields)) };
     void processAiQueue();
     return completed;
   } catch (error) {
@@ -89,22 +70,40 @@ async function captureIntoItem(itemId: string, tab: Awaited<ReturnType<typeof ge
   }
 }
 
-async function addCurrentPage(request: Extract<ExtensionRequest, { type: "capture:current" }>, senderTab?: Browser.tabs.Tab): Promise<CaptureResponse> {
+// Screenshot capture is optional and may fail independently of the saved page.
+async function saveOptionalShot(requested: boolean | undefined, tab: Browser.tabs.Tab, documentId: string | undefined, id: string): Promise<PageShotStatus | undefined> {
+  if (!requested) return;
+  if (!documentId) return "changed";
+  try {
+    const shot = await captureFullPage(tab, documentId);
+    await inspirationRepository.savePageShot(id, shot);
+    return "saved";
+  } catch (error) {
+    return shotFailure(error);
+  }
+}
+
+async function addCurrentPage(request: Extract<ExtensionRequest, { type: "capture:current" }>, senderTab?: Browser.tabs.Tab, documentId?: string): Promise<CaptureResponse> {
   let itemId: string | undefined;
   try {
     const tab = await getActiveWebTab(senderTab);
-    const created = await inspirationRepository.createSavedItem({
+    if (tab.url !== request.url) throw new Error("页面已变化，请重新打开收藏面板。");
+    const input = {
       kind: request.kind,
       url: tab.url!,
       title: tab.title,
       description: request.description,
       tags: request.tags,
-      captureMethod: "active-tab",
-    });
+      captureMethod: "active-tab" as const,
+    };
+    const created = request.itemId
+      ? await inspirationRepository.updateCapturedItem(request.itemId, input)
+      : await inspirationRepository.createSavedItem(input);
     itemId = created.item.id;
-    const completed = await captureIntoItem(itemId, tab);
+    const completed = await captureIntoItem(itemId, tab, !!request.itemId);
     return {
       ok: true,
+      pageShotStatus: await saveOptionalShot(request.kind === "website" && request.fullPage, tab, documentId, completed.itemId),
       created: created.created && !completed.mergedDuplicate,
       itemId: completed.itemId,
       title: completed.capture.title || created.item.title,
@@ -115,7 +114,16 @@ async function addCurrentPage(request: Extract<ExtensionRequest, { type: "captur
   }
 }
 
-async function retryCurrentPage(request: Extract<ExtensionRequest, { type: "capture:retry" }>, senderTab?: Browser.tabs.Tab): Promise<CaptureResponse> {
+async function retryShot(request: Extract<ExtensionRequest, { type: "capture:retry-shot" }>, tab?: Browser.tabs.Tab, documentId?: string) {
+  if (!tab?.id || !documentId || !tab.active || tab.url !== request.url) return "changed";
+  const item = await inspirationRepository.getSavedItem(request.itemId);
+  if (!item || item.kind !== "website") return "changed";
+  const url = normalizeUrl(request.url);
+  if (![item.originalUrl, item.canonicalUrl].some(candidate => normalizeUrl(candidate) === url)) return "changed";
+  return saveOptionalShot(true, tab, documentId, item.id);
+}
+
+async function retryCurrentPage(request: Extract<ExtensionRequest, { type: "capture:retry" }>, senderTab?: Browser.tabs.Tab, documentId?: string): Promise<CaptureResponse> {
   let started = false;
   try {
     const [item, tab] = await Promise.all([inspirationRepository.getSavedItem(request.itemId), getActiveWebTab(senderTab)]);
@@ -128,7 +136,8 @@ async function retryCurrentPage(request: Extract<ExtensionRequest, { type: "capt
     await inspirationRepository.markCaptureStarted(item.id);
     started = true;
     const completed = await completeCaptureWithIconAnalysis(item.id, capture);
-    return { ok: true, created: false, itemId: completed.itemId, title: capture.title || item.title, completeness: capture.completeness };
+    const pageShotStatus = await saveOptionalShot(item.kind === "website" && request.fullPage, tab, documentId, completed.itemId);
+    return { ok: true, created: false, itemId: completed.itemId, title: capture.title || item.title, completeness: capture.completeness, pageShotStatus };
   } catch (error) {
     if (started) await inspirationRepository.failCapture(request.itemId, readableError(error));
     return { ok: false, itemId: request.itemId, error: readableError(error) };
@@ -208,6 +217,7 @@ export default defineBackground(() => {
   }
   const wakeDigests = () => { void syncDigests().catch(() => undefined); };
   browser.runtime.onStartup.addListener(wakeDigests);
+  browser.runtime.onInstalled.addListener(({ reason }) => initializeInstalledButtonStyle(reason));
   browser.runtime.onInstalled.addListener(wakeDigests);
   browser.alarms.onAlarm.addListener(alarm => { if (alarm.name === digestAlarm) wakeDigests(); });
   browser.storage.onChanged.addListener((changes, area) => {
@@ -230,20 +240,23 @@ export default defineBackground(() => {
     if (port.name !== "capture-language" || port.sender?.id !== browser.runtime.id || !port.sender.tab?.id) return;
     captureLanguagePorts.add(port);
     port.onDisconnect.addListener(() => captureLanguagePorts.delete(port));
-    const connectedRevision = languageRevision;
-    void browser.storage.local.get(APP_LANGUAGE_KEY).then((stored) => {
-      if (captureLanguagePorts.has(port) && connectedRevision === languageRevision) {
-        port.postMessage(normalizeLanguagePreference(stored[APP_LANGUAGE_KEY]));
-      }
-    }).catch(() => {
-      if (captureLanguagePorts.has(port) && connectedRevision === languageRevision) port.postMessage("zh-CN");
-    });
+    void sendAppearance(port, languageRevision);
   });
+
+  async function sendAppearance(port: Browser.runtime.Port, revision: number) {
+    const stored: Record<string, unknown> = await browser.storage.local.get([APP_LANGUAGE_KEY, BUTTON_STYLE_KEY]).catch(() => ({}));
+    if (captureLanguagePorts.has(port) && revision === languageRevision) {
+      port.postMessage({
+        language: normalizeLanguagePreference(stored[APP_LANGUAGE_KEY]),
+        buttonStyle: normalizeButtonStyle(stored[BUTTON_STYLE_KEY]),
+      });
+    }
+  }
+
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !changes[APP_LANGUAGE_KEY]) return;
+    if (area !== "local" || !(changes[APP_LANGUAGE_KEY] || changes[BUTTON_STYLE_KEY])) return;
     languageRevision += 1;
-    const preference = normalizeLanguagePreference(changes[APP_LANGUAGE_KEY].newValue);
-    for (const port of captureLanguagePorts) port.postMessage(preference);
+    for (const port of captureLanguagePorts) void sendAppearance(port, languageRevision);
   });
 
   browser.runtime.onMessage.addListener((request: ExtensionRequest, sender) => {
@@ -266,9 +279,12 @@ export default defineBackground(() => {
       if (request.itemId) url.searchParams.set("item", request.itemId);
       return browser.tabs.create({ url: url.href });
     }
-    if (request.type === "tags:list") return inspirationRepository.listTags();
-    if (request.type === "capture:current") return addCurrentPage(request, sender.tab);
-    if (request.type === "capture:retry") return retryCurrentPage(request, sender.tab);
+    if (request.type === "capture:context" && sender.tab?.url && sender.frameId === 0) {
+      return inspirationRepository.captureContext(sender.tab.url);
+    }
+    if (request.type === "capture:current") return addCurrentPage(request, sender.tab, sender.documentId);
+    if (request.type === "capture:retry-shot") return retryShot(request, sender.tab, sender.documentId);
+    if (request.type === "capture:retry") return retryCurrentPage(request, sender.tab, sender.documentId);
     if (request.type === "capture:remote") return runHostOperation(() => captureRemotePage(request));
     if (request.type === "capture:remote-batch") return runHostOperation(() => captureRemoteBatch(request));
     if (request.type === "ai:digest:sync") return syncDigests();
@@ -319,6 +335,11 @@ export default defineBackground(() => {
       await browser.tabs.create({ url: browser.runtime.getURL("/dashboard.html") });
       return;
     }
+    // Only a dashboard waiting for this exact tab can claim the toolbar click.
+    const claimed = await browser.runtime.sendMessage({
+      type: "cover:toolbar", tabId: tab.id, windowId: tab.windowId,
+    }).catch(() => false);
+    if (claimed === true) return;
     try {
       await browser.scripting.executeScript({ target: { tabId: tab.id }, files: ["/capture-overlay.js"] });
     } catch (error) {

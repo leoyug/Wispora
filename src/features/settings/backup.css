@@ -76,7 +76,6 @@
   min-height: 72px;
 }
 .backup-settings-card .settings-card-row-copy strong,
-.backup-settings-card .button,
 .backup-settings-card .select-menu-trigger {
   font-size: var(--text-body);
 }
@@ -88,6 +87,10 @@
 .backup-note {
   color: var(--color-content-tertiary);
   margin: 0;
+}
+/* The restore preview opens above the settings backdrop (60). */
+.detail-overlay.restore-overlay {
+  z-index: 61;
 }
 .restore-modal .form-dialog form {
   max-height: calc(100dvh - 40px);

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { useRef, type Ref } from "react";
 import { StarIcon } from "@/src/components/ui/icons";
 import { t } from "@/src/i18n/ui";
@@ -14,7 +15,7 @@ function animateFavorite(button: HTMLElement, adding: boolean, running: Animatio
   const mark = button.querySelector<SVGElement>(".favorite-button-mark");
   for (const animation of running) animation.cancel();
   running.length = 0;
-  if (!mark?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!mark?.animate || prefersReducedMotion()) return;
 
   const options = { id: "favorite-feedback", easing: "cubic-bezier(.2,.7,.3,1)" };
   running.push(mark.animate([

@@ -1,3 +1,5 @@
+import { Field } from "@/src/components/ui/Field";
+import { digestPrompts, digestPromptLimit } from "@/src/domain/digestPrompts";
 import { imageModels } from "@/src/ai/mediaCapabilities";
 import { SparklesIcon } from "@/src/components/ui/icons";
 import { allowsPageText, supportsVision, supportsCover } from "@/src/ai/digestMedia";
@@ -9,7 +11,7 @@ import { ArrowRight } from "kubai-icons-react/line";
 import { DigestCollage } from "@/src/components/inspiration/DigestCollage";
 import { DigestCover } from "@/src/components/inspiration/DigestCover";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   SettingsHeader,
   SettingsRow,
@@ -24,7 +26,7 @@ import { KeywordInput } from "@/src/components/ui/TagInput";
 import { RadioGroup } from "@/src/components/ui/RadioGroup";
 import { FacetFilter } from "@/src/components/ui/FacetFilter";
 import { t, tf } from "@/src/i18n/ui";
-import { createPortal } from "react-dom";
+import { ModalOverlay, Modal, Dialog } from "@/src/components/ui/Modal";
 
 import { defaultDigestOptions, type DigestOptions } from "@/src/domain/digestOptions";
 import { snapshotDigestEntry, buildDigest, digestRangeLabel } from "@/src/domain/digest";
@@ -89,23 +91,10 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
   const connected = !!service;
   const target = service && digestTarget(service);
   const destination = service ? new URL(service.endpoint).host + " · " + service.model : "";
+  const [showPrompts, setShowPrompts] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<ReturnType<typeof buildDigest>>();
-  useLayoutEffect(() => {
-    if (!preview) return;
-    // The confirmation modal owns #root during its exit. Only lock the settings
-    // shell so returning from the reader cannot restore the modal's stale inert flag.
-    const root = document.querySelector<HTMLElement>(".app-shell.is-settings");
-    if (!root) return;
-    const previous = root.inert;
-    const trigger = document.activeElement;
-    root.inert = true;
-    return () => {
-      root.inert = previous;
-      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
-    };
-  }, [preview]);
   useEffect(() => {
     let live = true;
     void readDigestPreference(key)
@@ -163,6 +152,10 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
       if (draft.ai && !service) throw new Error("No service");
       const accepted: Draft = {
         ...draft,
+        wholeIssue: draft.ai && draft.automatic && draft.wholeIssue,
+        headlinePrompt: draft.headlinePrompt?.trim() || undefined,
+        leadPrompt: draft.leadPrompt?.trim() || undefined,
+        itemPrompt: draft.itemPrompt?.trim() || undefined,
         vision: !!(draft.ai && draft.vision && service && supportsVision(service)),
         generation: draft.ai && covers.includes(draft.imageModel) ? draft.generation : "local",
       };
@@ -180,6 +173,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
               ? (current.authorization === target && current.frequency === frequency && current.automaticSince) ||
                 Date.now()
               : undefined,
+          wholeIssueGrant: accepted.wholeIssue ? target : undefined,
           visionGrant: draft.ai && draft.vision && service && supportsVision(service) ? target : undefined,
           imageGrant:
             accepted.generation === "ai"
@@ -243,6 +237,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
     }
   }
   const english = draft.language === "en" || (draft.language === "auto" && language === "en-US");
+  const defaults = digestPrompts[english ? "en" : "zh"];
   const kind = draft.frequency === "daily" ? "daily" : "weekly";
   async function showPreview() {
     const source = import.meta.env.DEV && demo ? (await import("./sample/data")).previewItems() : items;
@@ -262,15 +257,26 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
     }
     setPreview(applyLocalPreferences(local, draft, english));
   }
-  if (!saved) return <p role="status">{status || t("正在读取…")}</p>;
+  if (!saved) return (
+    <>
+      <SettingsHeader title={t("内容简报")} action={
+        <Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled>{t("保存设置")}</Button>
+      } />
+      {status ? <p role="alert">{status}</p> : <span className="sr-only" role="status">{t("正在读取…")}</span>}
+    </>
+  );
   const previewStates =
     preview && !demo
       ? new Map(items.map((item) => [item.id, item.archivedAt ? "archived" : "active"] as const))
       : undefined;
   const reader =
     preview &&
-    createPortal(
+    (
+      <ModalOverlay className="paper-preview" isOpen onOpenChange={(open) => { if (!open) setPreview(undefined); }}>
+      <Modal>
+      <Dialog aria-label={preview.title}>
       <EditionReader
+        periodEnd={preview.periodEnd}
         cover={<DigestCover digest={preview} number={sampleNumber(preview.coverStyle)} />}
         title={preview.title}
         meta={digestRangeLabel(preview) + " · " + digestStats(preview)}
@@ -283,8 +289,10 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
         neighbors={[]}
         offset={0}
         onBack={() => setPreview(undefined)}
-      />,
-      document.body,
+      />
+      </Dialog>
+      </Modal>
+      </ModalOverlay>
     );
   function options(
     name: "length" | "voice" | "generation" | "frequency",
@@ -358,7 +366,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
       {reader}
       <ConfirmDialog
         isOpen={!!confirm}
-        variant="primary"
+        variant="primary" raisedVariant={confirm === "preview" ? "raisedContrast" : "raisedPrimary"}
         onClose={() => setConfirm(undefined)}
         title={confirm === "preview" ? t("发送收藏并预览 AI 简报？") : t("授权 AI 简报？")}
         description={
@@ -366,7 +374,9 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
             <p>{destination}</p>
             <p>
               {confirm === "enable" && draft.automatic
-                ? t("每期发送最多 20 条收藏的标题和标签、关注方向及语言。开启关联时另发最多 3 条过往收藏。")
+                ? draft.wholeIssue
+                  ? t("每期发送全部符合条件的收藏标题和标签、关注方向及语言。超过 20 条时分批解读，再汇总短评分组，可能多次收费。开启关联时另发最多 3 条过往收藏。")
+                  : t("每期发送最多 20 条收藏的标题和标签、关注方向及语言。开启关联时另发最多 3 条过往收藏。")
                 : draft.includePast
                   ? t("发送最近一期最多 20 条及过往最多 3 条收藏的标题、标签，以及关注方向和语言。")
                   : t("仅发送最近一期最多 20 条收藏的标题、标签，以及关注方向和语言。")}
@@ -395,15 +405,9 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
       />
       <SettingsHeader
         title={t("内容简报")}
-        description={
-          status ||
-          (dirty
-            ? t("有未保存的更改。保存后从下一期开始生效。")
-            : t("以下偏好从下一期开始生效。已生成的简报保留原来的封面和正文。"))
-        }
         action={
           <Button
-            variant="primary"
+            variant="primary" raisedVariant="raisedPrimary"
             size="sm"
             isDisabled={!dirty || saving || !draft.kinds.length}
             onPress={() =>
@@ -422,7 +426,14 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
         {status}
       </span>
       <section className="settings-form-section">
-        <SettingsSectionHeading title={t("生成设置")} />
+        <SettingsSectionHeading title={t("生成设置")}
+          description={
+            status ||
+            (dirty
+              ? t("有未保存的更改。保存后从下一期开始生效。")
+              : t("以下偏好从下一期开始生效。已生成的简报保留原来的封面和正文。"))
+          }
+        />
         <SettingsCard>
           {options("frequency", t("生成频率"), {
             weekly: t("每周"),
@@ -571,7 +582,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
             <SettingsRow
               title={t("尚未连接 AI 服务")}
               control={
-                <Button variant="quiet" size="sm" onPress={onAi}>
+                <Button variant="muted" size="sm" onPress={onAi}>
                   {t("连接 AI 服务")}
                 </Button>
               }
@@ -594,6 +605,14 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
               onChange={(automatic) => change({ automatic })}
             />
           )}
+          {connected && draft.ai && draft.automatic && (
+            <Switch
+              label={t("分析整期收藏")}
+              description={t("超过 20 条时分批解读并统一分组，可能增加费用。关闭后每期最多分析 20 条。")}
+              isSelected={draft.wholeIssue}
+              onChange={(wholeIssue) => change({ wholeIssue })}
+            />
+          )}
           {connected && draft.ai && (
             <SettingsRow
               title={t("AI 简报预览")}
@@ -606,7 +625,8 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
               }
               control={
                 <Button
-                  variant="quiet"
+                  variant="muted"
+                  raisedVariant={target === authorization ? "raisedContrast" : undefined}
                   size="sm"
                   isDisabled={dirty || saving}
                   onPress={() => setConfirm(target === authorization ? "preview" : "enable")}
@@ -619,7 +639,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
               {result && (
                 <div role="status">
                   {result}{" "}
-                  <Button variant="quiet" size="sm" onPress={showPreview}>
+                  <Button variant="muted" size="sm" onPress={showPreview}>
                     {t("本地预览")}
                   </Button>
                 </div>
@@ -633,8 +653,8 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
                 service && supportsVision(service)
                   ? t("最多另发一张本期精选网站的压缩截图，取自手动上传的封面，可能含私人信息或网页文字。")
                   : !service || !allowsPageText(service)
-                    ? t("请先在 AI 助手中开启「发送网页正文」。")
-                    : t("请在 AI 助手中获取模型并保存，选择支持图片输入的模型。")
+                    ? t("请先在「AI 功能」中开启「发送网页正文」。")
+                    : t("请在「提供商」中获取模型并保存，选择支持图片输入的模型。")
               }
               isDisabled={!draft.vision && (!service || !supportsVision(service))}
               isSelected={draft.vision}
@@ -656,10 +676,43 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
             ) : (
               <SettingsRow
                 title={t("封面生成")}
-                description={t("未找到支持图片输出的模型。可在 AI 助手中刷新模型并保存。")}
+                description={t("未找到支持图片输出的模型。可在「提供商」中刷新模型并保存。")}
                 control={t("本地生成")}
               />
             ))}
+        </SettingsCard>
+      </section>
+      <section className="settings-form-section">
+        <SettingsCard className="ai-settings-card">
+          <SettingsRow
+            title={t("简报提示词")}
+            description={t("保存后用于 AI 预览和新刊。提示词会发送给所选 AI 服务，请勿填写敏感信息。")}
+            control={
+              <Button variant="muted" size="sm" aria-expanded={showPrompts} onPress={() => setShowPrompts(!showPrompts)}>
+                {showPrompts ? t("收起") : t("查看与编辑")}
+              </Button>
+            }
+          />
+          {showPrompts && ([
+            ["headlinePrompt", t("标题提示词"), t("默认提示词跟随简报语言。留空保存可恢复默认。")],
+            ["leadPrompt", t("列表导读提示词"), t("可调整选品和短名规则。列表格式与总数由系统处理，正文导语不受影响。")],
+            ["itemPrompt", t("单项描述提示词"), t("控制详情中每条收藏的推荐理由和写法。素材不足时只显示标题。")],
+          ] as const).map(([field, title, description]) => {
+            return (
+              <SettingsRow key={field} title={title}
+                description={description}
+                control={
+                  <Button variant="muted" size="sm" isDisabled={saving || draft[field] === undefined}
+                    aria-label={tf("恢复默认：{title}", { title })} onPress={() => change({ [field]: undefined })}>
+                    {t("恢复默认")}
+                  </Button>
+                }>
+                <Field multiline hideLabel label={title} rows={7} maxLength={digestPromptLimit}
+                  isDisabled={saving || !saved} value={draft[field] ?? defaults[field]}
+                  onChange={value => change({ [field]: value === defaults[field] ? undefined : value })} />
+              </SettingsRow>
+            );
+          })}
         </SettingsCard>
       </section>
     </div>

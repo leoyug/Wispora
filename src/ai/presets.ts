@@ -51,7 +51,13 @@ export function inferProvider(endpoint: string): AiProviderId {
 }
 
 /** Keep connection tests and queued analysis on the same provider parameters. */
-export function aiRequestOptions({ provider, model }: Pick<AiSettings, "provider" | "model">) {
+export function aiRequestOptions(settings: Pick<AiSettings, "provider" | "model" | "media"> & Partial<Pick<AiSettings, "endpoint">>) {
+  const limits = settings.media && settings.media.endpoint === settings.endpoint
+    ? settings.media.limits?.find(row => row.id === settings.model) : undefined;
+  return { ...requestDefaults(settings), ...(limits ? { limits } : {}) };
+}
+
+function requestDefaults({ provider, model }: Pick<AiSettings, "provider" | "model">) {
   if (provider === "claude") return { format: "schema" as const, omitTemperature: true, testMaxTokens: 64 };
   if (provider === "minimax") return { format: "prompt" as const, omitTemperature: true, extraBody: { reasoning_split: true }, maxTokens: 8192, testMaxTokens: 512, timeoutMs: 60000 };
   if (provider === "glm" || provider === "doubao") return { extraBody: { thinking: { type: "disabled" } }, testMaxTokens: 64 };

@@ -77,7 +77,7 @@ export function AiPreferences({ settings, change, preview }: {
       <SettingsSectionHeading title={t("整理效果预览")} />
       <SettingsCard className="ai-settings-card">
         <SettingsRow title="Studio Kit · example.com" description={t("使用当前表单和内置组件库示例发起真实请求，可能产生费用。不会发送私人收藏或保存结果。")}
-          control={<Button variant="quiet" size="sm" isDisabled={busy} onPress={() => void run()}>{busy ? t("生成中…") : result ? t("重新生成") : t("预览效果")}</Button>}>
+          control={<Button variant="muted" size="sm" isDisabled={busy} onPress={() => void run()}>{busy ? t("生成中…") : result ? t("重新生成") : t("预览效果")}</Button>}>
           <div role="status">{result && <div className="ai-preview-result"><p>{result.description || (p.description ? t("未生成描述") : "")}</p>
             <div className="ai-preview-tags">{result.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div></div>}</div>
           {error && <p role="alert" className="is-error">{error}</p>}
@@ -115,19 +115,19 @@ export function AiTasks({ saved, retry }: { saved: AiSettings; retry: (id?: stri
   };
   return <SettingsCard className="ai-settings-card">
     <SettingsRow title={t("整理进度")} description={failed ? t("无法读取任务，请重新打开任务详情。") : tasks ? summary : t("正在读取…")}
-      control={<Button variant="soft" size="sm" isDisabled={!saved.enabled || busy || !rows.some((row) => row.state === "failed")} onPress={() => void run()}>{t("重试失败任务")}</Button>} />
+      control={<Button variant="muted" size="sm" isDisabled={!saved.enabled || busy || !rows.some((row) => row.state === "failed")} onPress={() => void run()}>{t("重试失败任务")}</Button>} />
     <SettingsRow title={t("任务详情")} description={t("按最近更新时间排列，使用已保存的设置重试。")}
-      control={<Button variant="quiet" size="sm" onPress={() => setOpen(!open)} aria-expanded={open}>{open ? t("收起") : t("查看任务")}</Button>} />
+      control={<Button variant="muted" size="sm" onPress={() => setOpen(!open)} aria-expanded={open}>{open ? t("收起") : t("查看任务")}</Button>} />
     {open && <>
       <SettingsRow title={t("任务状态")} control={<SelectMenu label={t("任务状态")} value={filter} onChange={(value) => { setFilter(value); setLimit(10); }}
         options={Object.entries({ all: "全部", ...statuses }).map(([value, label]) => ({ value, label: t(label) }))} />} />
       {visible.slice(0, limit).map((row) => <SettingsRow key={row.id} title={row.title || row.url}
         description={tf("{status} · 尝试 {count} 次 · {date}", { status: t(statuses[row.state]), count: row.attempts, date: new Date(row.updatedAt).toLocaleString() })}
-        control={row.state === "failed" && <Button variant="soft" size="sm" isDisabled={busy || !saved.enabled} onPress={() => void run(row.itemId)}>{t("重试")}</Button>}>
+        control={row.state === "failed" && <Button variant="muted" size="sm" isDisabled={busy || !saved.enabled} onPress={() => void run(row.itemId)}>{t("重试")}</Button>}>
         {row.state === "failed" && row.lastError && <span className="is-error">{t(row.lastError)}</span>}
       </SettingsRow>)}
       {!visible.length && <div className="settings-empty-row">{t("没有符合条件的任务。")}</div>}
-      {visible.length > limit && <div className="settings-empty-row"><Button size="sm" variant="quiet" onPress={() => setLimit(limit + 10)}>{t("显示更多")}</Button></div>}
+      {visible.length > limit && <div className="settings-empty-row"><Button size="sm" variant="muted" onPress={() => setLimit(limit + 10)}>{t("显示更多")}</Button></div>}
     </>}
   </SettingsCard>;
 }

@@ -12,6 +12,7 @@ export const generatedCoverSchema = z.string().max(900000).regex(/^data:image\/j
 const label = z.string().trim().min(1).max(300);
 const paragraph = z.string().trim().min(1).max(4000);
 export const editorialSchema = z.object({
+  picks: z.array(z.object({entryId: z.string().min(1), name: label})).max(5).optional(),
   language: z.enum(["zh", "en"]),
   length: z.enum(["brief", "standard", "rich"]),
   closing: paragraph.optional(),

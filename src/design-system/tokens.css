@@ -2,6 +2,12 @@
 
 /* Semantic colors and shapes exposed to Tailwind utilities. */
 @theme static {
+  --color-content-collection-violet: var(--color-collection-violet);
+  --color-content-collection-pink: var(--color-collection-pink);
+  --color-content-collection-orange: var(--color-collection-orange);
+  --color-content-collection-green: var(--color-collection-green);
+  --color-content-collection-blue: var(--color-collection-blue);
+
   --color-content-on-primary: var(--color-neutral-25);
   --color-content-on-media: var(--color-neutral-25);
   --color-background-media: var(--color-neutral-900);
@@ -36,9 +42,20 @@
   --color-content-secondary: var(--color-neutral-700);
   --color-content-tertiary: var(--color-neutral-600);
   --color-content-muted: var(--color-neutral-500);
+  --color-action-raised-danger: var(--color-red-500);
+  --color-action-raised-danger-hover: var(--color-red-600);
+  --color-action-raised-contrast: var(--color-neutral-800);
+  --color-action-raised-contrast-hover: var(--color-neutral-700);
+  --color-content-raised-contrast: var(--color-neutral-25);
+  --color-border-raised-contrast: var(--color-neutral-900);
+  --raised-secondary-glint: color-mix(in display-p3, var(--color-neutral-25) 98%, transparent);
+  --raised-secondary-side: color-mix(in display-p3, var(--color-neutral-950) 13%, transparent);
+  --raised-secondary-outline: color-mix(in display-p3, var(--color-neutral-200) 48%, var(--color-neutral-300));
+  --color-content-raised-secondary: var(--color-neutral-800);
+  --color-border-raised-outline: var(--color-neutral-950);
   --color-action-primary: var(--color-brand-500);
   --color-action-primary-hover: var(--color-brand-600);
-  --color-border-focus: var(--color-brand-500);
+  --color-border-focus: color-mix(in display-p3, var(--color-brand-500) 60%, transparent);
   --color-action-primary-tint-hover: color-mix(in display-p3, var(--color-brand-500) 10%, transparent);
   --color-border-primary-hover: color-mix(in display-p3, var(--color-brand-500) 20%, transparent);
   --color-action-secondary-selected: var(--color-brand-50);
@@ -54,10 +71,13 @@
   --color-background-scroll-thumb: var(--color-neutral-200);
   --color-background-scroll-thumb-hover: var(--color-neutral-300);
   --color-background-scroll-thumb-active: var(--color-neutral-400);
+  --color-content-caret: var(--color-brand-500);
+  --color-background-selection: var(--color-brand-200);
   --color-feedback-info-content: var(--color-blue-500);
   --color-feedback-info-background: var(--color-blue-50);
   --color-feedback-success-content: var(--color-green-500);
   --color-feedback-success-background: var(--color-green-50);
+  --color-feedback-success-fold: var(--color-green-800);
   --color-feedback-success-confirmation: var(--color-green-500);
   --color-feedback-warning-content: var(--color-orange-500);
   --color-feedback-warning-background: var(--color-orange-50);
@@ -99,7 +119,7 @@
   --color-floating-trigger-border: var(--color-border-on-primary);
   --color-card-border: var(--color-border-surface);
   --color-media-border: var(--color-border-media);
-  --color-accent: var(--color-border-focus);
+  --color-accent: var(--color-brand-500);
   --color-accent-primary-border: var(--color-border-primary-hover);
   --color-brand: var(--color-action-primary);
   --color-brand-hover: var(--color-action-primary-hover);
@@ -137,7 +157,7 @@
   color: var(--color-content-secondary);
   background: var(--color-background-canvas);
   font-family: var(--font-interface);
-  font-weight: 300;
+  font-weight: 400;
   text-rendering: optimizeLegibility;
   --font-brand: var(--font-system);
   --font-heading: var(--font-system);
@@ -202,6 +222,7 @@
   --shadow-floating: 0 0 0 var(--border-width-floating) var(--color-border-elevated), var(--shadow-floating-drop);
   --shadow-floating-selected: 0 0 0 var(--border-width-floating) var(--color-border-primary-hover), 0 2px 3px -2px var(--color-action-primary-tint-hover), 0 3px 12px -4px var(--color-action-primary-tint-hover), 0 4px 16px -8px var(--color-action-primary-tint-hover);
   --shadow-window: var(--shadow-base-window-outline), var(--shadow-base-window-drop);
+  --shadow-paper: var(--shadow-base-window-outline), var(--shadow-base-paper-drop);
 }
 
 @supports (corner-shape: superellipse(1.6)) {
@@ -220,6 +241,9 @@
 @supports not (color: color-mix(in display-p3, white, transparent)) {
   :root, :host {
     --color-border-subtle: rgb(223 223 223 / 70%);
+    --raised-secondary-glint: rgb(255 255 255 / 98%);
+    --raised-secondary-side: rgb(18 18 18 / 13%);
+    --raised-secondary-outline: #d3d3d3;
     --color-border-elevated: rgb(18 18 18 / 7%);
     --color-border-on-primary: rgb(255 255 255 / 20%);
     --color-background-overlay: rgb(24 24 24 / 38%);
@@ -227,6 +251,7 @@
     --color-background-surface-hover: rgb(44 44 44 / 6%);
     --color-background-elevated-translucent: rgb(243 243 243 / 84%);
     --color-action-primary-tint-hover: rgb(255 118 14 / 10%);
+    --color-border-focus: rgb(255 118 14 / 60%);
     --color-border-primary-hover: rgb(255 118 14 / 20%);
     --color-feedback-error-hover-strong: rgb(255 87 91 / 14%);
     --color-feedback-error-hover: rgb(255 87 91 / 8%);

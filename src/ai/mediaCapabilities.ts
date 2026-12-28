@@ -4,12 +4,22 @@ import type { AiSettings, AiModelOption } from "./types";
 const ids = z.array(z.string().min(1).max(256)).max(4096);
 export const mediaCatalogSchema = z.object({
   endpoint: z.string(), vision: ids, images: ids,
+  textOnlyCatalog: z.boolean().optional(),
+  limits: z.array(z.object({
+    id: z.string().min(1).max(256),
+    context: z.number().int().positive().optional(),
+    output: z.number().int().positive().optional(),
+    reasoning: z.boolean().optional(),
+  })).max(4096).optional(),
 });
 
 export function mediaCatalog(endpoint: string, models: AiModelOption[]) {
   const advertised = models.filter(m => m.input && m.output);
-  if (!advertised.length) return undefined;
+  const limits = models.flatMap(m => m.limits ? [{ id: m.id, ...m.limits }] : []).slice(0, 4096);
+  if (!advertised.length && !limits.length) return undefined;
   return {
+    ...(limits.length ? { limits } : {}),
+    ...(!advertised.length ? { textOnlyCatalog: true } : {}),
     endpoint: endpoint.replace(/\/$/, ""),
     vision: advertised.filter(m => m.input!.includes("image") && m.output!.includes("text")).map(m => m.id),
     images: advertised.filter(m => m.input!.includes("text") && m.output!.includes("image")).map(m => m.id),
@@ -17,7 +27,7 @@ export function mediaCatalog(endpoint: string, models: AiModelOption[]) {
 }
 
 function catalog(s: AiSettings) {
-  return s.media?.endpoint === s.endpoint ? s.media : undefined;
+  return s.media?.endpoint === s.endpoint && !s.media.textOnlyCatalog ? s.media : undefined;
 }
 export function imageModels(s: AiSettings): string[] {
   const saved = catalog(s);

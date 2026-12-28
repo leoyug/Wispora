@@ -86,7 +86,9 @@ export async function createArchive(
           : "entries" in row
             ? [...row.entries, ...row.retrospective].map((entry) => entry.cover)
             : [];
-      for (const { blob } of covers) {
+      const images = covers.map(cover => cover.blob);
+      if ("pageShot" in row && row.pageShot) images.push(row.pageShot.blob, row.pageShot.preview);
+      for (const blob of images) {
         if (!blob) continue;
         checkLimit(blob.size, paths.size);
         const path = "covers/" + (await hash(blob));
@@ -155,9 +157,13 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
             const row = JSON.parse(line);
             const sources =
               key === "savedItems" ? [row] : key === "digests" ? [...row.entries, ...row.retrospective] : [];
-            for (const { cover } of sources) {
-              if (cover.blob === undefined) continue;
-              const { path, type } = cover.blob;
+            const images = sources.map(entry => ({ owner: entry.cover, field: "blob" }));
+            if (key === "savedItems" && row.pageShot) {
+              images.push({ owner: row.pageShot, field: "blob" }, { owner: row.pageShot, field: "preview" });
+            }
+            for (const { owner, field } of images) {
+              if (owner[field] === undefined) continue;
+              const { path, type } = owner[field];
               if (typeof type !== "string" || typeof path !== "string" || !/^covers\/[a-f0-9]{64}$/.test(path))
                 invalid();
               let blob = assets.get(path);
@@ -166,7 +172,7 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
                 if ("covers/" + (await hash(blob)) !== path) invalid();
                 assets.set(path, blob);
               }
-              cover.blob = blob.slice(0, blob.size, type);
+              owner[field] = blob.slice(0, blob.size, type);
             }
             rows.push(row);
           }

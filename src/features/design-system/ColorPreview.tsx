@@ -7,8 +7,9 @@ import { semanticColorUsage } from "./semanticColorUsage";
 import { colorTokens, primitiveColorTokens } from "./tokenCatalog";
 
 const paletteFamilies = [
+  { name: "collection", label: "灵感集图标", description: "侧栏灵感集的分层图标" },
   { name: "neutral", label: "中性色", description: "用于画布、表面、边框和文字的明度层次。" },
-  { name: "brand", label: "品牌色", description: "以 Wispora 品牌橙为基准，用于主操作与品牌强调。" },
+  { name: "brand", label: "品牌色", description: "深浅主题的品牌强调色与 Logo 一致，均使用 Brand 500。" },
   { name: "red", label: "红色", description: "用于错误反馈与危险操作。" },
   { name: "orange", label: "橙色", description: "用于警告、选中与需要可读对比度的强调。" },
   { name: "yellow", label: "黄色", description: "用于等待和处理中状态。" },
@@ -73,7 +74,7 @@ export function ColorPreview({ isDark, selectedTab, onTabChange, collapsedGroups
       <Tab id="primitive">{t("基础变量")}</Tab>
     </TabList>
     <TabPanel id="primitive" shouldForceMount className="color-preview-block">
-      <p className="token-catalog-note">{t("每组 12 级，由浅到深。浅色与深色主题共用同一套基础色。")}</p>
+      <p className="token-catalog-note">{t("七组色阶和五种灵感集图标专色由浅色与深色主题共用。")}</p>
       <div className="color-preview-groups">
         {paletteFamilies.map(({ name, label, description }) => {
           const samples = primitiveColorTokens.filter(({ token }) => token.startsWith(`--color-${name}-`));

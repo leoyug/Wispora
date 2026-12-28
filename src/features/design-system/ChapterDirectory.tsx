@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { OverlayScrollbar } from "@/src/components/ui/OverlayScrollbar";
 import { ArrowRightIcon, ChevronDownIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
@@ -141,6 +143,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
           </div>
         ))}
       </nav>
+      <OverlayScrollbar viewport={navRef} />
       <div className="design-system-directory-footer">
         <div className="design-system-theme">
           <ToggleGroup label={t("主题")} selectionMode="single" disallowEmptySelection selectedKeys={[theme]}
@@ -176,7 +179,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
         aria-label={t("搜索章节")} onOpenChange={(isOpen) => { if (!isOpen) closeSearch(); }}>
         <CommandMenuSearch inputRef={searchRef} label={t("搜索章节")} placeholder={t("搜索章节…")}
           clearLabel={t("清除搜索词")} onClear={() => { activeResultId.current = null; setQuery(""); searchRef.current?.focus(); }} />
-        <div className="command-menu-body design-system-command-body">
+        <ScrollArea orientation="vertical" viewportProps={{ className: "command-menu-body design-system-command-body" }}>
           {visibleGroups.length ? (
             <CommandMenuList className="design-system-command-list" aria-label={t("目录")} focusRequest={searchTerm} onActiveChange={(id) => { activeResultId.current = id; }} onAction={(key) => selectChapter(String(key))}>
               {visibleGroups.map((group) => (
@@ -189,7 +192,7 @@ export function ChapterDirectory({ groups, activeChapter, onBack }: {
               ))}
             </CommandMenuList>
           ) : <div className="command-menu-empty" role="status"><p>{t("没有匹配的章节")}</p></div>}
-        </div>
+        </ScrollArea>
         <CommandMenuFooter className="design-system-command-footer">
           <CommandMenuKeyboardHints action={t("打开")} />
           <BrandLogo className="design-system-command-brand" />

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ClockIcon, IdeateIcon } from "@/src/components/ui/icons";
@@ -62,7 +63,7 @@ export function SavedViewReorderList({ views, activeViewId, onSelect, onRename, 
   useLayoutEffect(() => {
     const previous = previousPositionsRef.current;
     previousPositionsRef.current = null;
-    if (!previous || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!previous || prefersReducedMotion()) return;
     listRef.current?.querySelectorAll<HTMLElement>("[data-saved-view-id]").forEach((row) => {
       const id = row.dataset.savedViewId;
       const before = id ? previous.get(id) : undefined;
@@ -136,7 +137,7 @@ export function SavedViewReorderList({ views, activeViewId, onSelect, onRename, 
     };
     const draggedRow = listRef.current?.querySelector<HTMLElement>(`[data-saved-view-id="${drag.sourceId}"]`);
     const floatingRow = overlayRef.current;
-    if (draggedRow && floatingRow && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (draggedRow && floatingRow && !prefersReducedMotion()) {
       const target = draggedRow.getBoundingClientRect();
       const from = floatingRow.style.transform || "translate3d(0, 0, 0)";
       const animation = floatingRow.animate(

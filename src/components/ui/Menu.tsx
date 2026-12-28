@@ -11,7 +11,7 @@ export function MenuSurface({ className, ...props }: ComponentProps<typeof AriaM
 }
 
 export function MenuContent({ children, placement = "top start", className, ...props }: Omit<ComponentProps<typeof AriaMenu>, "children"> & { children: ReactNode; placement?: ComponentProps<typeof Popover>["placement"] }) {
-  return <Popover className="popover-surface menu-popover" placement={placement} offset={8}><MenuSurface className={className} {...props}>{children}</MenuSurface></Popover>;
+  return <Popover className="popover-surface menu-popover" placement={placement} offset={placement === "right top" ? 6 : 8}><MenuSurface className={className} {...props}>{children}</MenuSurface></Popover>;
 }
 
 // React Aria closes the entire menu tree on Escape by default. Keep the
@@ -38,6 +38,10 @@ export function SubMenuContent(props: ComponentProps<typeof MenuContent>) {
 export function MenuItem({ className, danger, separatorBefore, ...props }: ComponentProps<typeof AriaMenuItem> & { danger?: boolean; separatorBefore?: boolean }) {
   const classes = (value?: string) => cn("menu-item", danger && "is-danger", separatorBefore && "menu-item-separated", value);
   return <AriaMenuItem className={typeof className === "function" ? (state) => classes(className(state)) : classes(className)} {...props} />;
+}
+
+export function AnchoredPopover({ className, ...props }: ComponentProps<typeof Popover> & { className?: string }) {
+  return <Popover className={cn("popover-surface", className)} offset={8} {...props} />;
 }
 
 export function PopoverDialog({ trigger, label, className, dialogClassName, children, placement = "bottom end" }: {

@@ -1,0 +1,167 @@
+@import "./masthead.css";
+
+.issue-library .workbench-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 76px;
+  padding-block: 12px 17px;
+  border-bottom: none;
+}
+.issue-library .digest-list-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.issue-library .workbench-header .sidebar-toggle {
+  position: static;
+  margin-inline-start: -8px;
+}
+.issue-library .issue-masthead {
+  margin: 0;
+  width: clamp(104px, 36cqi, 168px);
+  aspect-ratio: 224 / 48;
+  position: relative;
+}
+.issue-library .workbench-header::after {
+  grid-column: 1 / -1;
+  pointer-events: none;
+}
+/* Keep notices below each card in a separate track so they never shorten it. */
+.issue-library .press-grid {
+  grid-auto-rows: 1fr auto;
+  row-gap: 8px;
+  margin-bottom: 40px;
+}
+.issue-library .press-grid:has(> h2) {
+  grid-template-rows: auto auto auto;
+}
+.issue-library .press-grid > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: 150px;
+}
+.issue-library .press-grid > h2 {
+  margin-block: 8px;
+}
+.issue-library .press-hero {
+  grid-template-columns: min(42%, 480px) minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  gap: clamp(18px, 3cqi, 44px);
+  padding: clamp(12px, 1.6cqi, 24px);
+}
+.issue-library .press-hero .digest-edition-copy {
+  align-self: stretch;
+  padding: 6px 8px 6px 0;
+}
+.issue-library .press-hero .digest-edition-date {
+  color: var(--color-content-tertiary);
+  font-size: var(--text-control);
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  margin-bottom: 10px;
+}
+.issue-library .press-hero .digest-edition-date > .badge {
+  background: var(--color-content-primary);
+  color: var(--color-background-surface-panel);
+}
+.issue-library .press-hero .digest-edition-copy h2 {
+  padding-block: 0;
+  margin-block: auto 8px;
+  line-height: 1.3;
+  font-size: clamp(22px, 3cqi, 36px);
+  letter-spacing: -0.02em;
+}
+.issue-library .press-hero .digest-edition-copy p {
+  color: var(--color-content-secondary);
+  line-height: 1.65;
+  font-size: var(--text-prose);
+}
+.issue-library .press-hero .archive-footer {
+  padding-top: 14px;
+}
+.issue-library .press-cover > .digest-collage {
+  width: 100%;
+  height: 100%;
+}
+.issue-library .digest-edition-copy h2 {
+  display: block;
+  flex: none;
+  text-wrap: pretty;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.issue-library .digest-edition-card .digest-edition-copy {
+  flex: 1 0 198px;
+  padding-top: 12px;
+}
+.issue-library .digest-edition-card .digest-edition-copy p {
+  flex: 1 1 0;
+  min-height: 0;
+  display: block;
+  container-type: size;
+}
+.issue-library .digest-edition-card .digest-edition-copy p > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: max(1, round(down, 100cqh / 1lh, 1));
+  overflow: hidden;
+  max-height: round(down, 100cqh, 1lh);
+}
+.issue-library .archive-footer {
+  flex: none;
+}
+.issue-library .digest-edition-card .archive-footer {
+  padding-top: 4px;
+}
+.issue-library .digest-error-row {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: var(--text-control);
+}
+.issue-library > .digest-error-row {
+  margin-inline: 24px;
+}
+@container (max-width: 940px) {
+  .issue-library .press-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 740px) {
+  .issue-library .press-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+  }
+  .issue-library .press-hero .digest-edition-copy {
+    padding: 0 4px 4px;
+  }
+  .issue-library .press-hero .digest-edition-copy h2 {
+    margin-block: 10px 4px;
+  }
+}
+@container (min-width: 580px) and (width < 740px) {
+  .issue-library .press-hero {
+    grid-template-columns: 46% minmax(0,1fr);
+    grid-template-rows: 1fr;
+    gap: 18px;
+  }
+}
+@container (max-width: 620px) {
+  .issue-library .press-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 16px;
+  }
+  .issue-library .workbench-header {
+    padding-inline: 16px;
+  }
+}
+@container (max-width: 360px) {
+  .issue-library .digest-list-heading {
+    gap: 6px;
+  }
+}

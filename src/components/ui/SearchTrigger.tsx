@@ -13,9 +13,10 @@ interface SearchBarProps {
 }
 
 interface SearchTriggerProps extends SearchBarProps {
-  hasFilters?: boolean;
+  variant?: "workbench";
   onPress: () => void;
   onClear?: () => void;
+  clearLabel?: string;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -47,21 +48,21 @@ function InlineSearch({ query, placeholder, shortcut, onChange, "aria-label": la
 }
 
 export function SearchTrigger(props: SearchTriggerProps | InlineSearchProps) {
-  return <div className="library-search">{"onChange" in props ? <InlineSearch {...props} /> : <SearchPanelTrigger {...props} />}</div>;
+  return <div className="library-search" data-variant={"variant" in props ? props.variant : undefined}>{"onChange" in props ? <InlineSearch {...props} /> : <SearchPanelTrigger {...props} />}</div>;
 }
 
-function SearchPanelTrigger({ query, placeholder, hasFilters, shortcut, onPress, onClear, ref, "aria-label": label }: SearchTriggerProps) {
+function SearchPanelTrigger({ variant, query, placeholder, shortcut, onPress, onClear, clearLabel, ref, "aria-label": label }: SearchTriggerProps) {
   return (
     <>
       <Button ref={ref} variant="ghost" className="search-trigger" onPress={onPress} aria-label={label} aria-haspopup="dialog">
         <span className="search-trigger-content">
-          <SearchIcon trigger="auto" size={22} aria-hidden="true" />
+          <SearchIcon trigger="none" focusable="false" size={variant === "workbench" ? 20 : 22} aria-hidden="true" />
           <span className="search-trigger-copy" data-placeholder={!query || undefined}>{query || placeholder}</span>
         </span>
-        <KeyboardShortcut keys={shortcut} className="search-trigger-shortcut" aria-hidden="true" />
+        {variant === "workbench" && query.trim() && onClear ? null : <KeyboardShortcut keys={shortcut} className="search-trigger-shortcut" aria-hidden="true" />}
       </Button>
-      {(query || hasFilters) && onClear ? (
-        <SearchClearButton className="search-trigger-clear" onPress={onClear} aria-label={t("清除搜索与筛选")} />
+      {query.trim() && onClear ? (
+        <SearchClearButton className="search-trigger-clear" onPress={onClear} aria-label={clearLabel ?? t("清除搜索词")} />
       ) : null}
     </>
   );

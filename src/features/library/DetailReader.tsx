@@ -1,6 +1,8 @@
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useLayoutEffect, useRef } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
-import { onOriginalLink } from "@/src/lib/generalPreferences";
+import { ReadingTools } from "./ReadingTools";
+import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
 import { inspirationRepository } from "@/src/db/repository";
 import { t } from "@/src/i18n/ui";
@@ -12,14 +14,13 @@ export function DetailReader({
   snapshot,
   positions,
   open,
-  background,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
   positions: Map<string, number>;
   open: (img: HTMLImageElement) => void;
-  background: () => void;
 }) {
+  const prefs = useGeneralPreferences();
   const ref = useRef<HTMLDivElement>(null);
   const key = item.id + ":" + (snapshot && snapshot.capturedAt);
   useLayoutEffect(() => {
@@ -64,65 +65,68 @@ export function DetailReader({
     }
   }
   return (
-    <div
-      ref={ref}
-      className="wd-reader"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) background();
-        if (e.target instanceof HTMLImageElement) {
-          e.preventDefault();
-          open(e.target);
-        }
-      }}
-      onKeyDown={(e) => {
-        if (e.target instanceof HTMLImageElement && ["Enter", " "].includes(e.key)) {
-          e.preventDefault();
-          open(e.target);
-        }
-      }}
-      onErrorCapture={(e) => {
-        if (e.target instanceof HTMLImageElement) {
-          const placeholder = document.createElement("span");
-          placeholder.className = "wd-alt";
-          placeholder.textContent = e.target.alt || t("图片加载失败");
-          e.target.replaceWith(placeholder);
-        }
-      }}
-    >
-      <div className="wd-sheet">
-        {snapshot && html ? (
-          <>
-            <SnapshotReader
-              url={safeUrl(snapshot.sourceUrl)}
-              baseUrl={safeUrl(
-                snapshot.baseUrl ||
-                  snapshot.sourceUrl ||
-                  (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl) ? item.originalUrl : item.canonicalUrl),
-              )}
-              title={snapshot.title || item.title}
-              source={snapshot.byline || item.siteHost}
-              status=""
-              html={html}
-              isArticle={item.kind === "article"}
-            />
-            {partial && (
-              <footer>
-                {t("仅保存了部分正文")}
-                {original}
-              </footer>
+    <>
+      <ReadingTools />
+      <div className="wd-sheet" data-font={prefs.readerFont} data-size={prefs.readerSize}>
+        <ScrollArea orientation="vertical" className="wd-reader-area" viewportProps={{
+          ref, className: "wd-reader", role: "region", "aria-label": t("阅读正文"), tabIndex: 0,
+          onClick: (e) => {
+            if (e.target instanceof HTMLImageElement) {
+              e.preventDefault();
+              open(e.target);
+            }
+          },
+          onKeyDown: (e) => {
+            if (e.target instanceof HTMLImageElement && ["Enter", " "].includes(e.key)) {
+              e.preventDefault();
+              open(e.target);
+            }
+          },
+          onErrorCapture: (e) => {
+            if (e.target instanceof HTMLImageElement) {
+              const placeholder = document.createElement("span");
+              placeholder.className = "wd-alt";
+              placeholder.textContent = e.target.alt || t("图片加载失败");
+              e.target.replaceWith(placeholder);
+            }
+          },
+        }}>
+          <div className="wd-paper-content">
+            {snapshot && html ? (
+              <>
+                <SnapshotReader
+                  url={safeUrl(snapshot.sourceUrl)}
+                  baseUrl={safeUrl(
+                    snapshot.baseUrl ||
+                      snapshot.sourceUrl ||
+                      (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl) ? item.originalUrl : item.canonicalUrl),
+                  )}
+                  title={snapshot.title || item.title}
+                  source={snapshot.byline || item.siteHost}
+                  status=""
+                  html={html}
+                  isArticle={item.kind === "article"}
+                />
+                {partial && (
+                  <footer>
+                    {t("仅保存了部分正文")}
+                    {original}
+                  </footer>
+                )}
+              </>
+            ) : (
+              <>
+                <h2>{item.title}</h2>
+                {item.siteHost}
+                <div className="wd-empty" role="status">
+                  {loading ? t("正在读取正文…") : failed ? t("无法读取本地快照") : t("暂未获取文章正文")}
+                  {!loading && original}
+                </div>
+              </>
             )}
-          </>
-        ) : (
-          <>
-            <h2>{item.title}</h2>
-            {item.siteHost}
-            <div className="wd-empty" role="status">
-              {loading ? t("正在读取正文…") : failed ? t("无法读取本地快照") : t("暂未获取文章正文")}
-              {!loading && original}
-            </div>
-          </>
-        )}
+          </div>
+        </ScrollArea>
       </div>
-    </div>
+    </>
   );
 }

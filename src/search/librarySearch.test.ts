@@ -1,3 +1,5 @@
+import { archiveIssues } from "@/src/features/digest/issueArchive";
+import { matches, rangeIndex, searchWorkbench } from "./workbenchSearch";
 import { describe, expect, it } from "vitest";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { createIndexSelector, countSearchFacets, createSearchPresentations, getAdjacentSearchPreviewId, highlightSearchText, createLibrarySearchIndex, queryLibraryItems, searchLibrary, selectSearchPreview } from "./librarySearch";
@@ -230,4 +232,35 @@ it("reuses a large library index through repeated star changes and detects remov
     expect(select(items)).toBe(index);
   }
   expect(select(items.slice(0, -1)).search("Grid").has("999")).toBe(false);
+});
+
+describe("workbench search", () => {
+  const items: LibraryItem[] = [
+    { ...base, id: "one", isFavorite: true, lastOpenedAt: 13 },
+    { ...base, id: "two", kind: "website", title: "Grid examples" },
+    { ...base, id: "archived", archivedAt: 12 },
+  ];
+  const index = createLibrarySearchIndex(items);
+  const folders = [{ id: "one", name: "Grid", createdAt: 1, updatedAt: 1 }];
+  const issues = archiveIssues([{
+    kind: "weekly", id: "one", title: "A grid review", introduction: "Weekly report",
+    entries: [], retrospective: [], author: "Leo", createdAt: 5, periodStart: 1, periodEnd: 86400001,
+  }]);
+  const search = (q:string) => searchWorkbench(items, index, folders, issues, () => 2, q, {});
+  it("combines all sources with independent keys and ranks exact titles before other matches", () => {
+    const results = search("grid");
+    expect(results.map(row => row.id)).toEqual(["folder:one", "item:one", "item:two", "digest:one"]);
+    expect(results.filter(row => matches(row, rangeIndex("saved")))).toHaveLength(2);
+    expect(search("issue 001").map(row => row.id)).toEqual(["digest:one"]);
+  });
+  it("respects starred, unread article and source scopes and keeps indexed snapshot matches", () => {
+    const rows = search("grid");
+    for (const scope of ["favorites", "later", "article"] as const)
+      expect(rows.filter(row => matches(row, rangeIndex(scope))).map(row => row.id)).toEqual(["item:one"]);
+    expect(rows.filter(row => matches(row, rangeIndex("follow")))).toHaveLength(0);
+    expect(search("无障碍")).toHaveLength(2);
+  });
+  it("uses real recency for empty searches and excludes archived content", () => {
+    expect(search("").filter(hit => hit.opened).map(hit => hit.id)).toEqual(["item:one"]);
+  });
 });

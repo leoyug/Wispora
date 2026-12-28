@@ -39,7 +39,7 @@ describe("local backup", () => {
     const repository = new InspirationRepository(source);
     await repository.initialize();
     const created = await repository.createSavedItem({ kind: "website", url: "https://example.com/page", tags: ["设计"] });
-    await source.savedItems.update(created.item.id, { cover: { ...created.item.cover, blob: new Blob(["image-bytes"], { type: "image/png" }), isUserSelected: true } });
+    await source.savedItems.update(created.item.id, { cover: { ...created.item.cover, source: "screenshot", ogImage: "https://example.com/og.jpg", blob: new Blob(["image-bytes"], { type: "image/png" }), isUserSelected: true } });
     await repository.completeCapture(created.item.id, {
       url: "https://example.com/page", canonicalUrl: "https://example.com/page", title: "Original",
       description: "Description", cleanHtml: "<p>Snapshot</p><script>bad()</script>", cleanText: "Snapshot", completeness: "complete",
@@ -61,6 +61,7 @@ describe("local backup", () => {
     expect((await target.savedItems.get(existing.item.id))?.title).toBe("Keep me");
     expect((await target.snapshots.where("itemId").equals(existing.item.id).first())?.cleanText).toBe("Keep");
     const restored = await target.savedItems.where("canonicalUrl").equals("https://example.com/page").first();
+    expect(restored?.cover).toMatchObject({ source: "screenshot", ogImage: "https://example.com/og.jpg" });
     expect(restored?.cover.blob).toBeInstanceOf(Blob);
     expect(await restored?.cover.blob?.text()).toBe("image-bytes");
     expect(restored?.tagIds).toHaveLength(1);

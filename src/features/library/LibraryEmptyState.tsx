@@ -10,17 +10,16 @@ export type LibraryEmptyStateKind = "library" | "scope" | "filtered" | "search-u
 interface LibraryEmptyStateProps {
   kind: LibraryEmptyStateKind;
   scope: LibraryScope;
-  scopeTitle: string;
+  collectionFilter?: boolean;
   isReadLaterView?: boolean;
   isCollection?: boolean;
   onAdd: () => void;
   onImport: () => void;
   onShowAll: () => void;
   onClear: () => void;
-  onSearch: () => void;
 }
 
-export function LibraryEmptyState({ kind, scope, scopeTitle, isReadLaterView = false, isCollection = false, onAdd, onImport, onShowAll, onClear, onSearch }: LibraryEmptyStateProps) {
+export function LibraryEmptyState({ kind, scope, collectionFilter, isReadLaterView = false, isCollection = false, onAdd, onImport, onShowAll, onClear }: LibraryEmptyStateProps) {
   let title: string;
   let description: string;
   let icon: ReactNode;
@@ -30,7 +29,7 @@ export function LibraryEmptyState({ kind, scope, scopeTitle, isReadLaterView = f
     title = t("建立你的第一个收藏项");
     description = t("添加网站、文章或关注源，也可以导入已有的浏览器收藏。");
     icon = <FolderIcon size={32} />;
-    actions = <><Button variant="primary" onPress={onAdd}>{t("添加网站")}</Button><Button variant="secondary" onPress={onImport}>{t("导入收藏")}</Button></>;
+    actions = <><Button variant="primary" raisedVariant="raisedPrimary" onPress={onAdd}>{t("添加网站")}</Button><Button variant="secondary" raisedVariant="raisedSecondary" onPress={onImport}>{t("导入收藏")}</Button></>;
   } else if (kind === "scope") {
     title = isCollection ? t("这个灵感集还是空的") : isReadLaterView ? t("没有未读文章") : scope === "favorites" ? t("还没有星标收藏项") : scope === "unprocessed" ? t("没有待整理的收藏项") : t("当前范围还没有收藏项");
     description = isCollection ? t("用右上角的加号添加链接，或从收藏项菜单加入已有内容。") : isReadLaterView ? t("新添加的文章和标为未读的文章会显示在这里。") : scope === "favorites" ? t("为常用的收藏项添加星标，就能在这里快速找到。") : scope === "unprocessed" ? t("已有收藏项都补充了描述或标签，去看看其他内容吧。") : t("添加到这个范围的收藏项会显示在这里。");
@@ -43,12 +42,11 @@ export function LibraryEmptyState({ kind, scope, scopeTitle, isReadLaterView = f
     icon = <SearchIcon size={32} />;
     actions = <Button variant="secondary" onPress={onClear}>{t("返回浏览")}</Button>;
   } else {
-    title = t("没有匹配的内容");
-    description = t("当前范围内没有符合搜索或筛选条件的收藏项。");
+    title = t("没有符合筛选条件的收藏");
+    description = collectionFilter && scope === "all" && !isCollection && !isReadLaterView ? t("试试其他灵感集，或清除筛选查看全部收藏。") : t("试试其他条件，或清除筛选。");
     icon = <SearchIcon size={32} />;
-    actions = <><Button variant="primary" onPress={onClear}>{t("清除搜索与筛选")}</Button><Button variant="secondary" onPress={onSearch}>{t("调整搜索与筛选")}</Button></>;
+    actions = <Button variant="primary" onPress={onClear}>{t("清除筛选")}</Button>;
   }
 
-  return <EmptyState title={title} description={description} icon={icon} actions={actions}
-    detail={kind === "filtered" || (kind === "scope" && scope !== "unprocessed") ? <>{t("当前范围")}：{scopeTitle}</> : null} />;
+  return <EmptyState title={title} description={description} icon={icon} actions={actions} />;
 }

@@ -4,6 +4,7 @@
 .privacy-empty span { font-size: var(--text-label); color: var(--color-content-tertiary); }
 .privacy-empty { display: grid; justify-items: center; gap: 8px; padding-block: 24px; }
 .privacy-grant { display: grid; grid-template-columns: auto minmax(0, 1fr) 208px; gap: 12px; align-items: center; }
+.detail-overlay.privacy-access-overlay { z-index: 61; }
 .privacy-modal .form-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
 .privacy-modal .form-dialog-header { flex: none; }
 .privacy-access { overflow-y: auto; min-height: 0; }

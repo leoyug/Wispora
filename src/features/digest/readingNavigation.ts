@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import type { DigestEntry } from "@/src/domain/digest";
 
 export interface DigestReadingSection {
@@ -14,7 +15,7 @@ export function jumpToDigestAnchor(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
   target.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    behavior: prefersReducedMotion() ? "instant" : "smooth",
     block: "start",
   });
   target.focus({ preventScroll: true });

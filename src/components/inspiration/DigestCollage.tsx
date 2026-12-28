@@ -60,6 +60,7 @@ function Print({ photo, small = false, daily = false }: { photo?: Photo; small?:
 
 type Props = Pick<ContentDigest, "kind" | "periodStart" | "periodEnd"> & {
   number: number;
+  archiveLabel?: string;
   topic: string;
   photos: Photo[];
   art?: boolean;
@@ -135,7 +136,7 @@ function Artwork({ variant }: { variant: number }) {
   }
 }
 
-export function DigestCollage({ artwork, art, kind, number, topic, photos, periodStart, periodEnd }: Props) {
+export function DigestCollage({ archiveLabel, artwork, art, kind, number, topic, photos, periodStart, periodEnd }: Props) {
   const id = useId();
   // Anchor the sequence at the reference issue and wrap in both directions.
   const offset = (29 - number) % prints.length;
@@ -264,13 +265,15 @@ export function DigestCollage({ artwork, art, kind, number, topic, photos, perio
           />
         </>
       )}
-      {kind === "weekly" ? (
+      {archiveLabel ? (
+        <image href="/assets/digest/masthead.svg" x="48" y="32" width="276" height="59" />
+      ) : kind === "weekly" ? (
         <image href="/assets/covers/digest/weekly-digest.svg" x="48" y="32" width="276" height="72" />
       ) : (
         <image href="/assets/covers/digest/daily-masthead.svg" x="48" y="32" width="228" height="72" />
       )}
       <text className="issue-number" x="935" y="72" textAnchor="end" fontSize="24" fill={ink} opacity=".5">
-        ISSUE.{number}
+        {archiveLabel ?? `ISSUE.${number}`}
       </text>
       {daily && (
         <g transform={art ? "translate(48 268)" : "translate(48 155)"} fill={ink} textAnchor="middle">

@@ -1,6 +1,7 @@
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import type { CaptureResponse, ExtensionRequest } from "@/src/capture/types";
 import { inspirationRepository, type ImportSavedItemsResult } from "@/src/db/repository";
+import type { BookmarkRecord } from "./bookmarkFiles";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 
 export function capturePermissionPattern(value: string) {
@@ -9,9 +10,21 @@ export function capturePermissionPattern(value: string) {
 }
 
 export async function importSavedUrls(kind: SavedItemKind, urls: string[], enrichMetadata: boolean, collectionId?: string): Promise<ImportSavedItemsResult> {
+  return importWithCapture(urls, enrichMetadata, () => inspirationRepository.importUrls(kind, urls, collectionId), collectionId);
+}
+
+export async function importBookmarkRecords(records: BookmarkRecord[], enrich: boolean) {
+  const result = await importWithCapture(records.map(record => record.url), enrich, () => inspirationRepository.importBookmarks(records));
+  if (result.added && typeof browser !== "undefined") {
+    void browser.runtime.sendMessage({ type: "ai:process" } satisfies ExtensionRequest).catch(() => undefined);
+  }
+  return result;
+}
+
+async function importWithCapture(urls: string[], enrichMetadata: boolean, write: () => Promise<ImportSavedItemsResult>, collectionId?: string) {
   const origins = enrichMetadata ? [...new Set(urls.map(capturePermissionPattern))] : [];
   return withRequestedHostPermissions(origins, async (granted) => {
-    const result = await inspirationRepository.importUrls(kind, urls, collectionId);
+    const result = await write();
     if (!granted || !result.addedItems.length) return result;
     const items = result.addedItems.map(({ id, url }) => ({
       itemId: id, url, permissionPattern: capturePermissionPattern(url),

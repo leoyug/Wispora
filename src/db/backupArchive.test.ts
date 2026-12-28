@@ -124,6 +124,30 @@ it("counts archived items and detects edits, deletions and empty libraries", asy
   expect(await librarySignature(await readLibrary(source))).toBe("empty");
 });
 
+it("restores full screenshots, distinct previews and shared membership without duplicates", async () => {
+  const repo = new InspirationRepository(source);
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.org/long" });
+  await repo.savePageShot(item.id, {
+    width: 1080, height: 7600,
+    blob: new Blob(["full"], { type: "image/webp" }),
+    preview: new Blob(["thumb"], { type: "image/webp" }),
+  });
+  const first = await repo.createCollection("设计");
+  const second = await repo.createCollection("Web");
+  await source.collections.update(first.id, { sidebarIcon: "palette" });
+  await repo.addToCollection(first.id, item.id);
+  await repo.addToCollection(second.id, item.id);
+  const { backup } = await openArchive(await createArchive(await readLibrary(source), {}));
+  await restoreBackup(backup, target);
+  await restoreBackup(backup, target);
+  const shot = (await target.savedItems.get(item.id))?.pageShot;
+  expect(shot).toMatchObject({ width: 1080, height: 7600 });
+  expect(await shot?.blob.text()).toBe("full");
+  expect(await shot?.preview.text()).toBe("thumb");
+  expect((await target.collections.get(first.id))?.sidebarIcon).toBe("palette");
+  expect(await target.collectionMemberships.toArray()).toEqual(await source.collectionMemberships.toArray());
+});
+
 it("preserves pinned order, snapshots and independent editions across ZIP restores", async () => {
   const { DigestRepository } = await import("./digestRepository");
   const repo = new InspirationRepository(source);
@@ -143,6 +167,8 @@ it("preserves pinned order, snapshots and independent editions across ZIP restor
   await source.collections.update(group.id, { pinPosition: 2, position: 1, manualItems: true });
   await source.collectionMemberships.toCollection().modify({ position: 7 });
   const { id } = await new DigestRepository(source).generate("daily");
+  const archiveCopy = { title: "纸上的字也会动", names: ["Paper", "Type"] };
+  await source.digests.update(id, { archiveCopy });
   const { backup } = await openArchive(await createArchive(await readLibrary(source), {}));
   await restoreBackup(backup, target);
   expect(await target.collections.get(group.id)).toMatchObject({ pinPosition: 2, position: 1, manualItems: true });
@@ -152,6 +178,7 @@ it("preserves pinned order, snapshots and independent editions across ZIP restor
   expect(await restoreBackup(backup, target, "preview")).toMatchObject({ added: 0, digests: 1, memberships: 0 });
   await restoreBackup(backup, target);
   expect((await target.digests.get(id))?.entries[0]?.title).toBe("页");
+  expect((await target.digests.get(id))?.archiveCopy).toEqual(archiveCopy);
 });
 
 it("rejects a corrupted attachment before preview", async () => {
@@ -181,4 +208,27 @@ it("counts older items newly restored to this library without exporting local me
   expect((await readLibrary(target)).savedItems[0]).not.toHaveProperty("restoredAt");
   await restoreBackup(backup, target);
   expect(await libraryUsage(restored!.restoredAt, target)).toMatchObject({ added: 0 });
+});
+
+it("preserves a separate full-page image, first viewport and OG image in both backup formats", async () => {
+  const repo = new InspirationRepository(source);
+  const { item } = await repo.createSavedItem({ kind: "website", url: "https://example.com/design" });
+  const image = "https://example.com/cover.jpg";
+  await repo.updateSavedItem(item.id, { coverOgImage: image });
+  await repo.savePageShot(item.id, {
+    blob: new Blob(["long"], { type: "image/webp" }),
+    preview: new Blob(["preview"], { type: "image/webp" }), width: 960, height: 4200,
+  });
+  const archive = await createArchive(await readLibrary(source), {});
+  const legacy = new Blob([JSON.stringify(await createBackup(source))]);
+  for (const file of [archive, legacy]) {
+    const { backup } = await openArchive(file);
+    await restoreBackup(backup, target);
+    const [saved] = await target.savedItems.toArray();
+    expect(saved?.cover.image).toBe(image);
+    expect(saved?.pageShot).toMatchObject({ width: 960, height: 4200 });
+    expect(await saved?.pageShot?.blob.text()).toBe("long");
+    expect(await saved?.pageShot?.preview.text()).toBe("preview");
+    await target.savedItems.clear();
+  }
 });

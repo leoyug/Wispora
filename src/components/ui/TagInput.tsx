@@ -16,6 +16,7 @@ interface TagInputProps {
   locked?: string[];
   onChange: (tags: string[]) => void;
   placement?: "auto" | "bottom" | "inline";
+  closeOnSelect?: boolean;
   revealBelowOnOpen?: boolean;
   autoFocus?: boolean;
 }
@@ -30,6 +31,7 @@ export function TagInput({
   options,
   onChange,
   placement = "auto",
+  closeOnSelect = false,
   revealBelowOnOpen = false,
   autoFocus = false,
   inputName,
@@ -149,7 +151,7 @@ export function TagInput({
     setActiveIndex(-1);
     setHoveredIndex(-1);
     inputRef.current?.focus();
-    setOpen(true);
+    setOpen(!closeOnSelect);
   };
   const openMenu = () => {
     if (revealBelowOnOpen) {
@@ -234,6 +236,7 @@ export function TagInput({
     <div
       ref={popoverRef}
       className="tag-input-popover"
+      data-floating={inline ? undefined : ""}
       id={listId}
       role="listbox"
       style={inline ? { maxHeight: 64 + inlineRows * 38 } : popoverStyle}

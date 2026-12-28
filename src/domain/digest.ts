@@ -19,6 +19,8 @@ export interface DigestEntry {
   createdAt: number;
 }
 export interface ContentDigest {
+  // An archive refresh leaves the original publication and cover order intact.
+  archiveCopy?: { title: string; names: string[] };
   generatedCover?: string;
   coverStyle?: "collage"|"art";
   editorial?: import("./digestEdition").Editorial;
@@ -35,15 +37,14 @@ export interface ContentDigest {
   readAt?: number;
 }
 
-// Repository order is newest first. Number the full history before applying search.
-export function digestIssueNumbers(history: readonly Pick<ContentDigest, "id" | "kind">[]) {
-  const counts: Record<DigestKind, number> = { daily: 0, weekly: 0 };
-  const numbers = new Map<string, number>();
-  for (let i = history.length - 1; i >= 0; i--) {
-    const { id, kind } = history[i]!;
-    numbers.set(id, ++counts[kind]);
-  }
-  return numbers;
+// Backfilled periods can share a timestamp. Resolve ties consistently before filtering.
+type Publication = Pick<ContentDigest, "id" | "createdAt" | "periodEnd">;
+export function newestIssueFirst(a: Publication, b: Publication) {
+  return b.createdAt - a.createdAt || b.periodEnd - a.periodEnd || b.id.localeCompare(a.id, "en");
+}
+
+export function digestIssueNumbers(history: readonly Publication[]) {
+  return new Map([...history].sort(newestIssueFirst).map((issue, index) => [issue.id, history.length - index]));
 }
 
 export function localDateKey(timestamp: number) {

@@ -1,5 +1,6 @@
 import { t } from "@/src/i18n/ui";
 import { useCallback, useRef, useState } from "react";
+import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { Button } from "@/src/components/ui/Button";
 import { DigestSearch } from "@/src/features/digest/DigestSearch";
 import { SearchTrigger } from "@/src/components/ui/SearchTrigger";
@@ -7,7 +8,7 @@ import { inspirationItems } from "@/src/data/demo";
 import { LibrarySearchDialog, type SearchPosition, type SearchDraft } from "@/src/features/library/LibrarySearchDialog";
 import { useToast } from "@/src/components/ui/Toast";
 import { createSearchHistoryRepository, type RecentSearch } from "@/src/search/searchHistory";
-import { searchConditionCount, type LibraryQuery } from "@/src/search/searchQuery";
+import { type LibraryQuery } from "@/src/search/searchQuery";
 import { primaryModifier } from "@/src/lib/platform";
 import { createSearchPresentations, createLibrarySearchIndex, queryLibraryItems } from "@/src/search/librarySearch";
 
@@ -16,7 +17,7 @@ const index = createLibrarySearchIndex(previewItems);
 const previewTags = [...new Set(previewItems.flatMap((item) => item.tags))].map((name) => ({ id: name, name }));
 const defaultPreviewQuery = { query: "", scope: "all", fields: ["all"], tagIds: [] } satisfies LibraryQuery;
 const scenarios = [
-  ["default", "默认"], ["results", "搜索结果"], ["empty", "零结果"], ["loading", "加载"], ["error", "失败"], ["long", "长内容"], ["filters", "详细筛选"], ["snapshot", "正文命中"], ["fields", "字段多选"],
+  ["default", "默认"], ["results", "搜索结果"], ["empty", "零结果"], ["loading", "加载"], ["error", "失败"], ["long", "长内容"], ["snapshot", "正文命中"], ["fields", "字段多选"],
 ] as const;
 type Scenario = typeof scenarios[number][0];
 
@@ -26,8 +27,9 @@ export function SearchPreview() {
     return createSearchHistoryRepository({ read: async () => entries, write: async (next) => { entries = next; } });
   });
   const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [selectedId, setSelectedId] = useState("preview-hit-0");
   const [digestQuery, setDigestQuery] = useState("");
-  const [draft, setDraft] = useState<SearchDraft>({ ...defaultPreviewQuery, timeRange: "all", unreadArticlesOnly: false, filtersOpen: false, immediateRevision: 0 });
+  const [draft, setDraft] = useState<SearchDraft>({ ...defaultPreviewQuery, timeRange: "all", unreadArticlesOnly: false, immediateRevision: 0 });
   const [applied, setApplied] = useState<LibraryQuery>({ ...defaultPreviewQuery, query: "design", fields: ["title", "tags"] });
   const searchRef = useRef<HTMLButtonElement>(null);
   const position = useRef<SearchPosition>({ activeId: null, scrollTop: 0 });
@@ -47,13 +49,29 @@ export function SearchPreview() {
   }, [scenario, draft.collectionsOnly, draft.scope, draft.fields, draft.tagIds, draft.timeRange, draft.starred, draft.readingStatus]);
   const open = (next: Scenario) => {
     position.current = { activeId: null, scrollTop: 0 };
-    setDraft({ query: next === "default" ? "" : next === "empty" ? "没有匹配的示例" : "design", scope: "all", fields: next === "snapshot" ? ["snapshotText"] : next === "fields" ? ["title", "tags"] : ["all"], tagIds: [], timeRange: "all", unreadArticlesOnly: false, filtersOpen: next === "filters" || next === "fields", immediateRevision: 0 });
+    setDraft({ query: next === "default" ? "" : next === "empty" ? "没有匹配的示例" : "design", scope: "all", fields: next === "snapshot" ? ["snapshotText"] : next === "fields" ? ["title", "tags"] : ["all"], tagIds: [], timeRange: "all", unreadArticlesOnly: false, immediateRevision: 0 });
     setScenario(next);
   };
   const modifier = primaryModifier();
   return (
     <div className="component-stack">
-      <SearchTrigger ref={searchRef} query={applied.query} placeholder={t("搜索收藏…")} hasFilters={searchConditionCount(applied) > 0} shortcut={[modifier, "K"]} aria-label={t("打开搜索预览")} onPress={() => open(applied.query ? "results" : "default")} onClear={() => { setApplied(defaultPreviewQuery); searchRef.current?.focus(); }} />
+      <div className="component-row search-trigger-preview">
+      <div className="sidebar-search"><SearchTrigger ref={searchRef} query={applied.query} placeholder={t("搜索收藏")} shortcut={[modifier, "K"]} aria-label={t("打开搜索预览")} onPress={() => open(applied.query ? "results" : "default")} onClear={() => { setApplied(current => ({ ...current, query: "" })); searchRef.current?.focus(); }} />
+      </div>
+      <div className="compact-search"><SearchTrigger query="" placeholder={t("搜索收藏")} shortcut={[modifier,"K"]} aria-label={t("打开搜索预览")} onPress={()=>open("default")} /></div>
+      </div>
+      <div className="scroll-area-viewport highlight-viewport search-highlight-preview">
+        <SlidingHighlight selector="button" selectedId={selectedId} />
+        {previewItems.slice(0, 3).map(({ title }, i) => {
+          const id = `preview-hit-${i}`;
+          return (
+            <Button key={id} id={id} variant="ghost"
+              onHoverStart={() => setSelectedId(id)} onFocus={() => setSelectedId(id)}>
+              <span>{title}</span>
+            </Button>
+          );
+        })}
+      </div>
       <DigestSearch digests={[]} search={digestQuery} onSearch={setDigestQuery} onOpen={() => undefined} />
       <div className="component-row">{scenarios.map(([value, label]) => <Button key={value} size="sm" onPress={() => open(value)}>{t(label)}</Button>)}</div>
       {scenario ? <LibrarySearchDialog onOpenCollection={() => setScenario(null)} historyRepository={historyRepository} draft={draft} onDraftChange={setDraft} onClose={() => setScenario(null)} onSubmit={(value) => { setApplied(value); setScenario(null); }} onPreview={() => showToast(t("这是设计系统中的结果行；完整预览往返请在工作台验证。"), { tone: "info" })} search={search} ready={scenario !== "loading"} tags={previewTags} position={position} /> : null}

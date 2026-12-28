@@ -1,9 +1,10 @@
+import {t, tf} from "@/src/i18n/ui"
 import { CheckboxIndicator } from "@/src/components/ui/CheckboxIndicator";
 import type { MouseEventHandler } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
-import { CoverArt } from "./CoverArt";
-import { FavoriteButton } from "./FavoriteButton";
+import { WorkbenchCover } from "./WorkbenchCover";
+import { FavoriteArt } from "./FavoriteButton";
 import { InspirationSourceIcon, InspirationSourceLink } from "./InspirationSourceIcon";
 import { getInspirationPresentation } from "./getInspirationPresentation";
 import { SiteIcon } from "./SiteIcon";
@@ -11,22 +12,20 @@ import { TagSummary } from "./TagSummary";
 
 interface InspirationListItemProps {
   item: LibraryItem;
-  order?: React.HTMLAttributes<HTMLElement>;
+  start?:()=>void; order?: React.HTMLAttributes<HTMLElement>;
   selection?: { checked: boolean; toggle: (shift: boolean) => void };
   variant?: "detail" | "compact";
   onOpen: () => void;
   onTagClick: (tag: string) => void;
-  onToggleFavorite: () => void;
   onContextMenu?: MouseEventHandler<HTMLElement>;
 }
 
 export function InspirationListItem({
   item,
-  order,
+  order,start,
   selection,
   onOpen,
   onTagClick,
-  onToggleFavorite,
   onContextMenu,
   variant = "detail",
 }: InspirationListItemProps) {
@@ -39,7 +38,7 @@ export function InspirationListItem({
       role={selection ? "checkbox" : undefined}
       aria-checked={selection?.checked}
       aria-label={selection ? item.title : undefined}
-      data-detail-id={item.id}
+      data-detail-id={item.id} data-update={item.updatedAt} data-date={item.createdAt}
       className={cn("inspiration-list-item", `kind-${item.kind}`, isCompact && "is-compact-list")}
       tabIndex={0}
       onClick={(event) => {
@@ -72,7 +71,7 @@ export function InspirationListItem({
         }
       }}
     >
-      {selection && <CheckboxIndicator isSelected={selection.checked} />}
+      {selection ? <span className="batch-pick"><CheckboxIndicator isSelected={selection.checked} /></span> : start && <button className="batch-pick" aria-label={tf('选择 {title}',{title:item.title})} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();start?.()}}><CheckboxIndicator/></button>}
       {isCompact ? (
         <>
           <div className="compact-list-info" inert={!!selection}>
@@ -94,14 +93,16 @@ export function InspirationListItem({
           </div>
           {item.kind === "website" ? (
             <div className="list-item-cover">
-              <CoverArt item={item} />
+              <WorkbenchCover item={item} />
             </div>
           ) : null}
           {item.kind === "follow" ? <SiteIcon item={item} variant="avatar" /> : null}
-          <div className="source-actions" inert={!!selection}>
-            <FavoriteButton isFavorite={item.isFavorite} onToggle={onToggleFavorite} />
-          </div>
         </>
+      )}
+      {item.isFavorite && (
+        <span className="list-star" role="img" aria-label={t("已星标")}>
+          <FavoriteArt isFavorite ref={null} />
+        </span>
       )}
     </article>
   );

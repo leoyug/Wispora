@@ -57,3 +57,13 @@ export function getArticleCardSummary(description: string) {
   }
   return summary;
 }
+
+export function getArticleCardExcerpt({ canonicalUrl, snapshotText }: Pick<LibraryItem, "canonicalUrl" | "snapshotText">) {
+  const text = snapshotText?.slice(0, 540).trim() ?? "";
+  const url = text && URL.canParse(canonicalUrl) ? new URL(canonicalUrl) : null;
+  // X can concatenate its page heading and conversation label with the first post.
+  const body = url && isXStatusUrl(url)
+    ? text.replace(/^(?:(?:帖子|文章)\s*对话|(?:Post|Article)\s*Conversation)\s*/u, "")
+    : text;
+  return body.slice(0, 500);
+}

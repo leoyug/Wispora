@@ -28,6 +28,10 @@ export function useLocalImage(blob?: Blob) {
   return current?.blob === blob ? current?.url : undefined;
 }
 
+function revealCover({ currentTarget }: React.SyntheticEvent<HTMLImageElement>) {
+  currentTarget.dataset.coverReady = "";
+}
+
 const fallbackCoverCount = 34;
 const typographicCoverNumber = 28;
 
@@ -40,7 +44,7 @@ function getFallbackCoverNumber(id: string) {
   return (hash >>> 0) % fallbackCoverCount + 1;
 }
 
-export function CoverArt({ item, large = false, fit = "cover", eager = false, onUnavailable }: { item: Pick<LibraryItem, "id" | "title" | "cover">; large?: boolean; fit?: "cover" | "contain"; eager?: boolean; onUnavailable?: () => void }) {
+export function CoverArt({ item, large = false, fit = "cover", eager = false, screenshot = false, onUnavailable }: { item: Pick<LibraryItem, "id" | "title" | "cover">; large?: boolean; fit?: "cover" | "contain"; eager?: boolean; screenshot?: boolean; onUnavailable?: () => void }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const blobUrl = useLocalImage(item.cover.blob);
@@ -52,7 +56,7 @@ export function CoverArt({ item, large = false, fit = "cover", eager = false, on
   const image = item.cover.image ?? blobUrl;
   const loading = large || eager ? "eager" : "lazy";
   if (image && !imageFailed) {
-    return <img key={`${image}:${loadAttempt}`} className={cn("cover-image", large && "cover-large", fit === "contain" && "cover-contain")} src={image} alt={tf("{title} 封面", { title: item.title })} loading={loading} fetchPriority={large ? "high" : "auto"} decoding={large ? "auto" : "async"} onError={() => { if (loadAttempt === 0) setLoadAttempt(1); else { setImageFailed(true); onUnavailable?.(); } }} />;
+    return <img key={`${image}:${loadAttempt}`} className={cn("cover-image", screenshot && "cover-screenshot", large && "cover-large", fit === "contain" && "cover-contain")} src={image} onLoad={revealCover} alt={tf("{title} 封面", { title: item.title })} loading={loading} fetchPriority={large ? "high" : "auto"} decoding={large ? "auto" : "async"} onError={() => { if (loadAttempt === 0) setLoadAttempt(1); else { setImageFailed(true); onUnavailable?.(); } }} />;
   }
   const coverNumber = getFallbackCoverNumber(item.id);
   const background = `/assets/covers/gradient-wall/${String(coverNumber).padStart(2, "0")}.webp`;
@@ -62,7 +66,7 @@ export function CoverArt({ item, large = false, fit = "cover", eager = false, on
       aria-label={tf("{title} 的封面占位预览", { title: item.title })}
       role="img"
     >
-      <img className="cover-art-background" src={background} alt="" loading={loading} decoding="async" />
+      <img key={background} className="cover-art-background" src={background} onLoad={revealCover} alt="" loading={loading} decoding="async" />
       {coverNumber === typographicCoverNumber ? (
         <div className="cover-art-type-texture" aria-hidden="true">
           <div>{item.title}</div>

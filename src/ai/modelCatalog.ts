@@ -37,9 +37,15 @@ export async function fetchModelCatalog(endpoint: string, apiKey: string, timeou
       const modalities = Array.isArray(input) && Array.isArray(output)
         ? { input: input.filter(x => typeof x === "string"), output: output.filter(x => typeof x === "string") }
         : {};
+      const positive = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : undefined;
+      const context = positive(entry.context_length);
+      const maxOutput = positive(entry.max_output_tokens) ?? positive(entry.top_provider?.max_completion_tokens)
+        ?? positive(entry.max_completion_tokens) ?? positive(entry.max_tokens);
+      const reasoning = typeof entry.capabilities?.reasoning === "boolean" ? entry.capabilities.reasoning : undefined;
+      const limits = context || maxOutput || reasoning !== undefined ? { context, output: maxOutput, reasoning } : undefined;
       const previous = models.get(id);
       models.set(id, {
-        model: { ...(previous?.model ?? { id }), ...(name ? { name } : {}), ...modalities },
+        model: { ...(previous?.model ?? { id }), ...(name ? { name } : {}), ...modalities, ...(limits ? { limits } : {}) },
         created: typeof entry.created === "number" && Number.isFinite(entry.created) ? entry.created : previous?.created ?? 0,
       });
     }

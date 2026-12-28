@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
 export function SettingsHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
-  return <header className="settings-page-header"><div><h1>{title}</h1>{description ? <p>{description}</p> : null}</div>{action}</header>;
+  return <>
+    <header className="settings-page-header"><div><h1>{title}</h1></div>{action}</header>
+    {description && <p className="settings-intro">{description}</p>}
+  </>;
 }
 
 export function SettingsSectionHeading({ title, description }: { title: string; description?: string }) {

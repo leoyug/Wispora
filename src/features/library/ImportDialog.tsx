@@ -1,17 +1,18 @@
-import { FileIcon, GlobeIcon, LinkIcon, UserCheckIcon } from "@/src/components/ui/icons";
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { GlobeIcon, LinkIcon } from "@/src/components/ui/icons";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Field } from "@/src/components/ui/Field";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { Dialog, FormDialogHeader, FormDialogFooter, Modal, ModalOverlay } from "@/src/components/ui/Modal";
-import { Switch } from "@/src/components/ui/Switch";
+import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 import { t, tf } from "@/src/i18n/ui";
 
 const kindMeta = {
-  website: { title: "添加网站", icon: GlobeIcon, help: "工具、组件库、灵感站或其他可能会用到的网页。" },
-  article: { title: "添加文章", icon: FileIcon, help: "稍后阅读或值得长期保留的单篇内容。" },
-  follow: { title: "添加关注源", icon: UserCheckIcon, help: "值得持续关注的博主、博客首页或创作者主页。" },
+  website: { title: "添加网站", icon: "globe", help: "工具、组件库、灵感站或其他可能会用到的网页。" },
+  article: { title: "添加文章", icon: "file-text", help: "稍后阅读或值得长期保留的单篇内容。" },
+  follow: { title: "添加关注源", icon: "user-check", help: "值得持续关注的博主、博客首页或创作者主页。" },
 } as const;
 
 interface ImportDialogProps {
@@ -59,7 +60,6 @@ export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }
   }, [kind, modalHeight]);
   if (!kind) return null;
   const meta = kindMeta[kind];
-  const Icon = meta.icon;
 
   const submit = async () => {
     if (mode === "multiple") {
@@ -111,9 +111,9 @@ export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }
       <Modal className="form-modal add-item-modal" style={modalHeight ? { height: modalHeight } : undefined}>
         <Dialog ref={dialogRef} className="form-dialog add-item-dialog">
           {({ close }) => <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <FormDialogHeader icon={<Icon size={20} />} title={t(meta.title)} description={collectionName ? tf("保存到灵感库，并加入「{name}」。", { name: collectionName }) : t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
-            <div className={`form-dialog-body ${mode === "multiple" ? "is-multiple" : ""}`}>
-              <SegmentedControl label={t("添加方式")} value={mode} options={[
+            <FormDialogHeader icon={meta.icon} title={t(meta.title)} description={collectionName ? tf("保存到灵感库，并加入「{name}」。", { name: collectionName }) : t(meta.help)} onClose={close} closeLabel={t("关闭")} isDisabled={isSubmitting} />
+            <ScrollArea orientation="vertical" viewportProps={{ className: `form-dialog-body ${mode === "multiple" ? "is-multiple" : ""}` }}>
+              <SegmentedControl wide label={t("添加方式")} value={mode} options={[
                 { id: "single", label: t("单个"), icon: <GlobeIcon size={18} aria-hidden="true" /> },
                 { id: "multiple", label: t("多个"), icon: <LinkIcon size={18} aria-hidden="true" /> },
               ]} onChange={(next) => {
@@ -122,9 +122,9 @@ export function ImportDialog({ kind, collectionName, onClose, onAdd, onBulkAdd }
                 setError("");
               }} />
               {mode === "multiple" ? <><Field className="batch-url-field" label={t("链接列表")} placeholder={`https://example.com\nhttps://another-example.com`} value={url} onChange={setUrl} multiline rows={8} autoFocus /><p className="form-help">{t("每行粘贴一个链接；重复链接会自动跳过。")}</p></> : <><Field label={t("链接")} placeholder="https://example.com" value={url} onChange={setUrl} autoFocus /><Field label={t("描述（可选）")} placeholder={t("写下一段便于以后识别的描述")} value={description} onChange={setDescription} multiline /><p className="form-help">{t("不填写也可以保存，系统会优先采用网页描述，必要时再由 AI 总结。")}</p></>}
-              <Switch controlOnly isSelected={enrichMetadata} onChange={setEnrichMetadata} label={t("补全网站信息")} description={t("添加时临时读取相关网站的标题、描述、favicon 和公开封面；完成后立即撤销访问权限。")} />
+              <FormCheckbox isSelected={enrichMetadata} onChange={setEnrichMetadata} label={t("补全网站信息")} description={t("添加时临时读取相关网站的标题、描述、favicon 和公开封面；完成后立即撤销访问权限。")} />
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-            </div>
+            </ScrollArea>
             <FormDialogFooter onCancel={close} isPending={isSubmitting} submitLabel={isSubmitting ? t("正在添加…") : t(collectionName ? "保存并加入灵感集" : "添加到收藏库")} />
           </form>}
         </Dialog>

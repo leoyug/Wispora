@@ -7,6 +7,7 @@ export type DigestSchedule = {
   since?: number;
   options?: DigestOptions;
   authorization?: string;
+  wholeIssueGrant?: string;
   visionGrant?: string;
   imageGrant?: string;
   automaticSince?: number;
@@ -71,6 +72,9 @@ export function normalizeDigestSchedule(value: unknown): DigestSchedule {
       : undefined;
   if (options && !authorization) Object.assign(options, { ai: false, vision: false, generation: "local" });
   // Previous versions saved display preferences without consent to send images.
+  const wholeIssueGrant = authorization && options?.wholeIssue && schedule?.wholeIssueGrant === authorization
+    ? authorization : undefined;
+  if (options && !wholeIssueGrant) options.wholeIssue = false;
   const visionGrant =
     authorization && options?.vision && schedule?.visionGrant === authorization ? authorization : undefined;
   const imageGrant =
@@ -95,6 +99,7 @@ export function normalizeDigestSchedule(value: unknown): DigestSchedule {
   if (options && !automaticSince) options.automatic = false;
   return {
     frequency,
+    ...(wholeIssueGrant ? { wholeIssueGrant } : {}),
     ...(visionGrant ? { visionGrant } : {}),
     ...(imageGrant ? { imageGrant } : {}),
     ...(automaticSince ? { automaticSince } : {}),

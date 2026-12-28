@@ -62,7 +62,8 @@ describe("content digests", () => {
       await db.savedItems.update(item.id, { createdAt: date(day) });
       saved.push(item);
     }
-    await digests.generate("weekly", date(17));
+    const weekly = await digests.generate("weekly", date(17));
+    await db.digests.update(weekly.id, {createdAt: date(21)});
     await Promise.all([digests.ensureScheduledDigests("daily", date(26), date(22)), digests.ensureScheduledDigests("daily", date(26), date(22))]);
     const records = await digests.list();
     expect(records.map((record) => record.id)).toEqual(["daily-2026.09.24", "daily-2026.09.22", "weekly-2026.09.14"]);

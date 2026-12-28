@@ -42,7 +42,7 @@ export async function previewBackup(data: ImportedLibrary) {
   const importSettings = await canRestorePreferences(preferences);
   const changes = plan.added + plan.memberships + plan.collections + plan.tags + plan.views + plan.digests;
   // Count references even when the ZIP stores identical images only once.
-  let covers = backup.savedItems.filter((row) => row.cover.blob).length;
+  let covers = backup.savedItems.filter((row) => row.cover.blob || row.pageShot).length;
   for (const digest of backup.digests ?? []) {
     for (const entry of [...digest.entries, ...digest.retrospective]) {
       if (entry.cover.blob) covers++;

@@ -1,4 +1,5 @@
-import { DigestCover } from "@/src/components/inspiration/DigestCover";
+import { issueTitle, productName } from "./issueArchive";
+import { ProductCover } from "./ProductCover";
 import { issueLabel } from "@/src/i18n/digestIssue";
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -43,23 +44,37 @@ export function DigestReaderPage({ id }: { id: string }) {
   const { digest, list, available } = data;
   const numbers = digestIssueNumbers(list);
   const index = list.findIndex((d) => d.id === id);
+  const groups = readingGroups(digest, available);
   return (
-    <EditionReader
-      key={id}
-      cover={<DigestCover digest={digest} number={numbers.get(id)} />}
-      title={digest.title}
-      issue={issueLabel(digest.kind, numbers.get(id)!)}
-      intro={digest.introduction}
-      meta={digestRangeLabel(digest) + " · " + digestStats(digest)}
-      closing={digest.editorial?.closing}
-      groups={readingGroups(digest, available)}
-      related={digest.retrospective.map((e) => localStory(e, "brief", available))}
-      daily={digest.kind === "daily"}
-      positionKey={"digest.position." + id}
-      offset={list.length - index}
-      neighbors={[list[index + 1], list[index - 1]].map(
-        (n) => n && { issue: issueLabel(n.kind, numbers.get(n.id)!), title: n.title, href: "#digest/" + n.id },
+    <ProductCover key={id} digest={digest} number={numbers.get(id)!}>
+      {(cover, source) => (
+        <EditionReader
+          periodEnd={digest.periodEnd}
+          cover={cover}
+          coverSource={
+            source && groups.some((group) => group.items.some((item) => item.id === source.id))
+              ? {
+                  id: source.id,
+                  name: productName(source, digest.editorial?.picks?.find((p) => p.entryId === source.id)?.name),
+                }
+              : undefined
+          }
+          title={issueTitle(digest)}
+          issue={issueLabel(digest.kind, numbers.get(id)!)}
+          intro={digest.introduction}
+          meta={digestRangeLabel(digest) + " · " + digestStats(digest)}
+          closing={digest.editorial?.closing}
+          groups={groups}
+          related={digest.retrospective.map((e) => localStory(e, "brief", available))}
+          daily={digest.kind === "daily"}
+          positionKey={"digest.position." + id}
+          offset={list.length - index}
+          neighbors={[list[index + 1], list[index - 1]].map(
+            (n) =>
+              n && { issue: issueLabel(n.kind, numbers.get(n.id)!), title: issueTitle(n), href: "#digest/" + n.id },
+          )}
+        />
       )}
-    />
+    </ProductCover>
   );
 }

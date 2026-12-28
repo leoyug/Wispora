@@ -1,3 +1,67 @@
+.scroll-rail {
+  position: fixed;
+  width: 16px;
+  z-index: 5;
+  touch-action: none;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.scroll-rail:before,
+.scroll-thumb:before {
+  content: "";
+  position: absolute;
+  inset: 0 3px 0 auto;
+  border-radius: var(--radius-pill);
+  width: 4px;
+  transition:
+    width 0.15s,
+    background 0.15s;
+}
+.scroll-thumb {
+  position: absolute;
+  width: 100%;
+  cursor: grab;
+}
+.scroll-thumb:before {
+  background: var(--color-background-scroll-thumb);
+}
+.scroll-rail:hover:before,
+.scroll-rail.drag:before {
+  width: 8px;
+  background: var(--color-background-ghost-hover);
+}
+.scroll-rail:hover .scroll-thumb:before,
+.drag .scroll-thumb:before {
+  width: 8px;
+  background: var(--color-background-scroll-thumb-hover);
+}
+.drag .scroll-thumb {
+  cursor: grabbing;
+}
+.scroll-rail.drag .scroll-thumb:before {
+  background: var(--color-background-scroll-thumb-active);
+}
+@media (forced-colors: none) and (pointer: fine) {
+  /* ScrollArea keeps its local rail when a tab replaces the viewport class list. */
+  .scroll-area[data-orientation="vertical"] > .scroll-area-viewport,
+  .overlay-viewport {
+    scrollbar-width: none;
+  }
+}
+@media (forced-colors: active), (pointer: coarse) {
+  .scroll-rail {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-rail,
+  .scroll-rail::before,
+  .scroll-thumb::before {
+    transition: none !important;
+  }
+}
+.scroll-rail[hidden] { display: none; }
 .scroll-area { position: relative; min-width: 0; min-height: 0; }
 .scroll-area-viewport { min-width: 0; min-height: 0; max-height: inherit; overflow: auto; overscroll-behavior: contain; }
 .scroll-area[data-orientation="vertical"] > .scroll-area-viewport { overflow-x: hidden; }
@@ -10,3 +74,7 @@
 .scroll-area-scrollbar:hover .scroll-area-thumb { background: var(--color-background-scroll-thumb-hover); }
 .scroll-area-scrollbar[data-dragging] .scroll-area-thumb { background: var(--color-background-scroll-thumb-active); }
 @media (forced-colors: active) { .scroll-area-thumb { background: ButtonText; } }
+.scroll-area[data-orientation="vertical"] { display: flex; flex-direction: column; }
+.scroll-area[data-orientation="vertical"] > .scroll-area-viewport { flex: 1 1 auto; }
+.scroll-area > .local-rail { position: absolute; pointer-events: none; }
+.scroll-area:is(:hover, :focus-within) > .local-rail, .scroll-area > .local-rail.drag { opacity: 1; pointer-events: auto; }

@@ -1,6 +1,17 @@
 import { useSyncExternalStore, type MouseEvent } from "react";
 
+export const appearanceChoices = {
+  interfaceDensity: { relaxed: "宽松", standard: "标准", compact: "紧凑" },
+  cardRadius: { small: "小", medium: "中", large: "大" },
+  coverSource: { og: "页面 OG 图", screenshot: "网站截图" },
+  detailPreview: { screenshot: "网站截图", cover: "封面" },
+  coverRatio: { auto: "自动", original: "原始比例", wide: "16:9", classic: "4:3" },
+  motion: { system: "跟随系统", reduce: "始终减少" },
+};
 export const choices = {
+  ...appearanceChoices,
+  readerFont: { system: "系统字体", serif: "衬线体" },
+  readerSize: { normal: "16 px", large: "18 px", larger: "20 px", largest: "22 px" },
   start: { all: "全部收藏", unprocessed: "未处理", "read-later": "稍后阅读", last: "上次浏览位置" },
   layout: { cards: "卡片", list: "列表", "compact-list": "紧凑列表" },
   sort: { newest: "最新添加", oldest: "最早添加" },
@@ -9,6 +20,8 @@ export const choices = {
 };
 export type GeneralPreferences = { [K in keyof typeof choices]: keyof typeof choices[K] } & { remember: boolean };
 export const defaults: GeneralPreferences = {
+  interfaceDensity: "standard", cardRadius: "medium", coverRatio: "auto", coverSource: "og", detailPreview: "screenshot", motion: "system",
+  readerFont: "system", readerSize: "normal",
   start: "all", layout: "cards", sort: "newest", remember: false, action: "details", tab: "foreground",
 };
 const key = "wispora.general";
@@ -32,6 +45,13 @@ export function normalizeGeneral(value: unknown): GeneralPreferences {
 
 function update(value: unknown) {
   current = normalizeGeneral(value);
+  if (typeof document !== "undefined") {
+    const root = document.documentElement.dataset;
+    root.interfaceDensity = current.interfaceDensity;
+    root.cardRadius = current.cardRadius;
+    root.coverRatio = current.coverRatio;
+    root.motion = current.motion;
+  }
   listeners.forEach((notify) => notify());
 }
 function subscribe(listener: () => void) {
@@ -79,7 +99,7 @@ export async function saveGeneral(next: GeneralPreferences) {
 }
 
 const locations = ["scope", "view", "collection"];
-const filters = ["q", "tag", "tagId", "field", "type", "starred", "reading", "time"];
+const filters = ["q", "tag", "tagId", "field", "type", "starred", "reading", "time", "kind", "folder", "status", "domain", "period"];
 export function browseSnapshot(params: URLSearchParams, prefs: GeneralPreferences) {
   const snapshot = new URLSearchParams();
   const keys = prefs.remember ? [...locations, ...filters, "sort", "layout"] : prefs.start === "last" ? locations : [];
@@ -115,7 +135,7 @@ export function startupParams(search: string, prefs = current, saved = last) {
     if (params.has(name)) continue;
     const value = prefs.remember && prior.get(name);
     if (name === "layout" && value === "compact") { params.set(name,"list"); continue; }
-    params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
+    params.set(name, value && (Object.hasOwn(choices[name], value) || (name === "sort" && value === "updated") || (name === "sort" && value === "relevance" && params.get("q"))) ? value : prefs[name]);
   }
   return params;
 }
