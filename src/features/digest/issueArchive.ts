@@ -28,7 +28,7 @@ export function productCandidates(digest: ContentDigest) {
 
 export function representativeProduct(digest: ContentDigest) {
   const candidates = productCandidates(digest);
-  const hasImage = (entry: DigestEntry) => !!(entry.cover.blob || entry.cover.image);
+  const hasImage = (entry: DigestEntry) => !!(entry.cover.fileId || entry.cover.blob || entry.cover.image);
   return (
     candidates.find((entry) => hasImage(entry) && entry.cover.source === "screenshot") ??
     candidates.find(hasImage) ??

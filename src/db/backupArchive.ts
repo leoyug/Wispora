@@ -1,10 +1,12 @@
+import { encodeBlob, decodeCoverBlob } from "./imageData";
+import { fileId as hash } from "./localFiles";
 import type { FileEntry } from "@zip.js/zip.js/index-native.js";
 import { z } from "zod";
 import { parseBackup, type Backup, type readLibrary } from "./backup";
 import { portablePreferences, type PortablePreferences } from "@/src/lib/backupPreferences";
 
 const MiB = 1024 ** 2;
-const maxBytes = 512 * MiB;
+export const maxBytes = 512 * MiB;
 const maxFiles = 50000;
 const tables = [
   "savedItems",
@@ -18,7 +20,7 @@ const tables = [
 ] as const;
 const manifestSchema = z.object({
   format: z.literal("wispora-archive"),
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.number().finite(),
   counts: z.record(z.enum(tables), z.number().int().nonnegative()),
   preferences: portablePreferences,
@@ -28,8 +30,8 @@ const outdated = "请更新 Wispora 后再恢复此备份。";
 const tooLarge = "备份超出当前支持的大小，请保留原始数据。";
 export class BackupFileError extends Error {}
 
-function checkLimit(size: number, count: number) {
-  if (size > maxBytes || count > maxFiles) throw new BackupFileError(tooLarge);
+export function checkLimit(size: number, count: number, legacy = false) {
+  if (size > (legacy ? 100 * MiB : maxBytes) || count > maxFiles) throw new BackupFileError(tooLarge);
 }
 function invalid(): never {
   throw new BackupFileError(damaged);
@@ -38,20 +40,22 @@ export function backupFilename(now: Date) {
   const two = (value: number) => String(value).padStart(2, "0");
   return `Wispora-Backup-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.zip`;
 }
-async function hash(blob: Blob) {
-  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 // Write binary attachments once. Keep large text stores in independently readable chunks.
 export async function createArchive(
   library: Awaited<ReturnType<typeof readLibrary>>,
   preferences: PortablePreferences,
 ) {
+  // Apply the restore schema before creating a ZIP or recording a successful backup.
+  try {
+    parseBackup(library);
+  } catch {
+    throw new BackupFileError("本地数据不完整，无法生成可恢复的备份。请先下载图片。");
+  }
   const { BlobReader, BlobWriter, ZipWriter } = await import("@zip.js/zip.js/index-native.js");
   const writer = new ZipWriter(new BlobWriter("application/zip"), { useWebWorkers: false });
   let total = 0;
   const paths = new Set<string>();
+  const hashed = new WeakMap<Blob, string>();
   async function add(name: string, blob: Blob, level: number) {
     if (paths.has(name)) return;
     paths.add(name);
@@ -62,7 +66,7 @@ export async function createArchive(
   const counts = Object.fromEntries(tables.map((key) => [key, library[key].length]));
   const manifest = manifestSchema.parse({
     format: "wispora-archive",
-    version: 1,
+    version: 2,
     exportedAt: library.exportedAt,
     counts,
     preferences,
@@ -87,16 +91,27 @@ export async function createArchive(
             ? [...row.entries, ...row.retrospective].map((entry) => entry.cover)
             : [];
       const images = covers.map(cover => cover.blob);
-      if ("pageShot" in row && row.pageShot) images.push(row.pageShot.blob, row.pageShot.preview);
+      let portable: unknown = row;
+      if ("pageShot" in row && row.pageShot) {
+        const { blob, width, height } = row.pageShot;
+        images.push(blob);
+        portable = { ...row, pageShot: { blob, width, height } };
+      }
+      if ("generatedCover" in row && row.generatedCover) {
+        const generatedCover = decodeCoverBlob(row.generatedCover);
+        images.push(generatedCover);
+        portable = { ...row, generatedCover };
+      }
       for (const blob of images) {
         if (!blob) continue;
         checkLimit(blob.size, paths.size);
-        const path = "covers/" + (await hash(blob));
+        const path = hashed.get(blob) ?? "covers/" + (await hash(blob));
+        hashed.set(blob, path);
         await add(path, blob, 0);
         names.set(blob, path);
       }
       const line =
-        JSON.stringify(row, (_, value) =>
+        JSON.stringify(portable, (_, value) =>
           value instanceof Blob ? { path: names.get(value), type: value.type } : value,
         ) + "\n";
       lines.push(line);
@@ -115,7 +130,7 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
   try {
     checkLimit(file.size, 1);
     if ((await file.slice(0, 2).text()) !== "PK") {
-      if (file.size > 100 * MiB) throw new BackupFileError(tooLarge);
+      checkLimit(file.size, 1, true);
       const data = JSON.parse(await file.text());
       if (data?.format === "wispora-backup" && data.version > 1) throw new BackupFileError(outdated);
       return { backup: parseBackup(data) };
@@ -145,7 +160,7 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
         return data;
       }
       const header = JSON.parse(await (await take("manifest.json")).text());
-      if (header.format === "wispora-archive" && header.version > 1) throw new BackupFileError(outdated);
+      if (header.format === "wispora-archive" && header.version > 2) throw new BackupFileError(outdated);
       const manifest = manifestSchema.parse(header);
       const assets = new Map<string, Blob>();
       const data: Record<string, unknown> = { format: "wispora-backup", version: 1, exportedAt: manifest.exportedAt };
@@ -159,7 +174,11 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
               key === "savedItems" ? [row] : key === "digests" ? [...row.entries, ...row.retrospective] : [];
             const images = sources.map(entry => ({ owner: entry.cover, field: "blob" }));
             if (key === "savedItems" && row.pageShot) {
-              images.push({ owner: row.pageShot, field: "blob" }, { owner: row.pageShot, field: "preview" });
+              images.push({ owner: row.pageShot, field: "blob" });
+              if (manifest.version === 1) images.push({ owner: row.pageShot, field: "preview" });
+            }
+            if (manifest.version === 2 && key === "digests" && row.generatedCover !== undefined) {
+              images.push({ owner: row, field: "generatedCover" });
             }
             for (const { owner, field } of images) {
               if (owner[field] === undefined) continue;
@@ -172,7 +191,12 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
                 if ("covers/" + (await hash(blob)) !== path) invalid();
                 assets.set(path, blob);
               }
-              owner[field] = blob.slice(0, blob.size, type);
+              if (field === "generatedCover" && blob.size > 675000) invalid();
+              const image = blob.slice(0, blob.size, type);
+              owner[field] = field === "generatedCover" ? await encodeBlob(image) : image;
+            }
+            if (manifest.version === 2 && key === "savedItems" && row.pageShot) {
+              row.pageShot.preview = row.pageShot.blob;
             }
             rows.push(row);
           }

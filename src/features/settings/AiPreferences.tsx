@@ -1,3 +1,4 @@
+import { InlineHelp } from "@/src/components/ui/InlineHelp";
 import { useEffect, useRef, useState } from "react";
 
 import { subscribeTaskUpdates } from "@/src/ai/taskUpdates";
@@ -39,7 +40,7 @@ export function AiPreferences({ settings, change, preview }: {
   }
   return <>
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("整理偏好")} />
+      <SettingsSectionHeading title={t("整理偏好", "settingsSection")} />
       <SettingsCard className="ai-settings-card">
         <Switch label={t("自动生成描述")} description={t("根据收藏内容概括主题和用途，保留手动编辑的描述。")} isSelected={p.description} onChange={(description) => patch({ description })} />
         {p.description && <SettingsRow title={t("描述长度")} description={t("选择生成的描述要包含多少细节。")} control={
@@ -61,7 +62,10 @@ export function AiPreferences({ settings, change, preview }: {
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("发送范围")} />
       <SettingsCard>
-        <SettingsRow title={t("整理范围")} description={t("可多选，至少保留一种内容类型。自动整理、手动整理和重试均适用。")} control={
+        <SettingsRow title={t("整理范围")} description={<>
+          {t("可多选，至少保留一种内容类型。")}{" "}
+          <InlineHelp label={t("适用于哪些任务？")}>{t("自动整理、手动整理和重试都只处理选中的内容类型。")}</InlineHelp>
+        </>} control={
           <FacetFilter presentation="select" label={t("整理范围")} disallowEmptySelection
             options={[{ id: "website", label: t("网站") }, { id: "article", label: t("文章") }, { id: "follow", label: t("关注源") }]}
             selectedValues={p.kinds} onChange={(values) => patch({ kinds: values as Preferences["kinds"] })} />
@@ -74,7 +78,7 @@ export function AiPreferences({ settings, change, preview }: {
       </SettingsCard>
     </section>
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("整理效果预览")} />
+      <SettingsSectionHeading title={t("整理效果预览", "settingsSection")} />
       <SettingsCard className="ai-settings-card">
         <SettingsRow title="Studio Kit · example.com" description={t("使用当前表单和内置组件库示例发起真实请求，可能产生费用。不会发送私人收藏或保存结果。")}
           control={<Button variant="muted" size="sm" isDisabled={busy} onPress={() => void run()}>{busy ? t("生成中…") : result ? t("重新生成") : t("预览效果")}</Button>}>

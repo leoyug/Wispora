@@ -2,15 +2,25 @@ import Dexie, { type EntityTable } from "dexie";
 import type { CollectionMembership, InspirationCollection, PersistentTask, SavedItem, SavedView, Snapshot, Tag } from "@/src/domain/inspiration";
 
 import type { ContentDigest } from "@/src/domain/digest";
+import type { LocalFile, FileLink, Preview } from "./localFiles";
+import type { StoredItem, StoredDigest } from "./mediaStore";
 import { normalizeCoverColors } from "./coverColors";
 
 // Keep the original storage identity so a brand update opens the existing library.
 export const DATABASE_NAME = "wanderland";
 
 export class WisporaDatabase extends Dexie {
+  migrationProgress!: EntityTable<{ id: string; after?: string; done: boolean; migrated: number }, "id">;
+  localFiles!: EntityTable<LocalFile, "id">;
+  originals!: EntityTable<{ id: string; blob: Blob }, "id">;
+  fileLinks!: EntityTable<FileLink, "id">;
+  cacheState!: EntityTable<{ id: string; bytes?: number; generation: number }, "id">;
+  previewJobs!: EntityTable<{ id: string; height: number; next: number }, "id">;
+  searchTexts!: EntityTable<{ id: string; cleanText: string }, "id">;
+  previews!: EntityTable<Preview, "id">;
   digestJobs!: import("dexie").Table<import("@/src/domain/digestEdition").DigestJob, string>;
-  digests!: EntityTable<ContentDigest, "id">;
-  savedItems!: EntityTable<SavedItem, "id">;
+  digests!: EntityTable<StoredDigest, "id">;
+  savedItems!: EntityTable<StoredItem, "id">;
   snapshots!: EntityTable<Snapshot, "id">;
   tags!: EntityTable<Tag, "id">;
   savedViews!: EntityTable<SavedView, "id">;
@@ -141,6 +151,22 @@ export class WisporaDatabase extends Dexie {
       await transaction.table("tags").toCollection().modify({ aliases: undefined });
     });
     this.version(11).stores({ digestJobs: "id,status,expiresAt" });
+    this.version(12).stores({
+      localFiles: "id,size,createdAt,lastAccess",
+      originals: "id",
+      fileLinks: "id,fileId,owner,role",
+      previews: "id,fileId,lastAccess",
+    });
+    this.version(13).stores({ migrationProgress: "id" });
+    this.version(14).stores({
+      cacheState: "id",
+      previewJobs: "id",
+      searchTexts: "id",
+      previews: "id,fileId,lastAccess,[lastAccess+size+id]",
+    }).upgrade(async tx => {
+      await tx.table("previews").toCollection().modify(row => { row.size = row.blob.size; });
+    });
+    this.previews.hook("creating", (_, row) => { row.size = row.blob.size; });
   }
 }
 

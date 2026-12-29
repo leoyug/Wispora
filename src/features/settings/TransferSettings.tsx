@@ -78,7 +78,7 @@ export function TransferSettings({ items }: { items: LibraryItem[] }) {
   const csv = t("CSV 表格");
   const formats = ["html", "csv"] as const;
   return <div className="settings-form transfer-settings">
-    <SettingsHeader title={t("导入与导出")} />
+    <SettingsHeader title={t("导入与导出", "settingsNav")} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("导入收藏")} description={t("同一类型下的重复链接会自动跳过，已有收藏保持不变。")} />
       <SettingsCard>

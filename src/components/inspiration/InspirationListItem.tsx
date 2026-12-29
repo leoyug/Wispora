@@ -93,7 +93,7 @@ export function InspirationListItem({
           </div>
           {item.kind === "website" ? (
             <div className="list-item-cover">
-              <WorkbenchCover item={item} />
+              <WorkbenchCover width={240} item={item} />
             </div>
           ) : null}
           {item.kind === "follow" ? <SiteIcon item={item} variant="avatar" /> : null}

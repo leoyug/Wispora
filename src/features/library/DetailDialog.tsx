@@ -4,6 +4,7 @@ import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import { contentKindIcons } from "@/src/components/inspiration/InspirationSourceIcon";
 import { ReadStatusIcon } from "@/src/components/inspiration/ReadStatusButton";
 import {
+  ArrowLeftIcon,
   CameraIcon,
   ImageIcon,
   ChevronLeftIcon,
@@ -15,6 +16,7 @@ import {
 import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { ShotSegments } from "./ShotSegments";
 import { CoverArt, useLocalImage } from "@/src/components/inspiration/CoverArt";
 import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
 import { captureSavedWebsite, fetchCoverOgImage, requestVisibleCover } from "@/src/capture/detailCover";
@@ -43,6 +45,8 @@ import { trackpadSwipe } from "./detailGeometry";
 import "./detail.css";
 
 interface Props {
+  settingsHost?: HTMLDivElement | null;
+  settingsBackLabel?: string;
   catalog: DetailCatalog;
   item: LibraryItem | null;
   onClose: () => void;
@@ -64,6 +68,12 @@ type Active = Props & { item: LibraryItem };
 const narrow = "(max-width: 767px)";
 export function DetailDialog(props: Props) {
   if (!props.item) return null;
+  if (props.settingsHost) return createPortal(
+    <div className="settings-item-detail">
+      <div className="wd-backdrop" aria-hidden="true" />
+      <Session {...props} item={props.item} />
+    </div>, props.settingsHost
+  );
   return (
     <>
       {createPortal(<div className="wd-backdrop" aria-hidden="true" />, document.body)}
@@ -150,7 +160,8 @@ function Session(props: Active) {
       node.style.opacity = "0";
       const frame = requestAnimationFrame(() => {
         node.style.removeProperty("opacity");
-        if (!closing.current) openDetailMotion(node, item.id, !!props.returnToSearch);
+        if (props.settingsHost) node.focus({preventScroll:true});
+        if (!closing.current) openDetailMotion(node, item.id, !!props.returnToSearch || !!props.settingsHost);
       });
       return () => {
         cancelAnimationFrame(frame);
@@ -162,7 +173,7 @@ function Session(props: Active) {
     if (closing.current) return;
     closing.current = true;
     const node = root.current!;
-    closeDetailMotion(node, item.id, !!props.returnToSearch, props.onClose);
+    closeDetailMotion(node, item.id, !!props.returnToSearch || !!props.settingsHost, props.onClose);
   }
   function navigate(dir: -1 | 1) {
     if (closing.current || !(dir === 1 ? props.following : props.previous)) return;
@@ -172,10 +183,7 @@ function Session(props: Active) {
     switchDetail(root.current!, dir, quick);
     props.onNavigate(dir);
   }
-  return (
-    <ModalOverlay isOpen isKeyboardDismissDisabled className="wd-overlay">
-      <Modal className="wd-modal">
-        <Dialog aria-label={t("收藏项详情")} className="wd-dialog">
+  const content = (
           <div
             className="wd-root"
             tabIndex={-1}
@@ -209,6 +217,15 @@ function Session(props: Active) {
               onNavigate={navigate}
             />
           </div>
+  );
+  if (props.settingsHost) {
+    return <div className="wd-overlay"><div className="wd-modal"><div className="wd-dialog">{content}</div></div></div>;
+  }
+  return (
+    <ModalOverlay isOpen isKeyboardDismissDisabled className="wd-overlay">
+      <Modal className="wd-modal">
+        <Dialog aria-label={t("收藏项详情")} className="wd-dialog">
+          {content}
         </Dialog>
       </Modal>
     </ModalOverlay>
@@ -234,6 +251,8 @@ function Detail({
   expand,
   siteItemCount,
   onShowSite,
+  settingsHost,
+  settingsBackLabel,
   returnToSearch,
 }: Active & { positions: Map<string, number>; small: boolean; expanded: boolean; expand: (open: boolean) => void }) {
   const linkClass = buttonStyles({ variant: useButtonVariant("primary", "raisedPrimary") });
@@ -304,13 +323,14 @@ function Detail({
   const follow = item.kind === "follow";
   const sheet = article || reading;
   const [showPageShot, setShowPageShot] = useState(detailPreview === "screenshot");
-  const pageShot = item.kind === "website" && showPageShot ? item.pageShot : undefined;
-  const pageShotUrl = useLocalImage(pageShot?.blob);
-  const cover = !!(item.cover.image || item.cover.blob) && !failed;
+  const availableShot = item.localShot ?? item.pageShot;
+  const pageShot = item.kind === "website" && showPageShot ? availableShot : undefined;
+  const pageShotUrl = useLocalImage(pageShot && "blob" in pageShot ? pageShot.blob : undefined);
+  const cover = !!(item.cover.image || item.cover.blob || item.cover.fileId) && !failed;
   const blocked = !!screenshot || !!image || !!pending || !!confirm;
 
   const panel = useRef<HTMLElement>(null);
-  useEffect(() => fail(false), [item.cover.blob, item.cover.image]);
+  useEffect(() => fail(false), [item.cover.blob, item.cover.image, item.cover.fileId]);
   useLayoutEffect(() => {
     const node = description.current;
     if (!node || full) return;
@@ -487,7 +507,7 @@ function Detail({
   async function chooseCover(source: "default" | "og" | "screenshot", refresh: boolean) {
     if (blocked || busy || !(await save())) return;
     shot.current?.abort();
-    if (!refresh && item.kind === "website" && item.pageShot && (source === "screenshot" || (source === "default" && coverSource === "screenshot"))) {
+    if (!refresh && item.kind === "website" && availableShot && (source === "screenshot" || (source === "default" && coverSource === "screenshot"))) {
       setShowPageShot(true);
       return;
     }
@@ -755,7 +775,7 @@ function Detail({
                 { id: "cover", label: t("封面"), icon: <ImageIcon size={16} /> },
               ]}
               onChange={mode => {
-                if (mode === "shot" && !item.pageShot) void chooseCover("screenshot", false);
+                if (mode === "shot" && !availableShot) void chooseCover("screenshot", false);
                 else setShowPageShot(mode === "shot");
               }} />
           </div>
@@ -766,8 +786,10 @@ function Detail({
           <div className="wd-web" onClick={e => { if (e.target === e.currentTarget) background(); }}>
             <div className="wd-shot" style={{ aspectRatio: pageShot.width / pageShot.height }}>
               <ScrollArea orientation="vertical" viewportProps={{ className: "wd-shot-scroll", role: "region", "aria-label": t("网页长截图"), tabIndex: 0 }}>
-                <img src={pageShotUrl} width={pageShot.width} height={pageShot.height}
-                  alt={tf("{title} 封面", { title: item.title })} onError={() => setShowPageShot(false)} />
+                {"id" in pageShot ? (
+                  <ShotSegments key={pageShot.id} shot={pageShot} label={tf("{title} 封面", { title: item.title })} unavailable={() => setShowPageShot(false)} />
+                ) : <img src={pageShotUrl} width={pageShot.width} height={pageShot.height}
+                  alt={tf("{title} 封面", { title: item.title })} onError={() => setShowPageShot(false)} />}
               </ScrollArea>
             </div>
           </div>
@@ -820,9 +842,9 @@ function Detail({
         )}
       </div>
       <Button className="wd-close" variant="ghost" size="icon" isDisabled={blocked}
-        aria-label={returnToSearch ? t("返回搜索") : t("关闭")}
+        aria-label={settingsHost ? settingsBackLabel ?? t("返回图片预览") : returnToSearch ? t("返回搜索") : t("关闭")}
         onPress={async () => { if (await save()) onClose(); }}>
-        <CloseIcon size={20} />
+        {settingsHost ? <ArrowLeftIcon size={20} aria-hidden="true" /> : <CloseIcon size={20} />}
       </Button>
       {!expanded && <div inert={blocked} className="wd-controls">{togglePanel}</div>}
       {nav && !expanded && !blocked && !zoomed && <div className="wd-edges">{nav}</div>}
@@ -903,11 +925,11 @@ function Detail({
         </div>
       )}
       {screenshot && (
-        <ConfirmDialog isOpen embedded variant="primary" title={item.kind === "website" ? t(item.pageShot ? "更新网页截图？" : "获取网页截图？") : t("网站截图")}
+        <ConfirmDialog isOpen embedded variant="primary" title={item.kind === "website" ? t(availableShot ? "更新网页截图？" : "获取网页截图？") : t("网站截图")}
           description={item.kind === "website"
-            ? t(item.pageShot ? "Wispora 将在新标签页重新截取网页，成功后替换现有截图。按 Esc 可停止并保留原图。" : "这条收藏还没有截图。Wispora 将临时访问网站，在新标签页自动滚动截图，完成后返回这里。按 Esc 可停止。")
+            ? t(availableShot ? "Wispora 将在新标签页重新截取网页，成功后替换现有截图。按 Esc 可停止并保留原图。" : "这条收藏还没有截图。Wispora 将临时访问网站，在新标签页自动滚动截图，完成后返回这里。按 Esc 可停止。")
             : t("打开原网页后，滚动到想保留的位置，在 5 分钟内点击浏览器工具栏的 Wispora 图标。只截取当前可见区域，返回详情预览后再保存。")}
-          confirmLabel={item.kind === "website" ? (item.pageShot ? "重新截图" : "前往截图") : "打开网页"} onClose={escape} onConfirm={startScreenshot} />
+          confirmLabel={item.kind === "website" ? (availableShot ? "重新截图" : "前往截图") : "打开网页"} onClose={escape} onConfirm={startScreenshot} />
       )}
       {(confirm || pending) && (
         <ConfirmDialog

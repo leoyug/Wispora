@@ -1,3 +1,4 @@
+import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import { getButtonStyle, setButtonStyle, subscribeButtonStyle, type ButtonStyle } from "@/src/lib/buttonPreference";
 import { PrivacySettings } from "./PrivacySettings";
 import { AiPreferences, AiTasks } from "./AiPreferences";
@@ -8,6 +9,7 @@ import {
   ShieldIcon,
   ArchiveIcon,
   DatabaseIcon,
+  HardDriveIcon,
   TagsIcon,
   NewspaperIcon,
   RecentIcon,
@@ -22,7 +24,6 @@ import {
   SettingsIcon,
   BookmarkIcon,
 } from "@/src/components/ui/icons";
-import { rise } from "cube-motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { watchAiRevocations, isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
@@ -39,7 +40,7 @@ import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Field, Input } from "@/src/components/ui/Field";
-import { BackupSettings } from "./BackupSettings";
+import { BackupSettings, DataSettings } from "./BackupSettings";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import { RadioGroup } from "@/src/components/ui/RadioGroup";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
@@ -85,7 +86,7 @@ function TagsSettings() {
   const save = async (id: string) => { const result = await inspirationRepository.renameTag(id, name); setEditingId(undefined); showToast(t(result === "merged" ? "标签已合并" : "标签已保存"), { tone: "success" }); };
   const deleteTagItem = async (id: string) => { await inspirationRepository.deleteTag(id); showToast(t("标签已删除"), { tone: "success" }); };
   return <><div className="settings-form">
-    <SettingsHeader title={t("管理标签")} />
+    <SettingsHeader title={t("管理标签", "settingsNav")} />
     <section className="settings-form-section">
       <div className="settings-section-heading-row">
         <SettingsSectionHeading title={t("全部标签")} description={t("改名后与其他标签同名时，两个标签会自动合并。")} />
@@ -188,7 +189,7 @@ function AiSettings({ providers }: { providers: boolean }) {
     setSettings((current) => ({ ...current, ...next }));
   };
   const selectedStorageDescription = t(apiKeyStorageOptions.find((option) => option.value === settings.apiKeyStorage)?.description ?? "退出浏览器后需重新填写。");
-  const title = providers ? t("提供商") : t("AI 功能");
+  const title = providers ? t("提供商", "settingsNav") : t("AI 整理", "settingsNav");
   const description = providers ? t("连接云端或本地模型，供 AI 整理和内容简报使用。") : t("请先在「提供商」中配置模型。");
 
   if (!savedSettings) return <div className="settings-form">
@@ -200,7 +201,7 @@ function AiSettings({ providers }: { providers: boolean }) {
     <SettingsHeader title={title} action={<Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>{state === "saving" ? t("保存中…") : t("保存设置")}</Button>} />
     {providers ? (
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("服务与模型")} description={description} />
+      <SettingsSectionHeading title={t("服务与模型", "settingsSection")} description={description} />
       <SettingsCard className="ai-settings-card">
         <SettingsRow title={t("服务商")} description={t("选择服务商后会自动填入默认接口地址和模型。")} control={<AiProviderPicker value={settings.provider} onChange={setProvider} />} />
         <SettingsRow title={t("接口地址")} description={local ? t("请先启动 Ollama 并下载模型。本地连接无需密钥。") : t("请确认接口地址与密钥所属的服务区域一致。")} control={<Field className="field-reset-background" label={t("接口地址")} value={settings.endpoint} onChange={(endpoint) => {
@@ -266,7 +267,7 @@ function ArchiveSettings() {
     showUndoToast(t("已删除收藏项"), { subject: deleted.item.title, onUndo: () => restoreDeletedItem(deleted) });
   };
   return <div className="settings-form">
-    <SettingsHeader title={t("归档")} />
+    <SettingsHeader title={t("归档", "settingsNav")} />
     <section className="settings-form-section"><SettingsSectionHeading title={t("已归档的收藏项")} description={t("归档后，收藏项会从收藏库中隐藏。你可以在这里恢复或永久删除它们。")} /><SettingsCard className="archive-settings-list">{items.length ? items.map((item) => <article className="settings-list-row" key={item.id}><div><strong>{item.title}</strong><span>{formatUiDate(item.archivedAt!, true)}</span></div><div className="settings-list-actions"><Button size="sm" variant="muted" onPress={() => void restoreItem(item.id)}>{t("恢复")}</Button><Button size="sm" variant="dangerGhost" onPress={() => void deleteArchivedItem(item.id)}>{t("删除")}</Button></div></article>) : <div className="settings-empty-row">{t("归档的收藏项会显示在这里。")}</div>}</SettingsCard></section>
   </div>;
 }
@@ -306,7 +307,7 @@ function AppearanceSettings() {
   const style = useSyncExternalStore(subscribeButtonStyle, getButtonStyle);
   const theme = useSyncExternalStore(subscribeThemePreference, getThemePreferenceSnapshot);
   return <div className="settings-form">
-    <SettingsHeader title={t("外观")} />
+    <SettingsHeader title={t("外观", "settingsNav")} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("界面显示")} />
       <SettingsCard className="appearance-settings-card">
@@ -324,24 +325,29 @@ function AppearanceSettings() {
         />
         <SettingsRow
           title={t("按钮样式")}
-          description={t("仅影响工作台的「＋」、详情页主按钮，以及快速收藏、保存、删除确认、导入和备份等关键操作。筛选、星标等按钮保持原样。")}
+          description={<ButtonStyleDescription />}
           control={
             <RadioGroup<ButtonStyle> label={t("按钮样式")} className="appearance-theme-options button-style-options"
               orientation="horizontal" value={style}
               options={[{ value: "flat", label: t("简约") }, { value: "raised", label: t("立体") }]}
               onChange={next => void setButtonStyle(next).catch(() => showToast(t("未能保存按钮样式，请重试。"), { tone: "danger" }))}
               renderOption={option => <span className="theme-preview button-style-preview">
-                <span className={buttonStyles({ variant: option.value === "flat" ? "primary" : "raisedPrimary" })}>{option.label}</span>
+                <span className={buttonStyles({ size: "sm", variant: option.value === "flat" ? "primary" : "raisedPrimary" })}>{option.label}</span>
               </span>}
             />
           }
         />
         {preference("interfaceDensity", t("界面密度"))}
+        {preference("motion", t("减少动态效果"))}
+      </SettingsCard>
+    </section>
+    <section className="settings-form-section">
+      <SettingsSectionHeading title={t("卡片与预览")} />
+      <SettingsCard className="appearance-settings-card">
         {preference("cardRadius", t("卡片圆角"))}
         {preference("coverSource", t("工作台卡片封面"), t("缺少所选图片时自动生成封面。"))}
-        {preference("detailPreview", t("网站详情默认预览"), t("没有截图时先显示封面，可在详情顶部切换。"))}
         {preference("coverRatio", t("封面比例"), t("原始比例会完整显示图片，网格中可能留白。"))}
-        {preference("motion", t("减少动态效果"))}
+        {preference("detailPreview", t("网站详情默认预览"), t("没有截图时先显示封面，可在详情顶部切换。"))}
       </SettingsCard>
     </section>
   </div>;
@@ -386,7 +392,7 @@ function AboutSettings({ onChangelog }: { onChangelog: () => void }) {
   };
 
   return <div className="settings-form about-settings">
-    <SettingsHeader title={t("关于 Wispora")} />
+    <SettingsHeader title={t("关于", "settingsNav")} />
     <div className="about-product">
       <BrandLogo variant="mark" className="about-product-mark" decorative />
       <h2><BrandLogo variant="wordmark" className="about-product-wordmark" /></h2>
@@ -418,17 +424,18 @@ const settingsGroups = [
   ] },
   { title: "智能功能", items: [
     { id: "providers", icon: KeySquareIcon, label: "提供商" },
-    { id: "ai", icon: SparklesIcon, label: "AI 功能" },
+    { id: "ai", icon: SparklesIcon, label: "AI 整理" },
     { id: "digest", icon: NewspaperIcon, label: "内容简报" },
   ] },
   { title: "数据与隐私", items: [
     { id: "bookmarks", icon: BookmarkIcon, label: "导入与导出" },
+    { id: "data", icon: HardDriveIcon, label: "数据管理" },
     { id: "backup", icon: DatabaseIcon, label: "数据备份" },
     { id: "privacy", icon: ShieldIcon, label: "隐私与权限" },
   ] },
   { title: "其他", items: [
     { id: "changelog", icon: RecentIcon, label: "更新日志" },
-    { id: "about", icon: InfoCircleIcon, label: "关于 Wispora" },
+    { id: "about", icon: InfoCircleIcon, label: "关于" },
   ] },
 ] as const;
 type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
@@ -436,7 +443,7 @@ type SettingsSection = (typeof settingsGroups)[number]["items"][number]["id"];
 export function SettingsPage({ initialSection = "appearance" }: { initialSection?: SettingsSection }) {
   const [section, setSection] = useState(initialSection);
   const contentRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{document.querySelector(".is-settings .main-content")?.scrollTo(0,0)},[section]);const previousSection = useRef(section);
+  useLayoutEffect(()=>{contentRef.current?.closest(".main-content")?.scrollTo(0,0)},[section]);
   const items = useLiveQuery(() => inspirationRepository.listLibraryItems(), []) ?? [];
   const views = useLiveQuery(() => inspirationRepository.listLibrarySavedViews(), []);
   const legacyViews = (views ?? []).filter((view) => !view.isSystem);
@@ -445,26 +452,19 @@ export function SettingsPage({ initialSection = "appearance" }: { initialSection
   }));
   const selectedSection = availableSections.some((group) => group.items.some(({ id }) => id === section)) ? section : "appearance";
 
-  useLayoutEffect(() => {
-    if (previousSection.current === selectedSection) return;
-    previousSection.current = selectedSection;
-    const animations = contentRef.current ? rise(contentRef.current) : [];
-    return () => animations.forEach((animation) => animation.cancel());
-  }, [selectedSection]);
-
-  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("providers")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <TransferSettings items={items} /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" || selectedSection === "providers" ? <AiSettings key={selectedSection} providers={selectedSection === "providers"} /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("providers")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <TransferSettings items={items} /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" || selectedSection === "providers" ? <AiSettings key={selectedSection} providers={selectedSection === "providers"} /> : selectedSection === "data" ? <DataSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}
     activeScope="all"
     settingsNavigation={(compact, onNavigate) => <>
       {availableSections.map(({ title, items }) => <section key={title}>
-      {!compact && <p className="nav-label">{t(title)}</p>}
+      {!compact && <p className="nav-label">{t(title, "settingsNav")}</p>}
       <div className="nav-list">
       {items.map(({ id, label, icon: Icon }) => <SidebarNavItem
         key={id}
         icon={<Icon size={20} aria-hidden="true" />}
-        label={t(label)}
+        label={t(label, "settingsNav")}
         isActive={selectedSection === id}
         onPress={() => { onNavigate?.(); setSection(id); }}
         tooltip={compact ? t(label) : undefined}

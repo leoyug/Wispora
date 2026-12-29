@@ -1,3 +1,7 @@
+import { prefersReducedMotion } from "@/src/lib/reducedMotion";
+import { Switch } from "@/src/components/ui/Switch";
+import { cacheSize, clearImageCache, updateCachePolicy } from "@/src/db/imageService";
+import { readCachePolicy, limits, type CachePolicy } from "@/src/lib/cachePreferences";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import {
   AdjustIcon,
@@ -30,7 +34,9 @@ import { useToast } from "@/src/components/ui/Toast";
 import { PreviewChanged } from "@/src/db/backup";
 import { BackupFileError } from "@/src/db/backupArchive";
 import { downloadBackup, inspectFile, mergeFile, previewBackup, type Preview } from "@/src/db/backupService";
-import { libraryUsage } from "@/src/db/libraryUsage";
+import { capacity, LocalFileSettings, revealInSettings } from "./LocalFileSettings";
+import { maxBytes } from "@/src/db/backupArchive";
+import { libraryUsage, watchUsage } from "@/src/db/libraryUsage";
 import { intervals, updateBackupStatus, type Interval } from "@/src/lib/backupPreferences";
 import { formatUiDate } from "@/src/i18n/date";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
@@ -38,29 +44,113 @@ import { t, tf } from "@/src/i18n/ui";
 import { useBackupReminder } from "./useBackupReminder";
 import "./backup.css";
 
-function capacity(bytes: number) {
-  const unit = bytes < 1024 ? 0 : Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return Number((bytes / 1024 ** unit).toFixed(1)) + " " + ["B", "KB", "MB", "GB"][unit];
+function CacheSettings() {
+  const [policy, setPolicy] = useState<CachePolicy>();
+  const [busy, setBusy] = useState(false);
+  const bytes = useLiveQuery(cacheSize, []);
+  const { showToast } = useToast();
+  useEffect(() => {
+    void readCachePolicy().then(setPolicy);
+  }, []);
+  async function change(next?: CachePolicy) {
+    setBusy(true);
+    try {
+      if (next) {
+        await updateCachePolicy(next);
+        setPolicy(next);
+      } else {
+        await clearImageCache();
+        showToast(t("已清理图片缓存"));
+      }
+    } catch {
+      setPolicy(await readCachePolicy());
+      showToast(t("未能更新图片缓存，请重试。"), { tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const labels = { "200": "200 MB", "500": "500 MB", "1024": "1 GB", "2048": "2 GB", unlimited: t("不限") };
+  return (
+    <section className="settings-form-section">
+      <SettingsSectionHeading title={t("缓存管理", "settingsSection")} />
+      <SettingsCard className="backup-settings-card">
+        <Switch
+          className="settings-option-switch"
+          label={t("自动管理缓存")}
+          description={t("超过上限时，优先清理最久未查看的预览图。")}
+          isDisabled={busy || !policy}
+          isSelected={policy?.automatic ?? true}
+          onChange={(automatic) => policy && void change({ ...policy, automatic })}
+        />
+        <SettingsRow
+          title={t("缓存上限")}
+          control={
+            <SelectMenu<CachePolicy["limit"]>
+              label={t("缓存上限")}
+              value={policy?.limit ?? "500"}
+              isDisabled={busy || !policy?.automatic}
+              options={limits.map((value) => ({ value, label: labels[value] }))}
+              onChange={(limit) => policy && void change({ ...policy, limit })}
+            />
+          }
+        />
+        <SettingsRow
+          title={tf("已缓存 {size}", { size: bytes === undefined ? "—" : capacity(bytes) })}
+          description={t("预览图会在下次查看时重新生成。原图、正文和笔记都会保留。")}
+          control={
+            <Button
+              variant="muted"
+              raisedVariant="raisedContrast"
+              size="sm"
+              isDisabled={busy || !bytes}
+              onPress={() => void change()}
+            >
+              {t("清理缓存")}
+            </Button>
+          }
+        />
+      </SettingsCard>
+    </section>
+  );
 }
 
-const categories = { covers: "封面图片", snapshots: "网页正文", digests: "内容简报", other: "其他数据" } as const;
+const categories = {
+  covers: "封面图片",
+  shots: "网页截图",
+  snapshots: "网页正文",
+  other: "其他数据",
+  digests: "内容简报",
+  issueImages: "简报图片",
+  cache: "图片缓存",
+} as const;
 const keys = Object.keys(categories) as (keyof typeof categories)[];
 const frequencyLabels = { off: "关闭", weekly: "每周", fortnightly: "每两周", monthly: "每月" };
 
-export function StorageBreakdown({ usage }: { usage: Awaited<ReturnType<typeof libraryUsage>> }) {
+export function StorageBreakdown({ usage }: { usage?: Awaited<ReturnType<typeof libraryUsage>> }) {
   const language = useAppLanguage();
+  const sizes = usage?.sizes;
+  const segments = sizes
+    ? {
+        covers: sizes.covers + sizes.shots,
+        snapshots: sizes.snapshots,
+        digests: sizes.digests + sizes.issueImages,
+        other: sizes.other + sizes.cache,
+      }
+    : {};
   return (
     <SettingsCard className="storage-breakdown">
       <header>
         <div>
-          <strong>{capacity(usage.total)}</strong> {t("估算占用")}
+          <strong>{usage ? capacity(usage.total) : "—"}</strong> {t("估算占用")}
         </div>
-        <span>{tf("共 {count} 条收藏", { count: usage.count.toLocaleString(language) })}</span>
+        <span role="status">
+          {usage ? tf("共 {count} 条收藏", { count: usage.count.toLocaleString(language) }) : t("正在读取…")}
+        </span>
       </header>
       <div className="storage-bar" aria-hidden="true">
-        {keys.map((key) =>
-          usage.sizes[key] ? <i key={key} data-storage={key} style={{ flexGrow: usage.sizes[key] }} /> : null,
-        )}
+        {Object.entries(segments).map(([key, size]) => {
+          return size ? <i key={key} data-storage={key} style={{ flexGrow: size }} /> : null;
+        })}
       </div>
       <dl>
         {keys.map((key) => (
@@ -69,7 +159,7 @@ export function StorageBreakdown({ usage }: { usage: Awaited<ReturnType<typeof l
               <i data-storage={key} />
               {t(categories[key], "storage")}
             </dt>
-            <dd>{capacity(usage.sizes[key])}</dd>
+            <dd>{sizes ? capacity(sizes[key]) : "—"}</dd>
           </div>
         ))}
       </dl>
@@ -203,12 +293,95 @@ function RestoreDialog({
   );
 }
 
+function useStorageUsage(since?: number) {
+  const [usage, updateUsage] = useState<Awaited<ReturnType<typeof libraryUsage>>>();
+  const [revision, recount] = useState(0);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    setStatus("loading");
+    return watchUsage(
+      since ?? 0,
+      (result) => {
+        updateUsage(result);
+        setStatus("ready");
+      },
+      () => setStatus("failed"),
+      revision > 0,
+    );
+  }, [since, revision]);
+  return { usage, status, revision, recount };
+}
+
+export function DataSettings() {
+  const manageTrigger = useRef<HTMLButtonElement>(null);
+  const manager = useRef<HTMLDivElement>(null);
+  const { usage, status, revision, recount } = useStorageUsage();
+  const [quota, setQuota] = useState<StorageEstimate>();
+  useEffect(() => {
+    let active = true;
+    void navigator.storage
+      ?.estimate()
+      .then((value) => {
+        if (active) setQuota(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [usage?.total, revision]);
+  return (
+    <div className="settings-form">
+      <SettingsHeader title={t("数据管理", "settingsNav")} />
+      <section className="settings-form-section">
+        <SettingsSectionHeading title={t("存储空间", "settingsSection")} />
+        {status === "failed" ? <p role="alert">{t("无法读取容量")}</p> : <StorageBreakdown usage={usage} />}
+        <div className="file-actions storage-controls">
+          <Button variant="ghost" size="sm" isDisabled={status === "loading"} onPress={() => recount((n) => n + 1)}>
+            {t(status === "loading" && usage ? "正在读取…" : "重新计算")}
+          </Button>
+          <Button
+            variant="muted"
+            raisedVariant="raisedContrast"
+            size="sm"
+            ref={manageTrigger}
+            onPress={() => {
+              const input = manager.current?.querySelector("input");
+              input?.focus({ preventScroll: true });
+              revealInSettings(manager.current);
+            }}
+          >
+            {t("管理图片")}
+          </Button>
+        </div>
+        {quota?.quota != null &&
+          quota.usage != null &&
+          quota.quota - quota.usage < Math.max(50 * 1024 ** 2, quota.quota * 0.1) && (
+            <p role="alert">{t("可用空间不足，请先清理缓存。")}</p>
+          )}
+        {usage && usage.large > 0 && (
+          <p className="backup-note">{tf("{count} 张图片达到 10 MB", { count: usage.large })}</p>
+        )}
+      </section>
+      <CacheSettings />
+      <div ref={manager}>
+        <LocalFileSettings
+          toTop={() => {
+            manager.current?.closest(".main-content")?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+            manageTrigger.current?.focus({ preventScroll: true });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function BackupSettings() {
   const { showToast } = useToast();
   const { state, remind, dismiss } = useBackupReminder(true);
   const last = state?.status.last;
   const since = state?.status.captured ?? last;
-  const usage = useLiveQuery(() => libraryUsage(since), [since]);
+  const { usage } = useStorageUsage(since);
+  const over = (usage?.originals ?? 0) > maxBytes;
   const picker = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const [preview, setPreview] = useState<Preview>();
@@ -297,19 +470,29 @@ export function BackupSettings() {
       : t("尚未发起备份。");
   return (
     <div className="settings-form">
-      <SettingsHeader title={t("数据备份")} />
+      <SettingsHeader title={t("数据备份", "settingsNav")} />
+
       <section className="settings-form-section">
-        <SettingsSectionHeading title={t("存储空间")} />
-        {usage ? <StorageBreakdown usage={usage} /> : <p role="status">{t("正在读取…")}</p>}
-      </section>
-      <section className="settings-form-section">
-        <SettingsSectionHeading title={t("备份")} description={t("收藏保存在当前浏览器中。更换设备前，记得下载备份。")} />
+        <SettingsSectionHeading
+          title={t("备份", "settingsSection")}
+          description={t("收藏仅保存在当前浏览器中。换设备、卸载扩展或清除浏览器数据前，请先备份。")}
+        />
         <SettingsCard className="backup-settings-card">
           <SettingsRow
             title={t("完整备份")}
-            description={message + (remind ? " " + t("收藏库有变化，建议备份。") : "")}
+            description={
+              (usage ? tf("预计未压缩大小 {size}。", { size: capacity(usage.estimate) }) + " " : "") +
+              message +
+              (remind ? " " + t("收藏库有变化，建议备份。") : "")
+            }
             control={
-              <Button variant="muted" raisedVariant="raisedContrast" size="sm" isDisabled={!!busy} onPress={() => void download()}>
+              <Button
+                variant="muted"
+                raisedVariant="raisedContrast"
+                size="sm"
+                isDisabled={!!busy || over}
+                onPress={() => void download()}
+              >
                 <DownloadIcon size={18} aria-hidden="true" />
                 {busy === "export" ? t("正在生成备份…") : t("下载备份")}
               </Button>
@@ -335,7 +518,12 @@ export function BackupSettings() {
             }
           />
         </SettingsCard>
-        <p className="backup-note">{t("ZIP 文件包含私人收藏和网页正文，请妥善保管。")}</p>
+        {usage && usage.estimate >= maxBytes && (
+          <p role="alert">
+            {t(over ? "图片已超过 512 MB，请先分批下载图片。" : "预计接近或超过备份上限，请先下载图片。")}
+          </p>
+        )}
+        <p className="backup-note">{t("ZIP 文件和解压后内容各限 512 MB，备份含私人数据，请妥善保管。")}</p>
         {backupError && (
           <p className="form-error" role="alert">
             {backupError}
@@ -352,11 +540,12 @@ export function BackupSettings() {
         <SettingsCard className="backup-settings-card">
           <SettingsRow
             title={t("从备份恢复")}
-            description={t("支持 ZIP 和旧版 JSON。确认前可预览合并结果。")}
+            description={t("支持 ZIP 和旧版 JSON（上限 100 MB），恢复前可预览。")}
             control={
               <FilePickerButton
                 ref={picker}
-                variant="muted" size="sm"
+                variant="muted"
+                size="sm"
                 isDisabled={!!busy}
                 accept=".zip,.json,application/zip,application/json"
                 onSelect={(file) => void select(file)}

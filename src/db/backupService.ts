@@ -3,10 +3,12 @@ import {
   BackupFileError,
   backupFilename,
   createArchive,
+  checkLimit,
   damaged,
   openArchive,
   type ImportedLibrary,
 } from "./backupArchive";
+import { db } from "./database";
 import { librarySignature } from "./libraryUsage";
 import {
   applyPreferences,
@@ -16,7 +18,13 @@ import {
 } from "@/src/lib/backupPreferences";
 
 export async function downloadBackup() {
-  const library = await readLibrary();
+  let bytes = 0;
+  let files = 0;
+  await db.localFiles.orderBy("size").eachKey(size => {
+    bytes += Number(size);
+    checkLimit(bytes, ++files + 1);
+  });
+  const library = await readLibrary(undefined, false);
   const signature = await librarySignature(library);
   const file = await createArchive(library, await readPreferences());
   const url = URL.createObjectURL(file);
@@ -42,8 +50,9 @@ export async function previewBackup(data: ImportedLibrary) {
   const importSettings = await canRestorePreferences(preferences);
   const changes = plan.added + plan.memberships + plan.collections + plan.tags + plan.views + plan.digests;
   // Count references even when the ZIP stores identical images only once.
-  let covers = backup.savedItems.filter((row) => row.cover.blob || row.pageShot).length;
+  let covers = backup.savedItems.reduce((count, row) => count + Number(!!row.cover.blob) + Number(!!row.pageShot), 0);
   for (const digest of backup.digests ?? []) {
+    if (digest.generatedCover) covers++;
     for (const entry of [...digest.entries, ...digest.retrospective]) {
       if (entry.cover.blob) covers++;
     }

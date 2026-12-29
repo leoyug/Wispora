@@ -1,3 +1,4 @@
+import { requestImage } from "@/src/db/imageService";
 import { outputBudget } from "./outputBudget";
 import { z } from "zod";
 import { editInBatches } from "./digestBatches";
@@ -167,13 +168,16 @@ export async function generateDigest(confirmation: string, load: () => Promise<L
     .flatMap((group) => group.items)
     .find((item) => {
       const entry = latest.issue.entries.find((e) => e.id === item.entryId);
-      return item.level === "feature" && entry?.kind === "website" && entry.cover.isUserSelected && (!entry.cover.source || entry.cover.source === "upload") && entry.cover.blob;
+      return item.level === "feature" && entry?.kind === "website" && entry.cover.isUserSelected && (!entry.cover.source || entry.cover.source === "upload") && (entry.cover.blob || entry.cover.fileId);
     });
   const screenshot = async (state: typeof prepared) => {
     if (!feature || !state || !state.options.vision || !supportsVision(state.settings)) return;
     const cover = state.live.get(feature.entryId)?.cover;
-    if (!cover?.isUserSelected || !cover.blob || (cover.source && cover.source !== "upload")) return;
-    return compressImage(cover.blob, 768, 180000).catch(() => undefined);
+    if (!cover?.isUserSelected || (cover.source && cover.source !== "upload")) return;
+    const blob = cover.blob ?? (cover.fileId
+      ? await requestImage({ id: cover.fileId, kind: "original" }).catch(() => undefined)
+      : undefined);
+    return blob && compressImage(blob, 768, 180000).catch(() => undefined);
   };
   const image = await screenshot(latest);
   let observation: string | undefined;

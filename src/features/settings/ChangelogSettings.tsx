@@ -8,7 +8,7 @@ import "./changelog.css";
 
 export function ChangelogSettings() {
   return <div className="settings-form">
-    <SettingsHeader title={t("更新日志")} />
+    <SettingsHeader title={t("更新日志", "settingsNav")} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("版本历史")} />
       <SettingsCard>

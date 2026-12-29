@@ -1,7 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
-import { readLibrary } from "@/src/db/backup";
-import { librarySignature } from "@/src/db/libraryUsage";
+import { currentSignature } from "@/src/db/libraryUsage";
 import { backupState, reminderDue, subscribeBackup, updateBackupStatus } from "@/src/lib/backupPreferences";
 
 export function useBackupReminder(viewing = false) {
@@ -28,7 +27,7 @@ export function useBackupReminder(viewing = false) {
   const due = !!state && reminderDue(state.interval, state.status, now);
   const signature = state?.status.signature ?? "empty";
   const changed = useLiveQuery(
-    async () => due && (await librarySignature(await readLibrary())) !== signature,
+    async () => due && (await currentSignature()) !== signature,
     [due, signature],
   );
   useEffect(() => {

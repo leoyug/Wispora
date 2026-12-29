@@ -259,7 +259,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
   }
   if (!saved) return (
     <>
-      <SettingsHeader title={t("内容简报")} action={
+      <SettingsHeader title={t("内容简报", "settingsNav")} action={
         <Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled>{t("保存设置")}</Button>
       } />
       {status ? <p role="alert">{status}</p> : <span className="sr-only" role="status">{t("正在读取…")}</span>}
@@ -404,7 +404,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
         onConfirm={confirm === "preview" ? sendPreview : save}
       />
       <SettingsHeader
-        title={t("内容简报")}
+        title={t("内容简报", "settingsNav")}
         action={
           <Button
             variant="primary" raisedVariant="raisedPrimary"
@@ -459,7 +459,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
         </SettingsCard>
       </section>
       <section className="settings-form-section">
-        <SettingsSectionHeading title={t("内容偏好")} />
+        <SettingsSectionHeading title={t("内容偏好", "settingsSection")} />
         <SettingsCard>
           <SettingsRow
             title={t("内容类型")}
@@ -653,7 +653,7 @@ export function DigestSettings({ items, onAi, loadAi }: Props) {
                 service && supportsVision(service)
                   ? t("最多另发一张本期精选网站的压缩截图，取自手动上传的封面，可能含私人信息或网页文字。")
                   : !service || !allowsPageText(service)
-                    ? t("请先在「AI 功能」中开启「发送网页正文」。")
+                    ? t("请先在「AI 整理」中开启「发送网页正文」。")
                     : t("请在「提供商」中获取模型并保存，选择支持图片输入的模型。")
               }
               isDisabled={!draft.vision && (!service || !supportsVision(service))}

@@ -10,14 +10,14 @@ export function DigestCover({
 }: {
   digest: Pick<
     ContentDigest,
-    "title" | "entries" | "retrospective" | "coverStyle" | "generatedCover" | "periodStart" | "periodEnd" | "kind"
+    "title" | "entries" | "retrospective" | "coverStyle" | "generatedCover" | "artworkId" | "periodStart" | "periodEnd" | "kind"
   >;
   large?: boolean;
   number?: number;
   archiveLabel?: string;
 }) {
   const entries = digest.entries.length ? digest.entries : digest.retrospective;
-  const illustrated = entries.filter((e) => e.cover.image || e.cover.blob);
+  const illustrated = entries.filter((e) => e.cover.fileId || e.cover.image || e.cover.blob);
   const [lead] = illustrated;
   if (!number)
     return (
@@ -30,8 +30,8 @@ export function DigestCover({
   return (
     <DigestCollage
       archiveLabel={archiveLabel}
-      artwork={digest.generatedCover}
-      art={digest.coverStyle === "art" || (!!archiveLabel && !digest.coverStyle && !!digest.generatedCover)}
+      artwork={digest.generatedCover} artworkId={digest.artworkId}
+      art={digest.coverStyle === "art" || (!!archiveLabel && !digest.coverStyle && !!(digest.artworkId || digest.generatedCover))}
       kind={digest.kind}
       number={number}
       topic={topic}

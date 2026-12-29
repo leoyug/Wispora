@@ -37,6 +37,8 @@ export interface CoverData {
   motif: "type" | "grid" | "orb";
   image?: string;
   blob?: Blob;
+  /** Read model only. Resolved when the image approaches the viewport. */
+  fileId?: string;
   width?: number;
   height?: number;
   isUserSelected?: boolean;
@@ -162,6 +164,7 @@ export interface PersistentTask {
 
 /** A read model for the Dashboard. Business writes still use ids and repository methods. */
 export interface LibraryItem extends SavedItem {
+  localShot?: { id: string; type: string; width: number; height: number };
   url: string;
   sourceLabel: string;
   tags: string[];

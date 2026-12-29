@@ -1,3 +1,4 @@
+import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import {initial} from '@/src/components/inspiration/LayoutPreferences'
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
@@ -330,6 +331,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
               <SettingsCard className="ai-settings-card">
+                <SettingsRow title={t("按钮样式")} description={<ButtonStyleDescription />} />
                 <SettingsRow title={t("整理效果预览")} description="Studio Kit · example.com">
                   <div className="ai-preview-tags"><Badge>UI</Badge><Badge>React</Badge><Badge>{t("设计系统")}</Badge></div>
                 </SettingsRow>

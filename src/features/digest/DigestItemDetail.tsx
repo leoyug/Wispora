@@ -5,7 +5,7 @@ import { DetailDialog } from "@/src/features/library/DetailDialog";
 import { t } from "@/src/i18n/ui";
 import type { ExtensionRequest } from "@/src/capture/types";
 
-export function DigestItemDetail({ id, close }: { id: string; close: () => void }) {
+export function DigestItemDetail({ id, close, settingsHost }: { id: string; close: () => void; settingsHost?: HTMLDivElement | null }) {
   const { showToast, showUndoToast } = useToast();
   const item = useLiveQuery(async () => (await repo.listLibraryItems()).find(row => row.id === id), [id]);
   const catalog = useLiveQuery(async () => {
@@ -19,6 +19,8 @@ export function DigestItemDetail({ id, close }: { id: string; close: () => void 
   const failed = () => showToast(t("操作失败，请重试"), { tone: "danger" });
   return (
     <DetailDialog
+      settingsHost={settingsHost}
+      settingsBackLabel={t("返回内容简报")}
       item={item}
       catalog={catalog}
       onClose={close}

@@ -1,3 +1,4 @@
+import { useViewportImage } from "./useViewportImage";
 import { tf } from "@/src/i18n/ui";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
@@ -44,19 +45,24 @@ function getFallbackCoverNumber(id: string) {
   return (hash >>> 0) % fallbackCoverCount + 1;
 }
 
-export function CoverArt({ item, large = false, fit = "cover", eager = false, screenshot = false, onUnavailable }: { item: Pick<LibraryItem, "id" | "title" | "cover">; large?: boolean; fit?: "cover" | "contain"; eager?: boolean; screenshot?: boolean; onUnavailable?: () => void }) {
+export function CoverArt({ item, large = false, fit = "cover", eager = false, screenshot = false, previewWidth = 800, onUnavailable }: { item: Pick<LibraryItem, "id" | "title" | "cover">; large?: boolean; fit?: "cover" | "contain"; eager?: boolean; screenshot?: boolean; previewWidth?: number; onUnavailable?: () => void }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const blobUrl = useLocalImage(item.cover.blob);
+  const fileId = item.cover.blob ? undefined : item.cover.fileId;
+  const local = useViewportImage(fileId, large ? "original" : screenshot ? "shot" : "cover", previewWidth);
+  const blobUrl = useLocalImage(item.cover.blob ?? local.blob);
+  useLayoutEffect(() => {
+    if (local.failed) { setImageFailed(true); onUnavailable?.(); }
+  }, [local.failed]);
   useLayoutEffect(() => {
     setImageFailed(false);
     setLoadAttempt(0);
-  }, [item.cover.blob, item.cover.image]);
+  }, [item.cover.blob, item.cover.image, fileId]);
 
-  const image = item.cover.image ?? blobUrl;
+  const image = fileId ? blobUrl : item.cover.image ?? blobUrl;
   const loading = large || eager ? "eager" : "lazy";
-  if (image && !imageFailed) {
-    return <img key={`${image}:${loadAttempt}`} className={cn("cover-image", screenshot && "cover-screenshot", large && "cover-large", fit === "contain" && "cover-contain")} src={image} onLoad={revealCover} alt={tf("{title} 封面", { title: item.title })} loading={loading} fetchPriority={large ? "high" : "auto"} decoding={large ? "auto" : "async"} onError={() => { if (loadAttempt === 0) setLoadAttempt(1); else { setImageFailed(true); onUnavailable?.(); } }} />;
+  if ((image || fileId) && !imageFailed) {
+    return <img ref={fileId ? local.ref : undefined} key={`${fileId ?? image}:${loadAttempt}`} className={cn("cover-image", screenshot && "cover-screenshot", large && "cover-large", fit === "contain" && "cover-contain")} src={image} onLoad={revealCover} alt={image ? tf("{title} 封面", { title: item.title }) : ""} loading={loading} fetchPriority={large ? "high" : "auto"} decoding={large ? "auto" : "async"} onError={() => { if (loadAttempt === 0) setLoadAttempt(1); else { setImageFailed(true); onUnavailable?.(); } }} />;
   }
   const coverNumber = getFallbackCoverNumber(item.id);
   const background = `/assets/covers/gradient-wall/${String(coverNumber).padStart(2, "0")}.webp`;

@@ -1,3 +1,4 @@
+import { ImageNavigation } from "@/src/features/settings/ImageNavigation";
 import { prefersReducedMotion } from "@/src/lib/reducedMotion";
 import {t} from "@/src/i18n/ui"
 import {ModalOverlay,Modal,Dialog} from "@/src/components/ui/Modal"
@@ -26,9 +27,17 @@ const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("@/src/features/design-system/DesignSystemPage").then((module) => ({ default: module.DesignSystemPage })))
   : null;
 
+function focusDigest(node: HTMLDivElement | null) {
+  node?.focus({ preventScroll: true });
+}
+
 export function App() {
   useAppLanguage();
   const digestDate = useDigestDate();
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [browsing, setBrowsing] = useState(false);
+  const [digestId, openDigest] = useState<string | null>(null);
+  const [itemId, openItem] = useState<string | null>(null);
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [route, setRoute] = useState(window.location.hash);
   const preferences = useDigestPreferences();
@@ -119,12 +128,28 @@ export function App() {
 
   const digests = digestRoute ? <DigestHistoryPage disabled={frequency === "off"} hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
   const routed=route==="#settings"||route==="#settings/digest"
-  const close=()=>{setSettingsOpen(false);if(routed)openLibrary()}
+  const close=()=>{openDigest(null);openItem(null);setBrowsing(false);setSettingsOpen(false);if(routed)openLibrary()}
   const label=t("设置")
-  return <><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
-  <ModalOverlay className="settings-backdrop" isDismissable isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
-  <Modal className="settings-modal"><Dialog aria-label={label} className="settings-dialog">
+  return <ImageNavigation.Provider value={{host, setBrowsing, itemId, openItem, digestId, openDigest}}><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
+  <Suspense fallback={null}>
+  <ModalOverlay className="settings-backdrop" isDismissable={!browsing} isKeyboardDismissDisabled={browsing} isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
+  <Modal className="settings-modal"><Dialog aria-label={itemId ? t("收藏项详情") : digestId ? t("内容简报") : browsing ? t("图片预览") : label} className="settings-dialog">
+  {digestId && <div className="settings-digest" tabIndex={-1}
+    ref={focusDigest}
+    onKeyDown={e=>{
+      if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) {
+        e.stopPropagation();
+        openDigest(null);
+      }
+    }}>
+    <Suspense fallback={<p role="status">{t("正在读取简报…")}</p>}>
+      <DigestReaderPage id={digestId} onBack={()=>openDigest(null)} />
+    </Suspense>
+  </div>}
+  <div ref={setHost} className="settings-layer" />
+  <div className="settings-base" inert={browsing}>
   <div className="settings-close"><CloseButton label={t("关闭设置")} onClose={close}/></div>
-  <Suspense fallback={null}><SettingsPage key={route} initialSection={route.endsWith("/digest")?"digest":"appearance"}/></Suspense>
-  </Dialog></Modal></ModalOverlay></>
+  <SettingsPage key={route} initialSection={route.endsWith("/digest")?"digest":"appearance"}/>
+  </div>
+  </Dialog></Modal></ModalOverlay></Suspense></ImageNavigation.Provider>
 }

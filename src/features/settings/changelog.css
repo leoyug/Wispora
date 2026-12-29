@@ -19,7 +19,7 @@
 }
 .release-changes li + li { margin-top: 10px; }
 .release-changes li::marker { color: var(--color-content-tertiary); font-size: var(--text-label); }
-.release-changes strong { font-weight: 400; margin-inline-end: 8px; }
+.release-changes strong { font-weight: 500; margin-inline-end: 8px; }
 @container (width < 420px) {
   .release-summary { column-gap: 8px; }
 }

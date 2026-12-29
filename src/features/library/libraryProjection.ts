@@ -13,6 +13,7 @@ export function sameContent(a: LibraryItem, b: LibraryItem) {
     a.snapshotText === b.snapshotText && a.snapshotStatus === b.snapshotStatus &&
     a.aiError === b.aiError && a.aiAttempts === b.aiAttempts && a.aiStatus === b.aiStatus &&
     a.originalUrl === b.originalUrl && a.canonicalUrl === b.canonicalUrl && a.createdAt === b.createdAt &&
+    a.localShot?.id === b.localShot?.id && a.cover.fileId === b.cover.fileId &&
     a.pageShot?.blob.size === b.pageShot?.blob.size && a.pageShot?.preview.size === b.pageShot?.preview.size &&
     a.cover.image === b.cover.image && a.cover.blob?.size === b.cover.blob?.size &&
     a.cover.blob?.type === b.cover.blob?.type && a.cover.isUserSelected === b.cover.isUserSelected &&

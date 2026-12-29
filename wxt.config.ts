@@ -54,5 +54,9 @@ export default defineConfig({
       };
     },
   },
-  vite: () => ({ plugins: [tailwindcss()] }),
+  vite: () => ({
+    // Standalone Vite previews use the default cache and may replace live extension dependencies.
+    cacheDir: "node_modules/.vite-wxt",
+    plugins: [tailwindcss()],
+  }),
 });

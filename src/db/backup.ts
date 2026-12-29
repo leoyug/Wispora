@@ -1,3 +1,6 @@
+import { saveSearchText } from "./searchText";
+import { encodeBlob, decodeCoverBlob } from "./imageData";
+import { MediaStore } from "./mediaStore";
 import { collectionIcons } from "@/src/domain/inspiration";
 import { generatedCoverSchema, editorialSchema, validDigestSources } from "@/src/domain/digestEdition";
 import Dexie from "dexie";
@@ -62,36 +65,17 @@ const backupSchema = z.object({
 
 export type Backup = z.infer<typeof backupSchema>;
 
-function encodeBytes(bytes: Uint8Array) {
-  let value = "";
-  for (let index = 0; index < bytes.length; index += 8192) value += String.fromCharCode(...bytes.subarray(index, index + 8192));
-  return btoa(value);
-}
-
-async function encodeBlob(blob: Blob) {
-  return `data:${blob.type || "application/octet-stream"};base64,${encodeBytes(new Uint8Array(await blob.arrayBuffer()))}`;
-}
-
 async function encodeCover<T extends { cover: CoverData }>(item: T) {
   const blob = item.cover.blob;
   return { ...item, cover: { ...item.cover, blob: blob ? await encodeBlob(blob) : undefined } };
 }
 
 function decodeCover(item: Backup["savedItems"][number]): SavedItem {
-  const { lastOpenedAt: _history, pageShot, ...rest } = item;
+  const { lastOpenedAt: _history, localCover: _cover, localShot: _shot, pageShot, ...rest } = item;
   const fields = pageShot ? { ...rest, pageShot: { ...pageShot, blob: decodeCoverBlob(pageShot.blob), preview: decodeCoverBlob(pageShot.preview) } } : rest;
-  const { blob, ...cover } = normalizeCoverColors(item.cover);
+  const { blob, fileId: _file, ...cover } = normalizeCoverColors(item.cover);
   if (!blob) return { ...fields, cover } as SavedItem;
   return { ...fields, cover: { ...cover, blob: decodeCoverBlob(blob) } } as SavedItem;
-}
-
-function decodeCoverBlob(blob: string | Blob) {
-  if (blob instanceof Blob) return blob;
-  const match = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(blob);
-  if (!match) throw new Error("备份中的封面图片格式无效。");
-  const binary = atob(match[2]!);
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  return new Blob([bytes], { type: match[1] });
 }
 
 function decodeDigestEntry(entry: z.infer<typeof digestEntrySchema>): DigestEntry {
@@ -103,10 +87,17 @@ function decodeDigest(digest: z.infer<typeof digestSchema>): ContentDigest {
   return { ...digest, entries: digest.entries.map(decodeDigestEntry), retrospective: digest.retrospective.map(decodeDigestEntry) };
 }
 
-export async function readLibrary(database: WisporaDatabase = db) {
+async function resolveBatches<T,R>(rows:T[],resolve:(row:T)=>Promise<R>){
+  const result:R[]=[];
+  for(let i=0;i<rows.length;i+=32) result.push(...await Promise.all(rows.slice(i,i+32).map(resolve)));
+  return result;
+}
+
+export async function readLibrary(database: WisporaDatabase = db, includePreview = true) {
+  const media = new MediaStore(database, new Map());
   // Read every store in one readonly transaction to produce a consistent snapshot.
-  const [savedItems, snapshots, tags, savedViews, tasks, digests, collections, collectionMemberships] = await database.transaction("r", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => Promise.all([
-    database.savedItems.toArray(), database.snapshots.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.digests.toArray(), database.collections.toArray(), database.collectionMemberships.toArray(),
+  const [savedItems, snapshots, tags, savedViews, tasks, digests, collections, collectionMemberships] = await database.transaction("r", [database.savedItems, database.snapshots, database.searchTexts, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships, ...media.tables], async () => Promise.all([
+    database.savedItems.toArray().then(rows => resolveBatches(rows,row => media.item(row, includePreview))), database.snapshots.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toArray(), database.digests.toArray().then(rows => resolveBatches(rows,row => media.digest(row))), database.collections.toArray(), database.collectionMemberships.toArray(),
   ]));
   return {
     format: "wispora-backup" as const,
@@ -162,10 +153,11 @@ export type MergePlan = {
 export class PreviewChanged extends Error {}
 
 export async function restoreBackup(backup: Backup, database: WisporaDatabase = db, mode?: "preview" | MergePlan, beforeCommit?: () => Promise<void>) {
+  const media = new MediaStore(database);
   // Revalidate at the write boundary, even when called without the import dialog.
   const valid = parseBackup(backup);
   const items = valid.savedItems.map(decodeCover);
-  return database.transaction(mode === "preview" ? "r" : "rw", [database.savedItems, database.snapshots, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships], async () => {
+  return database.transaction(mode === "preview" ? "r" : "rw", [database.savedItems, database.snapshots, database.searchTexts, database.tags, database.savedViews, database.tasks, database.digests, database.collections, database.collectionMemberships, ...media.tables], async () => {
     const [existingItems, existingTags, existingViews, existingTasks, existingSnapshots, existingCollections, existingMemberships] = await Promise.all([
       database.savedItems.toArray(), database.tags.toArray(), database.savedViews.toArray(), database.tasks.toCollection().primaryKeys(), database.snapshots.toCollection().primaryKeys(), database.collections.toArray(), database.collectionMemberships.toArray(),
     ]);
@@ -262,13 +254,17 @@ export async function restoreBackup(backup: Backup, database: WisporaDatabase = 
     await database.tags.bulkAdd(tagsToAdd);
     const restoredAt = Date.now();
     for (const item of itemsToAdd) item.restoredAt = restoredAt;
-    await database.savedItems.bulkAdd(itemsToAdd);
-    await database.snapshots.bulkAdd(snapshotsToAdd);
+    for (const item of itemsToAdd) await database.savedItems.add(await media.storeItem(item));
+    for (let start = 0; start < snapshotsToAdd.length; start += 32) {
+      const batch = snapshotsToAdd.slice(start, start + 32);
+      await database.snapshots.bulkAdd(batch);
+      await saveSearchText(database, batch);
+    }
     await database.tasks.bulkAdd(tasksToAdd);
     await database.savedViews.bulkAdd(viewsToAdd);
     await database.collections.bulkAdd(collectionsToAdd);
     await database.collectionMemberships.bulkAdd(membershipsToAdd);
-    await database.digests.bulkAdd(editions.map(decodeDigest));
+    for (const edition of editions) await database.digests.add(await media.storeDigest(decodeDigest(edition)));
     const counts = new Map<string, number>();
     for (const item of [...existingItems, ...itemsToAdd]) for (const tagId of item.tagIds) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
     for (const tagId of new Set([...existingTags, ...tagsToAdd].map((tag) => tag.id))) await database.tags.update(tagId, { usageCount: counts.get(tagId) ?? 0 });
