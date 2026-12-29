@@ -16,6 +16,7 @@ export default defineConfig({
     version_name: version,
     description,
     permissions: ["activeTab", "scripting", "storage", "alarms"],
+    optional_permissions: ["tabs", "tabGroups"],
     optional_host_permissions: ["http://*/*", "https://*/*"],
     icons: {
       16: "icon/16.png",
@@ -40,6 +41,12 @@ export default defineConfig({
     ],
   },
   hooks: {
+    "build:manifestGenerated"(_, manifest) {
+      // WXT requires tabs for hot reload, so only production can request it at runtime.
+      if (manifest.permissions?.includes("tabs")) {
+        manifest.optional_permissions = manifest.optional_permissions?.filter(permission => permission !== "tabs");
+      }
+    },
     "vite:build:extendConfig"(entries, config) {
       // Only the dashboard can load shared modules. Injected scripts stay self-contained.
       if (!entries.some((entry) => entry.name === "dashboard")) return;

@@ -77,6 +77,8 @@ import { AddToCollectionDialog, SaveResultsMenu } from "./AddToCollectionDialog"
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { DataImportDialog } from "./DataImportDialog";
 import { DetailDialog } from "./DetailDialog";
+import { WindowDialog } from "./WindowDialog";
+import { readWindow, type previewTabs } from "@/src/lib/windowTabs";
 import { ImportDialog } from "./ImportDialog";
 import { useFilterMotion } from "./useFilterMotion";
 import { prefersReducedMotion } from "@/src/lib/reducedMotion";
@@ -288,6 +290,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const {change}=useLayoutPreferences(cfg,setCfg)
   const total=Object.values(filters).flat().length+selectedTags.length;
   const [selectedId, setSelectedId] = useState<string | null>(initialState.item);
+  const [windowRows,setWindowRows]=useState<ReturnType<typeof previewTabs>|null|undefined>();
   const [importKind, setImportKind] = useState<SavedItemKind | null>(null);
   const [bookmarkImportOpen, setBookmarkImportOpen] = useState(false);
   const [tagTargetId, setTagTargetId] = useState<string | null>(null);
@@ -920,7 +923,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
     };
     const pinned = folder.pinPosition!==undefined;
     return [
-      {id:"open",label:t("打开全部页面"),icon:<ExternalLinkIcon size={18}/>,disabled:empty,onAction:()=>pages.open(getRows())},
+      {id:"open",label:t("打开全部页面"),icon:<ExternalLinkIcon size={18}/>,disabled:empty,onAction:()=>pages.open(getRows(),memberships.filter(m=>m.collectionId===folder.id))},
       {id:"copy",label:t("复制全部链接"),icon:<CopyIcon size={18}/>,disabled:empty,onAction:()=>copyLink(links(getRows()))},
       {id:"markdown",label:t("复制为 Markdown"),icon:<FileIcon size={18}/>,disabled:empty,onAction:()=>copyLink(links(getRows(),true))},
       {id:"pin",label:t(pinned?"取消固定":"固定到侧栏"),icon:pinned?<PinOffIcon size={18}/>:<PinIcon size={18}/>,separatorBefore:true,onAction:()=>save(inspirationRepository.setPinned(folder.id,!pinned))},
@@ -1158,7 +1161,9 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
                       setSortOrder(value);
                     }
                   }}/>
-                {!isReadLaterView && browseScope !== "favorites" && <ToolbarAddMenu onSelect={setImportKind}/>}
+                {!isReadLaterView && browseScope !== "favorites" && <ToolbarAddMenu onSelect={setImportKind} onWindow={()=>{
+                  void readWindow(new Set(items.filter(i=>i.kind==="website").map(i=>i.canonicalUrl))).catch(()=>null).then(setWindowRows)
+                }}/>}
               </div>
             </div>
             {!batch.active && (
@@ -1219,6 +1224,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
       </div>
 
       </>)}
+      {windowRows!==undefined && <WindowDialog rows={windowRows} collections={collections} initial={activeCollection?.id} close={()=>setWindowRows(undefined)}/>}
       <ImportDialog kind={importKind} collectionName={activeCollection?.name} onClose={() => setImportKind(null)} onAdd={addItem} onBulkAdd={importItems} />
       <DataImportDialog isOpen={bookmarkImportOpen} onClose={() => setBookmarkImportOpen(false)} onImport={(urls, enrichMetadata) => importItems("website", urls, enrichMetadata)} />
       {contextMenu && contextItem ? <ContextMenu label={tf("{title} 操作菜单", { title: contextItem.title })} position={contextMenu} actions={contextActions} onClose={closeItemContextMenu} /> : null}

@@ -64,6 +64,29 @@ button, a { -webkit-tap-highlight-color: transparent; }
   --raised-rim: 0 0 0 .5px var(--raised-edge), inset 0 0 0 .5px var(--raised-edge);
   --raised-hover-drop: var(--raised-drop);
 }
+/* Light raised buttons stay close to the surface, including on hover. */
+:host([data-theme="light"]) .button-raised,
+html:not([data-theme="dark"]) .button-raised {
+  --raised-drop: var(--shadow-base-control-drop);
+  --raised-hover-drop: var(--raised-drop), 0 3px 6px -3px var(--color-border-elevated);
+}
+:host([data-theme="light"]) .button-raised:is(.button-raised-primary, .button-raised-danger),
+html:not([data-theme="dark"]) .button-raised:is(.button-raised-primary, .button-raised-danger) {
+  --raised-edge: color-mix(in display-p3, var(--raised-hover) 80%, var(--raised-fill));
+}
+/* Keep the light neutral rims finer than the brand and danger buttons. */
+:host([data-theme="light"]) .button-raised-contrast,
+html:not([data-theme="dark"]) .button-raised-contrast {
+  --raised-edge: color-mix(in display-p3, var(--color-border-raised-contrast) 80%, var(--raised-fill));
+  --raised-rim: inset 0 0 0 .8px var(--raised-edge),
+    inset 0 0 0 1.8px color-mix(in display-p3, var(--color-border-on-primary) 80%, transparent);
+}
+:host([data-theme="light"]) .button-raised-secondary,
+html:not([data-theme="dark"]) .button-raised-secondary {
+  --raised-edge: color-mix(in display-p3, var(--raised-secondary-outline) 80%, transparent);
+  --raised-inset: .4px;
+  --raised-rim: 0 0 0 .4px var(--raised-edge), inset 0 0 0 .4px var(--raised-edge);
+}
 .button-raised-secondary.button-md { padding-inline: 15px; }
 .button-raised-secondary:not([data-disabled])::before,
 .button-raised-secondary:not([data-disabled])::after {
@@ -77,12 +100,22 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .button-raised-secondary::before {
   box-shadow: inset 0 0 0 1px var(--raised-secondary-glint);
 }
+:host([data-theme="light"]) .button-raised-secondary::before,
 html:not([data-theme="dark"]) .button-raised-secondary::before { z-index: 1; }
+:host([data-theme="light"]) .button-raised-secondary:not([data-pressed])::before,
+html:not([data-theme="dark"]) .button-raised-secondary:not([data-pressed])::before { opacity: .7; }
 .button-raised-secondary::after {
   box-shadow: inset 0 0 5px 1px var(--raised-secondary-side), inset 0 0 2px var(--color-border-elevated);
 }
+:host([data-theme="light"]) .button-raised-secondary::after,
+html:not([data-theme="dark"]) .button-raised-secondary::after {
+  box-shadow: inset 0 0 7px 1px color-mix(in display-p3, var(--raised-secondary-side) 65%, transparent),
+    inset 0 0 2px var(--color-border-elevated);
+  opacity: .88;
+}
 html[data-theme="dark"] .button-raised-secondary::before {
-  mask-image: linear-gradient(black, rgb(0 0 0 / 55%) 24%, rgb(0 0 0 / 38%) 60%, transparent 95%);
+  z-index: 1;
+  mask-image: linear-gradient(rgb(0 0 0 / calc(18 / 28)), rgb(0 0 0 / calc(10 / 28)));
 }
 html[data-theme="dark"] .button-raised-secondary::after {
   box-shadow: inset 0 -1px 0 var(--raised-secondary-shade),
@@ -101,12 +134,17 @@ html[data-theme="dark"] .button-raised-secondary::after {
   opacity: .45;
   pointer-events: none;
 }
+:host([data-theme="light"]) .button-raised.button-raised-contrast:not([data-disabled], [data-pressed])::before,
+html:not([data-theme="dark"]) .button-raised.button-raised-contrast:not([data-disabled], [data-pressed])::before {
+  opacity: .36;
+}
 .button-raised:is([data-hovered], :hover, [aria-expanded="true"]):not(:disabled, [data-disabled], [data-pressed]) {
   background-color: var(--raised-hover);
   box-shadow: var(--raised-rim), var(--raised-hover-drop);
 }
+:host([data-theme="light"]) .button-raised-secondary:is([data-hovered], :hover),
 html:not([data-theme="dark"]) .button-raised-secondary:is([data-hovered], :hover) {
-  --raised-hover-drop: inset 0 0 0 1.5px var(--color-content-on-primary), var(--raised-drop);
+  --raised-hover-drop: inset 0 0 0 1.4px color-mix(in display-p3, var(--color-content-on-primary) 70%, transparent), var(--raised-drop);
 }
 html[data-theme="dark"] .button-raised-secondary {
   background-image: var(--raised-secondary-surface);
@@ -117,7 +155,7 @@ html[data-theme="dark"] .button-raised-secondary {
   --raised-hover: var(--raised-secondary-hover);
 }
 html[data-theme="dark"] .button-raised-contrast {
-  --raised-rim: inset 0 0 0 1px var(--raised-edge), inset 0 0 0 2px var(--raised-contrast-glint), inset 0 3px 3px var(--raised-contrast-shade);
+  --raised-rim: inset 0 0 0 1px var(--raised-edge), inset 0 0 0 2px color-mix(in display-p3, var(--raised-contrast-glint) 75%, transparent), inset 0 3px 3px var(--raised-contrast-shade);
   --raised-drop: 0 0 0 1px var(--color-border-raised-outline), var(--shadow-floating-drop);
   --raised-hover-drop: var(--raised-drop);
 }

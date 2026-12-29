@@ -1,9 +1,8 @@
 .privacy-access { font-size: var(--text-control); overflow-wrap: anywhere; }
 .privacy-access p { margin: 0; line-height: 1.5; }
 .privacy-access p:empty { display: none; }
-.privacy-empty span { font-size: var(--text-label); color: var(--color-content-tertiary); }
 .privacy-empty { display: grid; justify-items: center; gap: 8px; padding-block: 24px; }
-.privacy-grant { display: grid; grid-template-columns: auto minmax(0, 1fr) 208px; gap: 12px; align-items: center; }
+.privacy-grant { display: grid; grid-template-columns: auto minmax(0, 1fr) max-content; gap: 12px; align-items: center; }
 .detail-overlay.privacy-access-overlay { z-index: 61; }
 .privacy-modal .form-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
 .privacy-modal .form-dialog-header { flex: none; }
@@ -15,7 +14,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: var(--border-width-half) solid var(--color-border-subtle);
   color: var(--color-content-secondary);
   font-size: var(--text-control);
   line-height: 1.5;
@@ -37,3 +36,5 @@
   mask-repeat: no-repeat;
   mask-position: center;
 }
+.privacy-impact > svg { margin-top: 1px; }
+.privacy-impact-copy p:focus:not(:focus-visible) { outline: none; }

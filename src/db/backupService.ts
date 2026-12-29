@@ -3,12 +3,11 @@ import {
   BackupFileError,
   backupFilename,
   createArchive,
-  checkLimit,
   damaged,
   openArchive,
   type ImportedLibrary,
 } from "./backupArchive";
-import { db } from "./database";
+import { backupFile, joinArchive } from "./backupVolumes";
 import { librarySignature } from "./libraryUsage";
 import {
   applyPreferences,
@@ -17,31 +16,58 @@ import {
   updateBackupStatus,
 } from "@/src/lib/backupPreferences";
 
-export async function downloadBackup() {
-  let bytes = 0;
-  let files = 0;
-  await db.localFiles.orderBy("size").eachKey(size => {
-    bytes += Number(size);
-    checkLimit(bytes, ++files + 1);
-  });
-  const library = await readLibrary(undefined, false);
-  const signature = await librarySignature(library);
-  const file = await createArchive(library, await readPreferences());
+export const fullScope = { images: true, text: true, digests: true, preferences: true, collections: true };
+export type Scope = import("./backupArchive").BackupScope;
+export function applyScope(library: Awaited<ReturnType<typeof readLibrary>>, scope: Scope) {
+  if (!scope.collections) {
+    library.collections = [];
+    library.collectionMemberships = [];
+  }
+  if (!scope.digests) library.digests = [];
+  if (!scope.text) {
+    library.snapshots = [];
+    library.tasks = library.tasks.filter((task) => task.type !== "capture");
+    for (const item of library.savedItems) {
+      delete item.snapshotId;
+      item.snapshotStatus = "partial";
+    }
+  }
+  if (!scope.images) {
+    for (const item of library.savedItems) delete item.pageShot;
+    for (const digest of library.digests) delete digest.generatedCover;
+    for (const item of [...library.savedItems, ...library.digests.flatMap((d) => [...d.entries, ...d.retrospective])]) {
+      const { background, foreground, label, motif } = item.cover;
+      item.cover = { background, foreground, label, motif };
+      delete item.siteIcon;
+    }
+  }
+  return library;
+}
+export async function downloadBackup(scope = fullScope, password = "") {
+  const library = applyScope(await readLibrary(undefined, false, scope), scope);
+  const complete = Object.values(scope).every(Boolean);
+  const signature = complete ? await librarySignature(library) : undefined;
+  const archive = await createArchive(library, scope.preferences ? await readPreferences() : {}, true, scope);
+  const file = await backupFile(archive, password);
+  const name = backupFilename(new Date());
+  downloadFile(file, password ? name.replace(/\.zip$/, ".wsp") : name);
+  if (complete)
+    await updateBackupStatus({ last: Date.now(), captured: library.exportedAt, signature }).catch(() => {
+      throw new BackupFileError("已发起下载，但未能更新备份时间。");
+    });
+}
+function downloadFile(file: Blob, name: string) {
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   try {
     link.href = url;
-    link.download = backupFilename(new Date());
+    link.download = name;
     document.body.append(link);
     link.click();
   } finally {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  // Use the snapshot boundary for the counter even if writing the ZIP took time.
-  await updateBackupStatus({ last: Date.now(), captured: library.exportedAt, signature }).catch(() => {
-    throw new BackupFileError("已发起下载，但未能更新备份时间。");
-  });
 }
 
 export async function previewBackup(data: ImportedLibrary) {
@@ -60,10 +86,18 @@ export async function previewBackup(data: ImportedLibrary) {
   return { data, plan, covers, importSettings, unchanged: !changes && !importSettings };
 }
 
-export async function inspectFile(file: File) {
+export function backupFileInfo(files: File[]) {
+  const first = files[0]!.name;
+  const name = files.length > 1 ? first.replace(/-\d+-of-\d+\.wsp$/i, "") : first;
+  return { name, fileCount: files.length, size: files.reduce((sum, part) => sum + part.size, 0) };
+}
+
+export async function inspectFile(input: File | File[], password = "") {
   try {
-    const preview = await previewBackup(await openArchive(file));
-    return { ...preview, name: file.name, size: file.size };
+    const files = Array.isArray(input) ? input : [input];
+    const { file } = await joinArchive(files, password);
+    const preview = await previewBackup(await openArchive(file, true));
+    return { ...preview, ...backupFileInfo(files) };
   } catch (error) {
     if (error instanceof BackupFileError) throw error;
     throw new BackupFileError(damaged);

@@ -7,6 +7,7 @@ import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { ChevronRightIcon, ExternalLinkIcon, InfoCircleIcon, WarningIcon, ShieldIcon } from "@/src/components/ui/icons";
 import { ProviderMark } from "./ProviderMark";
 import { Dialog, FormDialogHeader, Modal, ModalOverlay } from "@/src/components/ui/Modal";
+import { useToast } from "@/src/components/ui/Toast";
 import { Switch } from "@/src/components/ui/Switch";
 import { getAppLanguageSnapshot } from "@/src/i18n/language";
 import { t, tf } from "@/src/i18n/ui";
@@ -62,6 +63,7 @@ function SearchHistorySettings() {
 function AccessDialog({ access, error, close, refresh }: {
   access?: Access; error: boolean; close: () => void; refresh: () => void;
 }) {
+  const { showToast } = useToast();
   const [selected, select] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [message, notify] = useState("");
@@ -84,20 +86,21 @@ function AccessDialog({ access, error, close, refresh }: {
     setBusy(false);
     if (result === "removed") {
       select(undefined);
+      showToast(tf("已撤销 {domain} 的访问权限", { domain: origin.replace(/\/\*$/, "") }), { tone: "success" });
       notify(aiSelected ? aiRestore : siteRestore);
       refresh();
     } else notify(result === "busy" ? t("有任务正在使用权限，请稍后重试。") : t("撤销失败，请重试。"));
   }
 
-  const aiSelected = selected && (inferProvider(selected) !== "custom" || selected === access?.aiOrigin);
-  const aiRestore = t("在「AI 整理」中启用收藏整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
-  const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全，并在浏览器中允许访问。");
+  const aiSelected = selected === access?.aiOrigin && !!selected;
+  const aiRestore = t("在「AI 整理」或「内容简报」中重新开启 AI 并保存。浏览器可能会直接恢复此前的授权。");
+  const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全。如浏览器询问，请允许访问。");
   const aiWarning = t("AI 整理和简报将停止使用此服务。密钥、设置和收藏会保留，已发送的数据无法撤回。");
   const siteWarning = t("Wispora 将停止从这个网站获取标题和封面。已有收藏不受影响。");
   const restoredHint = message === aiRestore || message === siteRestore;
   const ImpactIcon = selected ? WarningIcon : InfoCircleIcon;
   const temporaryNote = (access?.temporary ? tf("正在临时访问 {count} 个网站。", { count: access.temporary }) : "")
-    + t("补全收藏信息时申请的临时授权会在任务结束后自动撤销。");
+    + t("临时授权会在任务结束后自动释放，无需手动撤销。");
 
   return <ModalOverlay className="detail-overlay privacy-access-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy}
     onOpenChange={open => { if (!open && !busy) close(); }}>
@@ -108,17 +111,17 @@ function AccessDialog({ access, error, close, refresh }: {
         <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body privacy-access" }}>
           {error ? <Button onPress={refresh}>{t("读取授权失败，点击重试")}</Button> : !access ? <p>{t("正在读取…")}</p>
             : access.origins.length === 0 ? <div className="privacy-empty"><ShieldIcon size={32} />
-              <p>{t("暂无授权记录")}</p><span>{t("当前没有可管理的授权。")}</span></div>
+              <p>{t("暂无服务或网站授权")}</p></div>
             : access.origins.map(origin => {
               const id = inferProvider(origin);
               const provider = id === "custom" ? undefined : aiProviderPresets[id];
-              const ai = !!provider || origin === access.aiOrigin;
+              const ai = origin === access.aiOrigin;
               const expanded = selected === origin;
               const domain = origin.replace(/\/\*$/, "");
               return <div key={origin} className="privacy-grant">
-                <ProviderMark provider={provider?.id} ai={ai} />
-                <div className="settings-card-row-copy"><strong>{provider ? t(provider.label) : domain}</strong>
-                  <span>{ai ? t("AI 服务访问") : t("网站访问")}{provider && <> · {domain}</>}</span></div>
+                <ProviderMark provider={ai ? provider?.id : undefined} ai={ai} />
+                <div className="settings-card-row-copy"><strong>{ai ? (provider ? t(provider.label) : t("AI 服务访问")) : t("网站访问")}</strong>
+                  <span>{domain}</span></div>
                 <div className="privacy-actions">
                   <Button size="sm" variant={expanded ? "quiet" : "dangerGhost"}
                     isDisabled={busy || (!!selected && !expanded)} aria-expanded={expanded}
@@ -140,7 +143,7 @@ function AccessDialog({ access, error, close, refresh }: {
             {[temporaryNote, aiWarning, siteWarning, aiRestore, siteRestore].map(note =>
               <span key={note} aria-hidden="true">{note}</span>)}
             <p id="access-impact" tabIndex={-1} ref={status} role="status">
-              <strong>{restoredHint ? t("已撤销授权，如何重新授权？") : selected
+              <strong>{restoredHint ? t("如何重新授权？") : selected
                 ? (aiSelected ? t("撤销 AI 服务访问的影响") : t("撤销网站访问的影响"))
                 : message ? t("授权状态") : t("临时网站访问")}</strong>
               {message || (selected ? aiSelected ? aiWarning : siteWarning : temporaryNote)}
@@ -188,13 +191,15 @@ export function PrivacySettings() {
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("权限管理", "settingsSection")} />
       <SettingsCard>
-        <SettingsRow title={t("服务与网站授权")} description={t("授权后，Wispora 可以调用 AI 整理收藏，或从网站获取标题和封面。撤销后，对应功能会暂停，已有收藏不受影响。")}
-          control={<Button variant="muted" size="sm" aria-label={t("服务与网站授权")} onPress={() => setOpen(true)}>
-            {error ? t("重试") : !access ? t("正在读取…") : access.origins.length ? tf("{count} 个", { count: access.origins.length }) : t("暂无授权")}
-            <ChevronRightIcon size={16} /></Button>} />
-        <SettingsRow title={t("浏览器权限")} description={t("查看 Wispora 使用的浏览器权限。")}
+        <SettingsRow title={t("服务与网站授权")} description={t("撤销后会暂停对应的 AI 服务或网站访问，已有收藏不受影响。")}
+          control={<Button variant="muted" size="sm" onPress={() => setOpen(true)}>
+            {error ? t("重试") : !access ? t("正在读取…") : access.origins.length ? tf("管理授权 · {count}", { count: access.origins.length }) : t("管理授权")}
+            <ChevronRightIcon size={16} aria-hidden="true" /></Button>} />
+        <SettingsRow title={t("临时网站访问")} description={t("补全网页信息、刷新关注源或获取长截图时按需申请，任务结束后释放临时权限。")} />
+        <SettingsRow title={t("标签页与分组")} description={t("批量收藏时读取当前窗口的标签页和分组，打开灵感集时可恢复分组。操作结束后释放临时权限。")} />
+        <SettingsRow title={t("浏览器权限")} description={t("在扩展详情中查看存储、定时任务等基础权限。")}
           control={<Button size="sm" variant="muted" onPress={() => void openExtensionDetails().catch(() => setManual(true))}>
-            {t("查看")} <ExternalLinkIcon size={16} /></Button>}>
+            {t("查看")} <ExternalLinkIcon size={16} aria-hidden="true" /></Button>}>
           {manual && <p role="status">{t("请打开浏览器的扩展程序管理页面，选择 Wispora → 详情。")}</p>}
         </SettingsRow>
       </SettingsCard>

@@ -197,7 +197,8 @@ export async function generateDigest(confirmation: string, load: () => Promise<L
     }
   }
   let generatedCover: string | undefined;
-  if (options.generation === "ai") {
+  // Scheduled issues always use saved covers, including schedules with an old image grant.
+  if (!scheduled && options.generation === "ai") {
     const current = await refresh();
     if (!current) return null;
     generatedCover = await generateCover(current, options, result.title).catch(() => undefined);

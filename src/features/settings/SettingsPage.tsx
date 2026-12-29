@@ -1,7 +1,7 @@
 import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import { getButtonStyle, setButtonStyle, subscribeButtonStyle, type ButtonStyle } from "@/src/lib/buttonPreference";
 import { PrivacySettings } from "./PrivacySettings";
-import { AiPreferences, AiTasks } from "./AiPreferences";
+import { AiPreferences, AiTasks, OrganizationExample } from "./AiPreferences";
 import { validatePreferences, defaultPreferences } from "@/src/ai/preferences";
 import { appearanceChoices, saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { GeneralSettings } from "./GeneralSettings";
@@ -29,7 +29,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { watchAiRevocations, isLocalProvider, validateEndpoint, canReuseAiKey, endpointPermissionPattern, defaultAiSettings } from "@/src/ai/config";
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { TransferSettings } from "./TransferSettings";
-import type { AiSettings, AiSettingsView, PageAnalysis, ApiKeyStorage } from "@/src/ai/types";
+import type { AiSettings, AiSettingsView, ApiKeyStorage } from "@/src/ai/types";
 import { AiModelSelect } from "@/src/components/ai/AiModelSelect";
 import { AiProviderPicker } from "@/src/components/ai/AiProviderPicker";
 import { aiProviderPresets } from "@/src/ai/presets";
@@ -41,7 +41,7 @@ import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Field, Input } from "@/src/components/ui/Field";
 import { BackupSettings, DataSettings } from "./BackupSettings";
-import { CompactSearchField } from "@/src/components/ui/SearchField";
+
 import { RadioGroup } from "@/src/components/ui/RadioGroup";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { Switch } from "@/src/components/ui/Switch";
@@ -50,7 +50,7 @@ import { inspirationRepository, type DeletedSavedItem } from "@/src/db/repositor
 import { getThemePreferenceSnapshot, setThemePreference, subscribeThemePreference, type ThemePreference } from "@/src/lib/themePreferences";
 import { t, tf } from "@/src/i18n/ui";
 import { formatUiDate } from "@/src/i18n/date";
-import { SettingsHeader, SettingsSectionHeading, SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
+import { SettingsListHeader, SettingsActions, SettingsReveal, SettingsHeader, SettingsSectionHeading, SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
 import { DigestSettings } from "@/src/features/digest/DigestSettings";
 
 import { LegacyViewMigration } from "./LegacyViewMigration";
@@ -88,12 +88,7 @@ function TagsSettings() {
   return <><div className="settings-form">
     <SettingsHeader title={t("管理标签", "settingsNav")} />
     <section className="settings-form-section">
-      <div className="settings-section-heading-row">
-        <SettingsSectionHeading title={t("全部标签")} description={t("改名后与其他标签同名时，两个标签会自动合并。")} />
-        <div className="settings-section-heading-action">
-          <CompactSearchField aria-label={t("搜索标签")} value={query} onChange={setQuery} placeholder={t("搜索标签")} clearLabel={t("清除标签搜索")} />
-        </div>
-      </div>
+      <SettingsListHeader title={t("全部标签")} description={t("改名后与其他标签同名时，两个标签会自动合并。")} query={query} onSearch={setQuery} placeholder={t("搜索标签")}/>
       <SettingsCard className="tag-settings-list">
         {visibleTags.length ? visibleTags.map((tag) => <div className="settings-list-row" key={tag.id}>
           {editingId === tag.id ? <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void save(tag.id); if (event.key === "Escape") setEditingId(undefined); }} aria-label={tf("重命名 {name}", { name: tag.name })} /> : <div><strong>{tag.name}</strong><span>{tag.usageCount}{t(" 个收藏项")}</span></div>}
@@ -143,7 +138,13 @@ function AiSettings({ providers }: { providers: boolean }) {
         if (!local && !apiKey.trim() && !hasApiKey) throw new Error("请填写 API Key。");
       }
       const view = await withRequestedHostPermissions(settings.enabled ? [endpointPermissionPattern(settings.endpoint)] : [], (granted) => {
-        if (settings.enabled && !granted) throw new Error("请允许访问服务商的域名，以便发送 AI 请求。");
+        if (settings.enabled && !granted) {
+          if (!savedSettings?.enabled) {
+            setSettings(current => ({ ...current, enabled: false }));
+            throw new Error("未获得服务访问权限，自动整理未开启。");
+          }
+          throw new Error("请允许访问服务商的域名，以便发送 AI 请求。");
+        }
         return sendExtensionMessage<AiSettingsView>({ type: "ai:config:save", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
       });
       setSettings(view); setSavedSettings(view); setDraftKey(undefined); setState("saved");
@@ -158,13 +159,7 @@ function AiSettings({ providers }: { providers: boolean }) {
       setState("ready");
     }
   };
-  const preview = () => {
-    validateEndpoint(settings);
-    return withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], (granted) => {
-      if (!granted) throw new Error("请允许访问服务商的域名，以便发送 AI 请求。");
-      return sendExtensionMessage<PageAnalysis>({ type: "ai:preview", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
-    });
-  };
+  const [example,setExample]=useState(false)
   const retryFailed = async (itemId?: string) => {
     setError("");
     try { await sendExtensionMessage(itemId ? { type: "ai:retry", itemId } : { type: "ai:retry-failed" }); }
@@ -197,8 +192,16 @@ function AiSettings({ providers }: { providers: boolean }) {
     {error ? <p className="form-error" role="alert">{error}</p> : <p role="status">{t("正在读取…")}</p>}
   </div>;
 
+  const saveButton = (
+    <Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>
+      {state === "saving" ? t("保存中…") : t("保存设置")}
+    </Button>
+  );
   return <div className="settings-form">
-    <SettingsHeader title={title} action={<Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>{state === "saving" ? t("保存中…") : t("保存设置")}</Button>} />
+    <SettingsHeader title={title} action={providers ? saveButton : (
+      <SettingsActions onPreview={() => setExample(true)}>{saveButton}</SettingsActions>
+    )} />
+    {example && <OrganizationExample settings={settings} close={() => setExample(false)} />}
     {providers ? (
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("服务与模型", "settingsSection")} description={description} />
@@ -221,14 +224,11 @@ function AiSettings({ providers }: { providers: boolean }) {
     </section>
     ) : <>
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("整理收藏")} description={description} />
-      <SettingsCard><Switch className="settings-option-switch" label={t("启用 AI 整理")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
+      <SettingsSectionHeading title={t("启用 AI 整理")} description={!local&&!hasApiKey?description:undefined} />
+      <SettingsCard><Switch className="settings-option-switch" label={t("启用自动整理")} description={t("关闭后，已有描述和标签会保留，收藏、编辑和搜索仍可正常使用。")} isSelected={settings.enabled} onChange={(enabled) => setSettings((current) => ({ ...current, enabled }))} /></SettingsCard>
     </section>
-    <AiPreferences settings={settings} change={(preferences) => setSettings((current) => ({ ...current, preferences }))} preview={preview} />
-    <section className="settings-form-section">
-      <SettingsSectionHeading title={t("整理任务")} />
-      <AiTasks saved={savedSettings} retry={retryFailed} />
-    </section>
+    <SettingsReveal>{settings.enabled&&<AiPreferences settings={settings} change={(preferences)=>setSettings(current=>({...current,preferences}))}/>}</SettingsReveal>
+    <AiTasks saved={savedSettings} retry={retryFailed}/>
     </>}
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     {state === "saved" ? <p className="form-success" role="status">{t("AI 设置已保存")}</p> : null}
@@ -452,7 +452,7 @@ export function SettingsPage({ initialSection = "appearance" }: { initialSection
   }));
   const selectedSection = availableSections.some((group) => group.items.some(({ id }) => id === section)) ? section : "appearance";
 
-  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("providers")} items={items} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <TransferSettings items={items} /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" || selectedSection === "providers" ? <AiSettings key={selectedSection} providers={selectedSection === "providers"} /> : selectedSection === "data" ? <DataSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
+  const sectionContent = selectedSection === "privacy" ? <PrivacySettings /> : selectedSection === "general" ? <GeneralSettings /> : selectedSection === "digest" ? <DigestSettings onAi={()=>setSection("providers")} loadAi={()=>sendExtensionMessage<AiSettingsView>({type:"ai:config:get"})} /> : selectedSection === "bookmarks" ? <TransferSettings items={items} /> : selectedSection === "tags" ? <TagsSettings /> : selectedSection === "ai" || selectedSection === "providers" ? <AiSettings key={selectedSection} providers={selectedSection === "providers"} /> : selectedSection === "data" ? <DataSettings /> : selectedSection === "backup" ? <BackupSettings /> : selectedSection === "archive" ? <ArchiveSettings /> : selectedSection === "legacy-views" ? <LegacyViewMigration views={legacyViews} items={items} /> : selectedSection === "changelog" ? <ChangelogSettings /> : selectedSection === "about" ? <AboutSettings onChangelog={() => setSection("changelog")} /> : <AppearanceSettings />;
 
   return <AppShell
     items={items}

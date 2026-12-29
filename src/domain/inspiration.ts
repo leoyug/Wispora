@@ -142,6 +142,7 @@ export interface InspirationCollection {
 
 /** One saved item appears at most once in a collection, and may belong to many collections. */
 export interface CollectionMembership {
+  tab?: import("@/src/lib/windowTabs").SavedTab;
   position?: number;
   id: string;
   collectionId: string;
