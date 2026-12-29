@@ -1,8 +1,10 @@
+import { ImageNavigation } from "../settings/ImageNavigation";
+import { createPortal } from "react-dom";
 import { DigestItemDetail } from "./DigestItemDetail";
 import { OverlayScrollbar } from "@/src/components/ui/OverlayScrollbar";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { prefersReducedMotion } from "@/src/lib/reducedMotion";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/src/components/brand/BrandLogo";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Moon, Sun } from "kubai-icons-react/line";
 import { Button, CloseButton } from "@/src/components/ui/Button";
@@ -133,6 +135,8 @@ export type EditionProps = {
   cover?: React.ReactNode;
   coverSource?: { id: string; name: string };
   onBack?: () => void;
+  backLabel?: string;
+  covered?: boolean;
   title: string;
   issue: string;
   intro: string;
@@ -162,6 +166,17 @@ export function EditionReader(props: EditionProps) {
     onBack,
   } = props;
   const [overlay, setOverlay] = useState<Overlay>();
+  const navigation = useContext(ImageNavigation);
+  const host = navigation?.digestId ? navigation.host : null;
+  const trigger = useRef<HTMLElement | null>(null);
+  function open(value: Overlay) {
+    trigger.current = document.activeElement as HTMLElement;
+    setOverlay(value);
+  }
+  function close() {
+    setOverlay(undefined);
+    if (host) requestAnimationFrame(() => trigger.current?.focus({preventScroll:true}));
+  }
   const viewport = useRef<HTMLElement>(null);
   // A source may be archived or deleted in another tab while its snapshot is open.
   const selected =
@@ -170,17 +185,18 @@ export function EditionReader(props: EditionProps) {
         related.find((item) => item.id === overlay.entry.id))
       : undefined;
   const lightbox = selected?.sourceState === "active" ? (
-    <DigestItemDetail key={selected.id} id={selected.id} close={() => setOverlay(undefined)} />
+    <DigestItemDetail key={selected.id} id={selected.id} settingsHost={host} close={close} />
   ) : overlay && (
     <Lightbox
       overlay={selected ? { kind: "detail", entry: selected } : overlay}
-      close={() => setOverlay(undefined)}
+      embedded={!!host}
+      close={close}
     />
   );
   if (!import.meta.env.DEV || !props.legacy)
     return (
-      <DigestPaper {...props} viewport={viewport} open={setOverlay} theme={<ThemeButton />}>
-        {lightbox}
+      <DigestPaper {...props} covered={!!host && !!overlay} viewport={viewport} open={open} theme={<ThemeButton />}>
+        {host ? createPortal(lightbox, host) : lightbox}
       </DigestPaper>
     );
   let number = offset;
@@ -283,7 +299,7 @@ export function EditionReader(props: EditionProps) {
     </div>
   );
 }
-function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
+function Lightbox({ overlay, close, embedded }: { overlay: Overlay; close: () => void; embedded?: boolean }) {
   const image = useRef<HTMLElement | null>(null);
   const cover = overlay.kind === "photo" && overlay.cover;
   const detailShot = useRef<HTMLButtonElement>(null);
@@ -340,17 +356,7 @@ function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
       origin.style.visibility = "";
     };
   }, [origin]);
-  return (
-    <ModalOverlay
-      className={"press-overlay" + (zoom ? " zoom" : "")}
-      isOpen
-      isDismissable
-      onOpenChange={(value) => {
-        if (!value) dismiss();
-      }}
-    >
-      <Modal>
-        <Dialog aria-label={entry.name}>
+  const content = <>
           {zoom && entry && (
             <button autoFocus onClick={dismiss} aria-label={t("关闭")}>
               {cover ? (
@@ -412,6 +418,28 @@ function Lightbox({ overlay, close }: { overlay: Overlay; close: () => void }) {
               )}{" "}
             </ScrollArea>
           )}
+  </>;
+  if (embedded) return (
+    <div className={"press-overlay" + (zoom ? " zoom" : "")}
+      tabIndex={-1} aria-label={entry.name}
+      ref={node=>{if (node && !node.contains(document.activeElement)) node.focus({preventScroll:true});}}
+      onClick={e=>{if (e.target === e.currentTarget) dismiss();}}
+      onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();e.preventDefault();dismiss();}}}>
+      {content}
+    </div>
+  );
+  return (
+    <ModalOverlay
+      className={"press-overlay" + (zoom ? " zoom" : "")}
+      isOpen
+      isDismissable
+      onOpenChange={(value) => {
+        if (!value) dismiss();
+      }}
+    >
+      <Modal>
+        <Dialog aria-label={entry.name}>
+          {content}
         </Dialog>
       </Modal>
     </ModalOverlay>

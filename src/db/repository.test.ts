@@ -593,7 +593,7 @@ describe("InspirationRepository", () => {
       title: "Edited title", description: "Edited description", tags: ["设计", "#前端", "设计"], coverBlob,
     });
 
-    const item = await database.savedItems.get(created.item.id);
+    const item = await repository.getSavedItem(created.item.id);
     const tags = await database.tags.toArray();
     expect(item).toMatchObject({ title: "Edited title", description: "Edited description", descriptionSource: "user" });
     expect(item?.cover).toMatchObject({ blob: coverBlob, isUserSelected: true });

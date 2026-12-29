@@ -11,11 +11,11 @@ import { t } from "@/src/i18n/ui";
 import { EditionReader } from "./EditionReader";
 import { readingGroups, digestStats, localStory } from "./editionView";
 
-export function DigestReaderPage({ id }: { id: string }) {
+export function DigestReaderPage({ id, onBack }: { id: string; onBack?: () => void }) {
   const data = useLiveQuery(async () => {
     const digest = await digestRepository.get(id);
     if (!digest) return null;
-    const list = await digestRepository.list();
+    const list = await digestRepository.summaries();
     const available = await digestRepository.availableSources([...digest.entries, ...digest.retrospective]);
     return { digest, list, available };
   }, [id]);
@@ -25,9 +25,9 @@ export function DigestReaderPage({ id }: { id: string }) {
   if (!data || data.digest.id !== id)
     return (
       <main className="digest-reader">
-        <a href="#digests" className="button button-ghost">
+        <a href="#digests" onClick={onBack ? e=>{e.preventDefault();onBack()} : undefined} className="button button-ghost">
           <ArrowLeftIcon size={18} />
-          {t("返回内容简报")}
+          {t(onBack ? "返回图片预览" : "返回内容简报")}
         </a>
         {data === null ? (
           <EmptyState
@@ -49,6 +49,8 @@ export function DigestReaderPage({ id }: { id: string }) {
     <ProductCover key={id} digest={digest} number={numbers.get(id)!}>
       {(cover, source) => (
         <EditionReader
+          onBack={onBack}
+          backLabel={onBack ? t("返回图片预览") : undefined}
           periodEnd={digest.periodEnd}
           cover={cover}
           coverSource={
@@ -69,7 +71,7 @@ export function DigestReaderPage({ id }: { id: string }) {
           daily={digest.kind === "daily"}
           positionKey={"digest.position." + id}
           offset={list.length - index}
-          neighbors={[list[index + 1], list[index - 1]].map(
+          neighbors={onBack ? [] : [list[index + 1], list[index - 1]].map(
             (n) =>
               n && { issue: issueLabel(n.kind, numbers.get(n.id)!), title: issueTitle(n), href: "#digest/" + n.id },
           )}

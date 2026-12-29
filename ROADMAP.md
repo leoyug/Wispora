@@ -6,7 +6,7 @@
 
 > 2026-12-29 · 工作台体验优化已验收定版，见[发布验收记录](docs/release-0.8.10.md)。
 
-> 当前版本 [0.8.10](https://github.com/leoyug/Wispora/releases/tag/wispora-v0.8.10) · GitHub Releases 正式分发
+> 当前公开发行版 [0.8.10](https://github.com/leoyug/Wispora/releases/tag/wispora-v0.8.10) · GitHub Releases 正式分发
 
 > [隐私与权限验收](docs/privacy-acceptance-0.8.9.md)已覆盖 Chrome 和 Edge 的授权撤销、升级与恢复。隐私政策随扩展提供。
 
@@ -85,7 +85,7 @@ V1 的目标不是堆积功能，而是打通一个可靠的本地闭环：
 
 ## 4. 版本路线图
 
-下一版为 0.8.11 本地存储优化与文件管理，按[版本总览](WISPORA-NEXT.md#版本总览)逐版验收。官网和 Chrome 商店独立推进，不占产品版本号。
+0.8.11 本地存储优化与文件管理已通过大库、Chrome 与 Edge 解压版升级、重截授权和备份恢复验收，前端已验收，版本已定版。见[实测记录](docs/performance-0.8.11.md)。后续按[版本总览](WISPORA-NEXT.md#版本总览)逐版验收。官网和 Chrome 商店独立推进，不占产品版本号。
 
 ### 0.8.4 之后的交付顺序
 

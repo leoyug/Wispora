@@ -60,7 +60,10 @@ describe("local backup", () => {
     expect(second).toMatchObject({ added: 0, skipped: 1, views: 0 });
     expect((await target.savedItems.get(existing.item.id))?.title).toBe("Keep me");
     expect((await target.snapshots.where("itemId").equals(existing.item.id).first())?.cleanText).toBe("Keep");
-    const restored = await target.savedItems.where("canonicalUrl").equals("https://example.com/page").first();
+    const stored = await target.savedItems.where("canonicalUrl").equals("https://example.com/page").first();
+    expect(stored?.cover.blob).toBeUndefined();
+    expect(stored?.localCover?.id).toHaveLength(64);
+    const restored = await targetRepository.getSavedItem(stored!.id);
     expect(restored?.cover).toMatchObject({ source: "screenshot", ogImage: "https://example.com/og.jpg" });
     expect(restored?.cover.blob).toBeInstanceOf(Blob);
     expect(await restored?.cover.blob?.text()).toBe("image-bytes");
@@ -169,7 +172,7 @@ describe("digest backup", () => {
     expect(exported.digests?.[0]?.entries[0]?.cover.blob).toMatch(/^data:image\/png;base64,/);
     const target = makeDatabase();
     await restoreBackup(exported, target);
-    const restored = await target.digests.get(digest.id);
+    const restored = await new DigestRepository(target).get(digest.id);
     expect(restored?.editorial).toEqual(editorial);
     expect(restored?.generatedCover).toBe(generatedCover);
     expect(restored?.readAt).toBeTypeOf("number");

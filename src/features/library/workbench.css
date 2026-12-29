@@ -1162,18 +1162,26 @@ body:has(.settings-backdrop) .scroll-rail:not(.settings-dialog *) {
   display: grid;
   place-items: center;
   background: var(--color-background-overlay);
-  backdrop-filter: blur(6px);
+  isolation: isolate;
+}
+/* Keep the settings panel opaque and independent of the workbench's blur layer. */
+.settings-backdrop.t-modal-overlay,
+.settings-backdrop .settings-modal.t-modal {
+  animation: none;
+}
+body:has(.settings-backdrop) .app-shell.library-shell {
+  filter: blur(6px);
 }
 .settings-modal {
   width: min(1030px, 94vw);
   height: min(760px, 90dvh);
   background: var(--color-background-surface);
   border-radius: var(--radius-window);
-  overflow: hidden;
+  overflow: clip;
   box-shadow: var(--shadow-window);
 }
-html[data-theme="dark"] .settings-backdrop {
-  backdrop-filter: brightness(0.55) blur(6px);
+html[data-theme="dark"] body:has(.settings-backdrop) .app-shell.library-shell {
+  filter: brightness(0.55) blur(6px);
 }
 html[data-theme="dark"] .settings-modal {
   box-shadow: 0 0 0 var(--border-width-one) var(--color-border-default), var(--shadow-window);
@@ -1204,6 +1212,7 @@ html[data-theme="dark"] .settings-modal {
 .settings-dialog .main-content {
   scroll-padding-top: 84px;
 }
+.settings-dialog .sidebar .nav-item:focus-visible { outline-offset: -2px; }
 .settings-dialog .sidebar {
   padding: 0 16px 12px;
 }
@@ -1586,7 +1595,16 @@ html:has(.app-shell) {
   }
 }
 
-/* Library navigation. Settings retains its own compact layout. */
+:is(.library-shell, .settings-dialog) .sidebar-navigation .nav-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 0 0 8px;
+  font-size: var(--text-control);
+}
+
+/* Library navigation. */
 .library-shell {
   & > .sidebar {
     container-type: inline-size;
@@ -1619,16 +1637,8 @@ html:has(.app-shell) {
     background: var(--color-background-navigation-selected);
   }
   & .sidebar-navigation-wrap { display: block; }
-  & .sidebar-navigation { scroll-padding-bottom: 28px; gap: 20px; grid-template-columns: minmax(0,1fr); overflow-x: hidden; }
+  & .sidebar-navigation { gap: 20px; grid-template-columns: minmax(0,1fr); overflow-x: hidden; }
   & .sidebar-navigation section { grid-template-columns: minmax(0,1fr); }
-  & .sidebar-navigation .nav-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 30px;
-    padding: 0 0 0 8px;
-    font-size: var(--text-control);
-  }
   & .nav-item {
     grid-template-columns: 20px minmax(0,1fr) auto;
     justify-items: stretch;
@@ -1640,14 +1650,16 @@ html:has(.app-shell) {
   & .nav-item-label { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   & .nav-count { min-width: 14px; text-align: center; }
   & .nav-status-dot { position: static; margin-inline-end: 4px; }
-  /* Only the gradient should form a backdrop root, so it can blur the rows behind it. */
+  /* Fade only the scrolling rows, leaving the footer and scrollbar sharp. */
   & .sidebar-bottom { display: grid; border: 0; padding-top: 8px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  & .sidebar-bottom::before {
-    opacity: 0;
-    mask-image: linear-gradient(transparent, black);
-    transition: opacity 140ms var(--ease-out);
+  & .sidebar-bottom::before { content: none; }
+  & .sidebar-navigation {
+    padding-bottom: 32px;
+    scroll-padding-bottom: 32px;
   }
-  & .sidebar-navigation-wrap:has(.sidebar-navigation[data-more-below]) + .sidebar-bottom::before { opacity: 1; }
+  & .sidebar-navigation[data-more-below] {
+    mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 15%) 8px, rgb(0 0 0 / 85%) 24px, black 32px);
+  }
   & .rail-fold.button {
     min-height: 28px;
     height: 28px;
@@ -1917,3 +1929,11 @@ html:has(.app-shell) {
 @container (max-width: 430px) {
   .library-shell .toolbar-right .compact-search .search-trigger-shortcut { display: none; }
 }
+.settings-base, .settings-layer {display:contents;}
+.settings-base[inert], .image-browser[inert] {visibility:hidden;}
+.settings-modal:has(.settings-item-detail) {
+  overflow:visible;
+  background:none;
+  box-shadow:none;
+}
+.settings-item-detail {position:fixed;inset:0;z-index:40;}

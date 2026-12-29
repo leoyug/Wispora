@@ -1,3 +1,5 @@
+import { ImageNavigation } from "../settings/ImageNavigation";
+import { useResultBatch } from "./useResultBatch";
 import {useLayoutPreferences} from "./useLayoutPreferences"
 import {CompactSearch, SidebarToggle, SidebarSearch} from "@/src/components/layout/AppShell"
 import {WorkbenchFilters} from "./WorkbenchFilters"
@@ -34,7 +36,7 @@ import {
   TrashIcon,
 } from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
-import { memo, useLayoutEffect, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useContext, useLayoutEffect, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { withRequestedHostPermissions } from "@/src/ai/hostPermissions";
 import { capturePermissionPattern, importSavedUrls, joinedImportTarget } from "@/src/features/import/importSavedUrls";
@@ -254,6 +256,8 @@ function FilterCount({ total }: { total: number }) {
 }
 
 export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings }: { onOpenSettings?:()=>void; digests?: ReactNode; digestCount?: number; hasNewDigest?: boolean }) {
+  const imageNav = useContext(ImageNavigation);
+  const imageItem = imageNav?.itemId;
   const libraryPanelActive = Boolean(digests);
   const searchRoute = useSearchPage();
   const resultPage = searchRoute.page;
@@ -263,16 +267,6 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const { showToast, showUndoToast } = useToast();
   const prefs = useGeneralPreferences();
   const initialState = useMemo(readInitialState, []);
-  const liveItems = useLiveQuery(() => inspirationRepository.listLibraryItems(), []);
-  const liveTags = useLiveQuery(() => inspirationRepository.listTags(), []);
-  const liveCollections = useLiveQuery(() => inspirationRepository.listCollections(), []);
-  const liveMemberships = useLiveQuery(() => inspirationRepository.listMemberships(), []);
-  // Opening a detail only changes recency. Keep the wall and the search index
-  // stable, but use the current records when ranking recently opened results.
-  const stableLibrary = useMemo(createLibraryProjection, []);
-  const items = useMemo(() => stableLibrary(liveItems ?? emptyItems), [stableLibrary, liveItems]);
-  const collections = liveCollections ?? [];
-  const memberships = liveMemberships ?? [];
   const startsInCollection = initialState.place.kind === "collection";
   const [activeScope, setActiveScope] = useState<LibraryScope>(startsInCollection ? "all" : initialState.scope);
   const [place, setPlace] = useState<LibraryPlace>(initialState.place);
@@ -310,6 +304,17 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   useEffect(()=>{if(restoredPanel)history.replaceState({...history.state,returnPanel:undefined},"")},[restoredPanel]);
 
 
+  const needsSearch = Boolean(query.trim() || resultPage || searchSession);
+  const liveItems = useLiveQuery(() => inspirationRepository.listLibraryItems(needsSearch), [needsSearch]);
+  const liveTags = useLiveQuery(() => inspirationRepository.listTags(), []);
+  const liveCollections = useLiveQuery(() => inspirationRepository.listCollections(), []);
+  const liveMemberships = useLiveQuery(() => inspirationRepository.listMemberships(), []);
+  // Opening a detail only changes recency. Keep the wall and the search index
+  // stable, but use the current records when ranking recently opened results.
+  const stableLibrary = useMemo(createLibraryProjection, []);
+  const items = useMemo(() => stableLibrary(liveItems ?? emptyItems), [stableLibrary, liveItems]);
+  const collections = liveCollections ?? [];
+  const memberships = liveMemberships ?? [];
   const searchScrollRef = useRef(0);
   const detailTriggerRef = useRef<HTMLElement | null>(null);
   const detailScrollRef = useRef(resultPage?.offsets[resultPage.s] ?? browseOffset() ?? 0);
@@ -370,9 +375,9 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const collectionItemIds = useMemo(() => place.kind === "collection" ? new Set(memberships.filter((membership) => membership.collectionId === place.id).map((membership) => membership.itemId)) : undefined, [memberships, place]);
   const selectIndex = useMemo(createIndexSelector, []);
   const searchIndex = useMemo(() => {
-    try { return selectIndex(items); }
+    try { return needsSearch ? selectIndex(items) : null; }
     catch { return null; }
-  }, [items, selectIndex]);
+  }, [items, selectIndex, needsSearch]);
   const browseScope: LibraryScope = isReadLaterView ? "article" : inCollection || collectionsScope ? "all" : activeScope;
   const findCollections = useCallback((keyword: string, time: SearchDraft["timeRange"]) => {
     const value = keyword.trim().normalize("NFKC").toLocaleLowerCase();
@@ -404,7 +409,10 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const emptyStateKind = place.kind === "collection" && !hasCollectionItems ? "scope" : !hasLibraryItems ? "library" : !hasScopeItems ? "scope" : !searchIndex && query.trim() ? "search-unavailable" : "filtered";
   const viewTitle = place.kind === "collections" || place.kind === "collection" ? (activeCollection?.name ?? t("灵感集")) : isReadLaterView ? t("稍后阅读") : activeScope === "all" ? t("全部") : activeScope === "favorites" ? t("星标") : activeScope === "unprocessed" ? t("未处理") : t(kindLabels[activeScope]);
   const previewing = searchSession?.mode === "preview";
-  const selectedItem = items.find((item) => item.id === (previewing ? searchSession.previewId : selectedId) && !item.archivedAt) ?? null;
+  const selectedItem = items.find((item) => item.id === (imageItem ?? (previewing ? searchSession.previewId : selectedId)) && !item.archivedAt) ?? null;
+  useEffect(() => {
+    if (imageItem && liveItems !== undefined && !selectedItem) imageNav?.openItem(null);
+  }, [imageItem, liveItems, selectedItem, imageNav]);
   const selectedSiteItemCount = selectedItem ? items.filter((item) => item.siteHost === selectedItem.siteHost).length : 0;
   const conditionCount = searchConditionCount({ query, scope: browseScope, fields: selectedSearchFields, tagIds: selectedTags, timeRange: selectedSearchTime, starred, readingStatus, collectionsOnly }) + Number(selectedType !== "all");
   const visibleItems=useMemo(()=>refine(baseRows,filters,memberships),[baseRows,filters,memberships]);
@@ -618,8 +626,8 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const sequence = order.length || !currentId ? order : matches.map(item => item.id);
   const adjacent = (direction: -1 | 1, id = currentId) =>
     getAdjacentSearchPreviewId(sequence, matches, id, direction);
-  const previous = currentId ? adjacent(-1) : null;
-  const following = currentId ? adjacent(1) : null;
+  const previous = currentId && !imageItem ? adjacent(-1) : null;
+  const following = currentId && !imageItem ? adjacent(1) : null;
 
   function navigateDetail(direction: -1 | 1) {
     const next = direction === 1 ? following : previous;
@@ -650,6 +658,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   }, [visibleItems]);
 
   function closeDetail(removed = false) {
+    if (imageItem) { imageNav?.openItem(null); return; }
     if (previewing) {
       setSearchSession((current) => current ? { ...current, mode: "search", previewId: null } : null);
       return;
@@ -946,10 +955,12 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
   const { grid, mount, revealed } = useCardReveal(cardView, cfg.view === "m", !visibleItems.length);
   const resultsReady = libraryReady && revealed;
   const compactTags = cfg.view === "g" && cardLayout.cols >= 5;
+  const renderCount = useResultBatch(grid, resultsReady && mount && !showCollections, visibleCount,
+    currentId && !previewing ? visibleItems.findIndex(item => item.id === currentId) : -1);
   const resultCards = useMemo(() => {
     if (!mount || !libraryReady || showCollections || !visibleItems.length) return null;
     return <div ref={grid} className={layoutMode === "cards" ? "inspiration-grid" : "inspiration-list"}>
-      {visibleItems.map((item) => (
+      {visibleItems.slice(0, renderCount).map((item) => (
         <LibraryResult
           key={item.id}
           masonry={cfg.view === "m"}
@@ -962,7 +973,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
         />
       ))}
     </div>;
-  }, [cfg.view, compactTags, mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
+  }, [renderCount, cfg.view, compactTags, mount, grid, display, batch.ids, batch.toggle, moveItems, layoutMode, libraryReady, showCollections, visibleItems]);
 
   const restoreOrigin = useRef<(() => void) | null>(null);
   const leaveLibraryPanel = () => {
@@ -1239,7 +1250,7 @@ export function LibraryPage({ digests, digestCount, hasNewDigest, onOpenSettings
         onConfirm={removeCollection}
         onClose={() => setDeleteCollectionId(null)}
       />
-      <DetailDialog catalog={{tags: allTags, collections, memberships}} item={selectedItem && display(selectedItem)} initialMode={previewing ? "details" : detailIntent.mode} initialEditing={previewing ? false : detailIntent.editing} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} previous={!!previous} following={!!following} onRemove={removeDetail} onCopy={copyLink} siteItemCount={selectedSiteItemCount} onShowSite={previewing || resultPage ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
+      <DetailDialog settingsHost={imageItem ? imageNav?.host : null} catalog={{tags: allTags, collections, memberships}} item={selectedItem && display(selectedItem)} initialMode={imageItem || previewing ? "details" : detailIntent.mode} initialEditing={imageItem || previewing ? false : detailIntent.editing} returnToSearch={previewing} onClose={closeDetail} onToggleFavorite={toggleFavorite} onToggleRead={toggleRead} onNavigate={navigateDetail} onUpdate={updateItem} previous={!!previous} following={!!following} onRemove={removeDetail} onCopy={copyLink} siteItemCount={selectedSiteItemCount} onShowSite={imageItem || previewing || resultPage ? undefined : () => { if (!selectedItem) return; changeScope("all"); setLibrarySearch((current) => ({ ...current, query: selectedItem.siteHost, fields: ["all"] })); setSortOrder("relevance"); closeDetail(); }} />
     </AppShell>
   );
 }

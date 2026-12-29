@@ -14,7 +14,7 @@ export function DetailCoverMenu({ cover, preferred, busy, choose, upload }: {
   upload: (file: File) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const source = cover.source ?? (cover.blob ? "upload" : "default");
+  const source = cover.source ?? (cover.blob || cover.fileId ? "upload" : "default");
   const current = busy ? t("处理中") : source === "upload" ? t("已上传图片") : t(labels[source]);
   return <>
     <SelectMenu<keyof typeof labels> label={t("封面")} value={source} triggerLabel={current} isDisabled={busy}

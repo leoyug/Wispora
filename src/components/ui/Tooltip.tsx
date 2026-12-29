@@ -8,16 +8,18 @@ interface TooltipProps {
   className?: string;
   placement?: ComponentProps<typeof AriaTooltip>["placement"];
   offset?: number;
+  delay?: number;
+  surface?: "bubble" | "panel";
   isDisabled?: boolean;
   triggerRef?: ComponentProps<typeof AriaTooltip>["triggerRef"];
   isOpen?: boolean;
 }
 
-export function Tooltip({ children, content, className, placement = "top", offset = 8, isDisabled = false, triggerRef, isOpen }: TooltipProps) {
+export function Tooltip({ children, content, className, placement = "top", offset = 8, delay = 400, surface = "bubble", isDisabled = false, triggerRef, isOpen }: TooltipProps) {
   return (
-    <TooltipTrigger delay={400} closeDelay={80} isDisabled={isDisabled} isOpen={isOpen}>
+    <TooltipTrigger delay={delay} closeDelay={80} isDisabled={isDisabled} isOpen={isOpen}>
       {children}
-      <AriaTooltip className={cn("tooltip-bubble", className)} placement={placement} offset={offset} {...(triggerRef ? { triggerRef } : {})}>
+      <AriaTooltip className={cn(surface === "panel" ? "popover-surface" : "tooltip-bubble", className)} placement={placement} offset={offset} {...(triggerRef ? { triggerRef } : {})}>
         {content}
       </AriaTooltip>
     </TooltipTrigger>

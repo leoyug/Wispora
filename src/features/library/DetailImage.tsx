@@ -9,11 +9,17 @@ export function DetailImage({
   zoomed,
   onZoom,
   focus = false,
+  controls,
+  onMode,
+  onPercent,
 }: {
   children: ReactNode;
   zoomed: boolean;
   onZoom: (active: boolean) => void;
   focus?: boolean;
+  onPercent?: (value: number) => void;
+  onMode?: (mode: "fit" | "width" | "actual" | "custom") => void;
+  controls?: { current: (mode: "width" | "fit" | "actual" | "+" | "-") => void };
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const reset = useRef(() => {});
@@ -27,13 +33,33 @@ export function DetailImage({
       zoomDelta = 0,
       anchorX = 0,
       anchorY = 0;
+    const widthOfImage = () =>
+      controls ? parseFloat(getComputedStyle(node).width) || node.offsetWidth : node.offsetWidth;
+    const heightOfImage = () =>
+      controls ? parseFloat(getComputedStyle(node).height) || node.offsetHeight : node.offsetHeight;
+    const limit = (value: number) =>
+      controls
+        ? Math.max(
+            1,
+            Math.min(
+              Math.max(
+                6,
+                (4 * (node.querySelector("img")?.naturalWidth ?? 0)) / Math.max(1, widthOfImage()),
+                (4 * frame.clientWidth) / Math.max(1, widthOfImage()),
+              ),
+              value,
+            ),
+          )
+        : clampScale(value);
     function interrupt() {
       if (node.classList.contains("wd-sharing")) node.getAnimations().forEach((a) => a.cancel());
-      const transition = node.getAnimations().find((a) => a instanceof CSSTransition && a.transitionProperty === "transform");
+      const transition = node
+        .getAnimations()
+        .find((a) => a instanceof CSSTransition && a.transitionProperty === "transform");
       if (!transition) return;
       // Start a new gesture at the currently displayed transform, not the old end point.
       const current = new DOMMatrixReadOnly(getComputedStyle(node).transform);
-      scale = clampScale(current.a);
+      scale = limit(current.a);
       x = current.e;
       y = current.f;
       transition.cancel();
@@ -45,22 +71,58 @@ export function DetailImage({
       y = 0,
       moved = false,
       distance = 0;
+    let reportedScale = 0;
     function paint(smooth = false) {
-      x = imageOffset(x, node.offsetWidth, frame.clientWidth, scale);
-      y = imageOffset(y, node.offsetHeight, frame.clientHeight, scale);
+      if (onPercent && reportedScale !== scale) {
+        const natural = node.querySelector("img")?.naturalWidth;
+        if (natural) {
+          reportedScale = scale;
+          onPercent(Math.round(100 * widthOfImage() * scale / natural));
+        }
+      }
+      x = imageOffset(x, widthOfImage(), frame.clientWidth, scale);
+      y = imageOffset(y, heightOfImage(), frame.clientHeight, scale);
       node.dataset.smooth = String(smooth);
       node.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ")";
     }
+    let preset: "fit" | "width" | "actual" | "custom" = "fit";
     function resize(next: number, cx: number, cy: number, smooth = false) {
       const rect = frame.getBoundingClientRect();
-      const ratio = clampScale(next) / scale;
+      const ratio = limit(next) / scale;
       x += (cx - rect.left - rect.width / 2 - x) * (1 - ratio);
       y += (cy - rect.top - rect.height / 2 - y) * (1 - ratio);
-      scale = clampScale(next);
+      scale = limit(next);
+      preset = scale === 1 ? "fit" : "custom";
+      onMode?.(preset);
       paint(smooth);
       onZoom(scale > 1);
     }
-    reset.current = () => { if (scale !== 1) resize(1, 0, 0, true); };
+    if (controls)
+      controls.current = (mode) => {
+        interrupt();
+        const width = Math.max(1, widthOfImage());
+        const rect = frame.getBoundingClientRect();
+        if (mode === "+" || mode === "-") {
+          resize(scale * (mode === "+" ? 1.4 : 1 / 1.4), rect.left + rect.width / 2, rect.top + rect.height / 2, true);
+          return;
+        }
+        preset = mode;
+        onMode?.(preset);
+        scale = limit(
+          mode === "fit"
+            ? 1
+            : mode === "width"
+              ? frame.clientWidth / width
+              : (node.querySelector("img")?.naturalWidth ?? width) / width,
+        );
+        x = 0;
+        y = (heightOfImage() * scale - frame.clientHeight) / 2;
+        paint();
+        onZoom(scale > 1);
+      };
+    reset.current = () => {
+      if (scale !== 1) resize(1, 0, 0, true);
+    };
     function elasticLimit(next: number, cx: number, cy: number) {
       resize(next, cx, cy);
       if (next === scale || prefersReducedMotion()) return;
@@ -174,7 +236,12 @@ export function DetailImage({
     node.addEventListener("pointerup", up, options);
     node.addEventListener("pointercancel", up, options);
     node.addEventListener("click", click, options);
-    const observer = new ResizeObserver(() => paint());
+    const observer = new ResizeObserver(() => {
+      if (!frame.clientWidth || !frame.clientHeight) return;
+      reportedScale = 0;
+      if (controls && (preset === "width" || preset === "actual")) controls.current(preset);
+      else paint();
+    });
     observer.observe(frame);
     observer.observe(node);
     if (focus) node.focus({ preventScroll: true });
@@ -184,7 +251,7 @@ export function DetailImage({
       controller.abort();
       observer.disconnect();
     };
-  }, [onZoom, focus]);
+  }, [onZoom, focus, controls, onMode, onPercent]);
   useLayoutEffect(() => {
     if (!zoomed) reset.current();
   }, [zoomed]);

@@ -125,6 +125,8 @@ export function DigestPaper({
   closing,
   neighbors,
   onBack,
+  backLabel,
+  covered,
   positionKey,
   related,
 }: Props) {
@@ -151,7 +153,7 @@ export function DigestPaper({
     groups.flatMap((g) => g.items),
   );
   return (
-    <div className="scroll-area digest-reader-area">
+    <div className="scroll-area digest-reader-area" inert={covered}>
       <main ref={viewport} tabIndex={-1} className="press-reader digest-paper" data-reader={paperVersion}>
         <header className="paper-bar">
           <Button
@@ -165,7 +167,7 @@ export function DigestPaper({
             }
           >
             <ArrowLeft size={18} {...decor} />
-            {onBack ? t("返回设置") : history.state?.searchReturn ? t("返回") : t("内容简报")}
+            {onBack ? backLabel ?? t("返回设置") : history.state?.searchReturn ? t("返回") : t("内容简报")}
           </Button>
           <div>
             <Menu>
@@ -316,7 +318,7 @@ export function DigestPaper({
               )}
             </footer>
           )}
-          {onBack && <Button onPress={onBack}>{t("返回设置")}</Button>}
+          {onBack && <Button onPress={onBack}>{backLabel ?? t("返回设置")}</Button>}
         </div>
         <ReadingIndex
           paper

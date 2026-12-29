@@ -22,6 +22,7 @@ export interface ContentDigest {
   // An archive refresh leaves the original publication and cover order intact.
   archiveCopy?: { title: string; names: string[] };
   generatedCover?: string;
+  artworkId?: string;
   coverStyle?: "collage"|"art";
   editorial?: import("./digestEdition").Editorial;
   id: string;

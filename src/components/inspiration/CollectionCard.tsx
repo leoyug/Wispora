@@ -10,7 +10,7 @@ import { WorkbenchCover } from "./WorkbenchCover";
 interface CollectionCardProps {
   name: string;
   count: number;
-  covers: Array<Pick<LibraryItem, "id" | "kind" | "title" | "cover" | "pageShot">>;
+  covers: Array<Pick<LibraryItem, "id" | "kind" | "title" | "cover" | "pageShot" | "localShot">>;
   onOpen: (animate: boolean) => void;
   order?: React.HTMLAttributes<HTMLElement>;
   extraActions?: ContextMenuAction[];
@@ -59,7 +59,7 @@ export function CollectionCard({ name, count, covers, onOpen, onRename, onDelete
         {preview.map((item) => (
           <div className="collection-preview-sheet" key={item.id} aria-hidden="true">
             <span>{item.title}</span>
-            {item.kind === "website" || item.cover.image || item.cover.blob ? <WorkbenchCover item={item} /> : null}
+            {item.kind === "website" || item.cover.image || item.cover.blob || item.cover.fileId ? <WorkbenchCover width={240} item={item} /> : null}
           </div>
         ))}
         <div className="collection-folder-front" aria-hidden="true" />

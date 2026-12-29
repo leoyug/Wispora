@@ -100,7 +100,7 @@ function FolderPreview({ items }: { items: LibraryItem[] }) {
   if (!items.length) return <FolderIcon size={24} aria-hidden="true" />;
   return items.slice(0, 4).map((item) => (
     <span className="cover-cell" key={item.id}>
-      <WorkbenchCover item={item} />
+      <WorkbenchCover width={160} item={item} />
     </span>
   ));
 }
@@ -112,7 +112,7 @@ function Thumb({ x, covers }: { x: Hit; covers: Covers }) {
       ) : "issue" in x ? (
         <ProductCover digest={x.issue.digest} number={x.issue.number} />
       ) : (
-        <WorkbenchCover item={x.item} />
+        <WorkbenchCover width={160} item={x.item} />
       )}
     </span>
   );
@@ -415,7 +415,7 @@ export function GlobalSearch({
     browsing.current = true;
     change(initial);
   }, [revision, initial]);
-  const archives = useLiveQuery(() => digestRepository.list(), []);
+  const archives = useLiveQuery(() => digestRepository.summaries(), []);
   const issues = useMemo(
     () => archiveIssues(archives ?? []),
     [archives, language],

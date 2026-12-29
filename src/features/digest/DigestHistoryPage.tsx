@@ -49,7 +49,7 @@ export function DigestHistoryPage({
     async () => new Map((await digestRepository.jobs()).map((job) => [job.id, job.status])),
     [],
   );
-  const digests = useLiveQuery(() => digestRepository.list(), []);
+  const digests = useLiveQuery(() => digestRepository.summaries(), []);
   const issues =
     digests &&
     archiveIssues(digests).map(({ digest, ...issue }) => {

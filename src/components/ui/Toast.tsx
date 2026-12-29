@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ToastContext, StackPausedContext } from "./toastContext";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Toaster, toast as sonner } from "sonner";
 import { RareToastCard } from "./RareToast";
@@ -26,14 +27,6 @@ export interface ToastUpdateOptions extends Omit<ToastOptions, "description" | "
   action?: ToastAction | null;
 }
 
-interface ToastContextValue {
-  showToast: (title: ReactNode, options?: ToastOptions) => number;
-  showUndoToast: (message: string, options: { subject?: string; onUndo: () => void | Promise<void> }) => number;
-  updateToast: (id: number, title: ReactNode, options?: ToastUpdateOptions) => void;
-  dismissToast: (id: number) => void;
-  clearToasts: () => void;
-}
-
 interface ToastState extends ToastOptions {
   id: number;
   title: ReactNode;
@@ -41,8 +34,6 @@ interface ToastState extends ToastOptions {
   revision: number;
 }
 
-const ToastContext = createContext<ToastContextValue | null>(null);
-const StackPausedContext = createContext(false);
 const DEFAULT_TOAST_DURATION = 4000;
 const ACTION_TOAST_DURATION = 7000;
 let nextToastId = 0;

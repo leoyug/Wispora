@@ -90,7 +90,7 @@ function AccessDialog({ access, error, close, refresh }: {
   }
 
   const aiSelected = selected && (inferProvider(selected) !== "custom" || selected === access?.aiOrigin);
-  const aiRestore = t("在「AI 功能」中开启 AI 整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
+  const aiRestore = t("在「AI 整理」中启用收藏整理，或在「内容简报」中开启 AI 简报。分别保存设置并允许访问。");
   const siteRestore = t("下次添加或导入该网站的链接时，开启信息补全，并在浏览器中允许访问。");
   const aiWarning = t("AI 整理和简报将停止使用此服务。密钥、设置和收藏会保留，已发送的数据无法撤回。");
   const siteWarning = t("Wispora 将停止从这个网站获取标题和封面。已有收藏不受影响。");
@@ -177,7 +177,7 @@ export function PrivacySettings() {
     ? import.meta.env.WXT_PRIVACY_ZH || "./privacy-zh.html"
     : import.meta.env.WXT_PRIVACY_EN || "./privacy-en.html";
   return <div className="settings-form">
-    <SettingsHeader title={t("隐私与权限")} />
+    <SettingsHeader title={t("隐私与权限", "settingsNav")} />
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("你的数据保存在本地")}
         description={t("收藏、标签和搜索历史保存在当前浏览器中。启用 AI 后，Wispora 会按你的设置将相关内容发送给你选择的 AI 服务。")} />
@@ -186,7 +186,7 @@ export function PrivacySettings() {
     </section>
     <SearchHistorySettings />
     <section className="settings-form-section">
-      <SettingsSectionHeading title={t("权限管理")} />
+      <SettingsSectionHeading title={t("权限管理", "settingsSection")} />
       <SettingsCard>
         <SettingsRow title={t("服务与网站授权")} description={t("授权后，Wispora 可以调用 AI 整理收藏，或从网站获取标题和封面。撤销后，对应功能会暂停，已有收藏不受影响。")}
           control={<Button variant="muted" size="sm" aria-label={t("服务与网站授权")} onPress={() => setOpen(true)}>

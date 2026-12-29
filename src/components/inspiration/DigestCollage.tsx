@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useViewportImage } from "./useViewportImage";
 import { localDateKey, type ContentDigest, type DigestEntry } from "@/src/domain/digest";
 import { useLocalImage } from "./CoverArt";
 
@@ -16,10 +17,11 @@ const prints = [
 
 const monthLabel = new Intl.DateTimeFormat("en-US", { month: "short" });
 
-type Photo = Pick<DigestEntry["cover"], "image" | "blob">;
+type Photo = Pick<DigestEntry["cover"], "image" | "blob" | "fileId">;
 
 function Print({ photo, small = false, daily = false }: { photo?: Photo; small?: boolean; daily?: boolean }) {
-  const local = useLocalImage(photo?.blob);
+  const preview = useViewportImage(photo?.fileId);
+  const local = useLocalImage(photo?.blob ?? preview.blob);
   const src = photo?.image ?? local;
   const [failed, setFailed] = useState<string>();
   const [w, h] = small ? [335, 228] : [541, 342];
@@ -27,7 +29,7 @@ function Print({ photo, small = false, daily = false }: { photo?: Photo; small?:
     ? "translate(336 137) rotate(5) scale(.915) translate(270.5 171)"
     : small ? "translate(762.5 354) rotate(4)" : "translate(497 303) rotate(-3)";
   return (
-    <g transform={placement}>
+    <g ref={photo?.fileId ? preview.ref : undefined} transform={placement}>
       <rect
         x={-w / 2}
         y={-h / 2}
@@ -65,6 +67,7 @@ type Props = Pick<ContentDigest, "kind" | "periodStart" | "periodEnd"> & {
   photos: Photo[];
   art?: boolean;
   artwork?: string;
+  artworkId?: string;
 };
 
 // Local print compositions from prototypes/ai-digest. Keep the artwork stable on reread.
@@ -136,12 +139,15 @@ function Artwork({ variant }: { variant: number }) {
   }
 }
 
-export function DigestCollage({ archiveLabel, artwork, art, kind, number, topic, photos, periodStart, periodEnd }: Props) {
+export function DigestCollage({ archiveLabel, artwork: inline, artworkId, art, kind, number, topic, photos, periodStart, periodEnd }: Props) {
   const id = useId();
   // Anchor the sequence at the reference issue and wrap in both directions.
   const offset = (29 - number) % prints.length;
   const variant = offset < 0 ? offset + prints.length : offset;
   const [paper, stripe, petal, heart, ink] = prints[variant]!;
+  const preview = useViewportImage(artworkId);
+  const url = useLocalImage(preview.blob);
+  const artwork = inline ?? url;
   const daily = kind === "daily";
   const start = localDateKey(periodStart);
   const end = localDateKey(periodEnd - 1);
@@ -157,7 +163,7 @@ export function DigestCollage({ archiveLabel, artwork, art, kind, number, topic,
   const needsBacking = !!artwork || variant !== 1;
   const artBounds = daily ? { x: 330, y: 114, width: 600, height: 366 } : { x: 0, y: 0, width: 984, height: 600 };
   return (
-    <svg aria-hidden="true" className="digest-collage" viewBox="0 0 984 600" fill="var(--color-neutral-900)">
+    <svg ref={artworkId ? preview.ref : undefined} aria-hidden="true" className="digest-collage" viewBox="0 0 984 600" fill="var(--color-neutral-900)">
       <defs>
         <linearGradient id={id + "wash"} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="689" y2="564" gradientTransform={`rotate(${print * 120} 492 300)`}>
           <stop stopColor="white" stopOpacity=".44" />

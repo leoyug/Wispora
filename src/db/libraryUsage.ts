@@ -1,34 +1,141 @@
+import { liveQuery } from "dexie";
+import { LocalFiles } from "./localFiles";
 import { db } from "./database";
 import type { readLibrary } from "./backup";
 
-export async function libraryUsage(since = 0, database = db) {
-  const sizes = { covers: 0, snapshots: 0, digests: 0, other: 0 };
-  let count = 0;
-  let added = 0;
-  const encoder = new TextEncoder();
-  await database.transaction("r", database.tables, async () => {
-    for (const table of database.tables) {
-      await table.each((row) => {
-        if (table.name === "savedItems") {
-          count++;
-          if ((row.restoredAt ?? row.createdAt) > since) added++;
-        }
-        const category = table.name === "snapshots" || table.name === "digests" ? table.name : "other";
-        const json = JSON.stringify(row, (_, value) => {
-          if (!(value instanceof Blob)) return value;
-          sizes[category === "digests" ? "digests" : "covers"] += value.size;
-          return undefined;
-        });
-        sizes[category] += encoder.encode(json).byteLength;
+const empty = () => ({ covers: 0, shots: 0, issueImages: 0, snapshots: 0, digests: 0, cache: 0, other: 0 });
+const encoder = new TextEncoder();
+const portable = new Set([
+  "savedItems",
+  "snapshots",
+  "digests",
+  "tags",
+  "tasks",
+  "collections",
+  "collectionMemberships",
+  "savedViews",
+]);
+
+// One contribution per store. A cache touch must never rescan snapshot bodies.
+async function contribution(name: string, since: number, database: typeof db, force = false) {
+  const sizes = empty();
+  let count = 0,
+    added = 0,
+    estimate = 0,
+    originals = 0,
+    large = 0;
+  if (name === "previews" && !force) {
+    sizes.cache = (await new LocalFiles(database).cacheUsage()).bytes;
+  } else if (name === "previews") {
+    await database.previews.orderBy("[lastAccess+size+id]").eachKey((key) => {
+      sizes.cache += (key as [number, number, string])[1];
+    });
+  } else {
+    const roles = new Map<string, Set<string>>();
+    if (name === "localFiles")
+      await database.fileLinks.each((link) => {
+        const group = roles.get(link.fileId) ?? new Set<string>();
+        group.add(link.role);
+        roles.set(link.fileId, group);
       });
-    }
-  });
-  return { sizes, count, added, total: Object.values(sizes).reduce((a, b) => a + b, 0) };
+    await database.table(name).each((row) => {
+      if (name === "localFiles") {
+        const refs = roles.get(row.id);
+        sizes[refs?.has("pageShot") ? "shots" : refs?.has("cover") ? "covers" : "issueImages"] += row.size;
+        originals += row.size;
+        if (row.size >= 10 * 1024 ** 2) large++;
+        estimate += row.size + 256;
+      }
+      if (name === "savedItems") {
+        count++;
+        if ((row.restoredAt ?? row.createdAt) > since) added++;
+      }
+      const category = name === "snapshots" || name === "digests" ? name : "other";
+      const json = JSON.stringify(row, function (key, value) {
+        if (!(value instanceof Blob)) return value;
+        sizes[
+          key === "preview" ? "cache" : name === "digests" ? "issueImages" : this === row.pageShot ? "shots" : "covers"
+        ] += value.size;
+        if (key !== "preview") estimate += value.size;
+        return undefined;
+      });
+      const length = encoder.encode(json).byteLength;
+      sizes[category] += length;
+      if (portable.has(name)) estimate += length + 1;
+    });
+  }
+  return { sizes, count, added, estimate, originals, large };
+}
+type Part = Awaited<ReturnType<typeof contribution>>;
+function combine(parts: Part[]) {
+  const sizes = empty();
+  let count = 0,
+    added = 0,
+    estimate = 0,
+    originals = 0,
+    large = 0;
+  for (const p of parts) {
+    for (const key of Object.keys(sizes) as (keyof typeof sizes)[]) sizes[key] += p.sizes[key];
+    count += p.count;
+    added += p.added;
+    estimate += p.estimate;
+    originals += p.originals;
+    large += p.large;
+  }
+  return { sizes, count, added, estimate, originals, large, total: Object.values(sizes).reduce((a, b) => a + b, 0) };
+}
+const stores = (database: typeof db) => database.tables.map((t) => t.name).filter((n) => n !== "originals");
+export async function libraryUsage(since = 0, database = db) {
+  return database.transaction("r", database.tables, async () =>
+    combine(await Promise.all(stores(database).map((n) => contribution(n, since, database, true)))),
+  );
+}
+export function watchUsage(
+  since: number,
+  update: (value: ReturnType<typeof combine>) => void,
+  fail: () => void,
+  force = false,
+) {
+  const names = stores(db);
+  const parts = new Map<string, Part>();
+  const subscriptions = names.map((name) =>
+    liveQuery(() => contribution(name, since, db, force)).subscribe({
+      next(part) {
+        parts.set(name, part);
+        if (parts.size === names.length) update(combine([...parts.values()]));
+      },
+      error: fail,
+    }),
+  );
+  return () => subscriptions.forEach((s) => s.unsubscribe());
 }
 
 // Compare the same ordered keys and edit metadata as the exported snapshot.
 // Reading an edition or retrying a background task alone should not trigger a reminder.
-export async function librarySignature(library: Awaited<ReturnType<typeof readLibrary>>) {
+type SignatureInput = Pick<
+  Awaited<ReturnType<typeof readLibrary>>,
+  "savedItems" | "collections" | "collectionMemberships" | "tags" | "savedViews" | "snapshots" | "digests"
+>;
+
+export async function currentSignature(database = db) {
+  const { savedItems, collections, collectionMemberships, tags, savedViews, snapshots, digests } = database;
+  const data = await database.transaction(
+    "r",
+    [savedItems, collections, collectionMemberships, tags, savedViews, snapshots, digests],
+    async () => ({
+      savedItems: await savedItems.toArray(),
+      collections: await collections.toArray(),
+      collectionMemberships: await collectionMemberships.toArray(),
+      tags: (await tags.toArray()).map((tag) => ({ ...tag, aliases: [] })),
+      savedViews: await savedViews.toArray(),
+      snapshots: await snapshots.toArray(),
+      digests: await digests.toArray(),
+    }),
+  );
+  return librarySignature(data);
+}
+
+export async function librarySignature(library: SignatureInput) {
   const rows = [
     library.savedItems.map((i) => [i.id, i.updatedAt, i.isRead, i.isFavorite, i.archivedAt, i.tagIds, i.snapshotId]),
     library.collections,
