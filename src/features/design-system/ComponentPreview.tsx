@@ -1,3 +1,4 @@
+import { BackupScopeRow, useBackupScope } from "@/src/features/settings/BackupScopeRow";
 import { InlineHelp } from "@/src/components/ui/InlineHelp";
 import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import { DisclosureGroup, Disclosure, DisclosurePanel, DisclosureTrigger } from "@/src/components/ui/DisclosureGroup";
@@ -14,7 +15,7 @@ import { FacetFilterOption, FacetOptions } from "@/src/components/ui/FacetFilter
 import { KeywordInput, TagInput } from "@/src/components/ui/TagInput";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
-import { Field } from "@/src/components/ui/Field";
+import { Field, PasswordField } from "@/src/components/ui/Field";
 import { FilePickerButton } from "@/src/components/ui/FilePickerButton";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { SelectedTagBar } from "@/src/components/ui/SelectedTagBar";
@@ -35,6 +36,7 @@ const coverExamples = [
 ];
 
 export function ComponentPreview() {
+  const backupScope = useBackupScope("custom");
   const [tags, setTags] = useState<string[]>(["React"]);
   const [folders, setFolders] = useState<string[]>([]);
   const [selectedTags, setSelectedTags] = useState(["Design", "Motion"]);
@@ -42,7 +44,7 @@ export function ComponentPreview() {
   const [selectedFileName, setSelectedFileName] = useState("");
   const [query, setQuery] = useState("");
   const [formName, setFormName] = useState("");
-  const [dialog, setDialog] = useState<"form" | "confirm" | null>(null);
+  const [dialog, setDialog] = useState<"form" | "remove" | "confirm" | null>(null);
   const [context, setContext] = useState<{ x: number; y: number } | null>(null);
   const [keywords, setKeywords] = useState("Design Motion");
   const [favorite, setFavorite] = useState(false);
@@ -87,16 +89,29 @@ export function ComponentPreview() {
         <MenuItem id="delete" textValue={t("删除")} danger separatorBefore onAction={() => setDialog("confirm")}><TrashIcon size={18} /><span>{t("删除")}</span></MenuItem>
       </MenuContent></Menu>
       <Button ref={contextTrigger} onPress={() => { const rect = contextTrigger.current!.getBoundingClientRect(); setContext({ x: rect.left, y: rect.bottom }); }} onContextMenu={(event) => { event.preventDefault(); setContext({ x: event.clientX, y: event.clientY }); }}>{t("打开右键菜单")}</Button>
+      <Button onPress={() => setDialog("remove")}>{t("移除图片")}</Button>
       <Button onPress={() => setDialog("form")}>{t("打开表单弹窗")}</Button>
       <Button onPress={() => setDialog("confirm")}>{t("打开确认弹窗")}</Button>
+      <FilePickerButton multiple accept=".zip,.wsp,.json" onSelect={(_,files)=>setSelectedFileName(files.map(f=>f.name).join(", "))}>{t("选择备份文件")}</FilePickerButton>
       <FilePickerButton accept="image/*" onSelect={(file) => setSelectedFileName(file.name)}>{t("更换封面")}</FilePickerButton>
       <span role="status">{selectedFileName}</span>
       <Tooltip content={t("支持悬停与键盘聚焦")}><Button>{t("提示气泡")}</Button></Tooltip>
     </div>
     <p role="status">{t(feedback)}</p>
     {context ? <ContextMenu label={t("菜单示例")} position={context} onClose={closeContext} actions={[{ id: "edit", label: t("编辑名称"), icon: <PencilIcon size={18} />, onAction: () => setFeedback("编辑名称") }, { id: "disabled", label: t("禁用选项"), icon: <PencilIcon size={18} />, disabled: true, onAction: () => undefined }, { id: "delete", label: t("删除"), icon: <TrashIcon size={18} />, separatorBefore: true, danger: true, onAction: () => setDialog("confirm") }]} /> : null}
+    <ModalOverlay className="detail-overlay" isOpen={dialog === "remove"} isDismissable onOpenChange={open => !open && setDialog(null)}>
+      <Modal className="form-modal">
+        <Dialog className="form-dialog">{({ close }) => <>
+          <FormDialogHeader icon="trash" title={t("移除图片？")} description={t("此操作只演示组件，不会修改收藏库。")} closeLabel={t("关闭")} onClose={close} />
+          <footer className="form-dialog-footer">
+            <Button variant="ghost" onPress={close}>{t("取消")}</Button>
+            <Button variant="danger" raisedVariant="raisedDanger" onPress={close}>{t("永久移除")}</Button>
+          </footer>
+        </>}</Dialog>
+      </Modal>
+    </ModalOverlay>
     <ConfirmDialog pendingLabel={t("删除中…")} isOpen={dialog === "confirm"} title={t("删除示例？")} description={t("此操作只演示组件，不会修改收藏库。")} onClose={() => setDialog(null)} onConfirm={() => setFeedback("操作已完成")} />
-    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon="pencil" closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
+    <ModalOverlay className="detail-overlay" isOpen={dialog === "form"} isDismissable onOpenChange={(open) => !open && setDialog(null)}><Modal className="form-modal"><Dialog className="form-dialog">{({ close }) => <form onSubmit={(event) => { event.preventDefault(); setFeedback("操作已完成"); close(); }}><FormDialogHeader title={t("表单示例")} description={t("固定标题与操作栏，中间内容可滚动。")} icon="pencil" closeLabel={t("关闭")} onClose={close} /><div className="form-dialog-body"><Field label={t("名称")} value={formName} onChange={setFormName} autoFocus /><Field label={t("描述（可选）")} multiline /><PasswordField label={t("备份密码")} autoComplete="new-password" /><Field label={t("禁用选项")} isDisabled value="Wispora" /><p className="form-error" role="alert">{t("错误状态")}</p></div><FormDialogFooter onCancel={close} isSubmitDisabled={!formName.trim()} submitLabel={t("保存")} /></form>}</Dialog></Modal></ModalOverlay>
     <h3>{t("行内说明")} · InlineHelp</h3>
     <div className="component-row">
       <InlineHelp label={t("简短说明")}>{t("支持悬停与键盘聚焦")}</InlineHelp>
@@ -113,6 +128,8 @@ export function ComponentPreview() {
     <SettingsHeader title={t("设置布局示例")} description={t("设置页与简报共用的布局组件。")} />
     <SettingsSectionHeading title={t("模型与连接")} description={t("选择服务并配置请求地址、模型和 API Key。")} />
     <SettingsCard><SettingsRow title={t("名称")} description={t("支持悬停与键盘聚焦")} control={<Field label={t("名称")} defaultValue="Wispora" />} /><SettingsRow title={t("加载状态")} control={<Button isDisabled={pending} onPress={() => setPending(true)}>{pending ? t("正在保存") : t("保存")}</Button>}><Button variant="ghost" onPress={() => setPending(false)}>{t("重置示例")}</Button></SettingsRow></SettingsCard>
+    <SettingsSectionHeading title={t("数据备份", "settingsNav")} />
+    <SettingsCard className="backup-settings-card"><BackupScopeRow {...backupScope} sizes={{base: 41200, collections: 2500, images: 12000000, text: 65000, digests: 2000, preferences: 630}} /></SettingsCard>
     <SettingsSectionHeading title={t("折叠列表")} />
     <SettingsCard>
       <DisclosureGroup allowsMultipleExpanded defaultExpandedKeys={["first"]}>

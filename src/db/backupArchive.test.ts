@@ -370,3 +370,12 @@ it("rejects incomplete local tag records before exporting an unrestorable archiv
   Reflect.deleteProperty(library.tags[0]!, "usageCount");
   await expect(createArchive(library, {})).rejects.toThrow("本地数据不完整");
 });
+
+it("allows an extended archive up to 4 GiB and rejects oversized input before parsing", async () => {
+  const limit = 4 * 1024 ** 3;
+  expect(() => checkLimit(limit, 1, false, true)).not.toThrow();
+  expect(() => checkLimit(limit + 1, 1, false, true)).toThrow(/超出/);
+  const file = new Blob(["PK"]);
+  Object.defineProperty(file, "size", { value: limit + 1 });
+  await expect(openArchive(file, true)).rejects.toThrow(/超出/);
+});

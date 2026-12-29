@@ -42,12 +42,31 @@ export async function readOriginal(file: ManagedFile, database = db) {
   return row.blob.slice(0, row.blob.size, file.links[0]?.type ?? row.blob.type);
 }
 
-export async function exportOriginals(files: ManagedFile[]) {
-  if (files.length === 1) return { name: files[0]!.name, blob: await readOriginal(files[0]!) };
+export function originalNames(files: ManagedFile[]) {
+  const used = new Set<string>();
+  return files.map((file) => {
+    const ext = file.name.split(".").pop() || "bin";
+    const title = file.links.find((link) => link.itemId)?.title || file.links[0]?.title || "Wispora";
+    const clean = title.normalize("NFC").replace(/[\\/:*?"<>|\x00-\x1f]/g, "-")
+      .replace(/\.(?:png|jpe?g|webp|avif|gif)$/i, "").trim();
+    let stem = Array.from(clean).slice(0, /^[\x00-\x7F]*$/.test(clean) ? 160 : 60).join("").replace(/[. ]+$/, "") || "Wispora";
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem)) stem = "_" + stem;
+    let name = stem + "." + ext;
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = stem + " (" + i + ")." + ext;
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+export async function exportOriginals(files: ManagedFile[], archiveName: string) {
+  const names = originalNames(files);
+  if (files.length === 1) return { name: names[0]!, blob: await readOriginal(files[0]!) };
   const { BlobReader, BlobWriter, ZipWriter } = await import("@zip.js/zip.js/index-native.js");
   const zip = new ZipWriter(new BlobWriter("application/zip"), { useWebWorkers: false });
-  for (const file of files) await zip.add(file.name, new BlobReader(await readOriginal(file)), { level: 0 });
-  return { name: "Wispora-originals.zip", blob: await zip.close() };
+  for (const [index, file] of files.entries()) {
+    await zip.add(names[index]!, new BlobReader(await readOriginal(file)), { level: 0 });
+  }
+  return { name: archiveName, blob: await zip.close() };
 }
 
 export async function removeOriginals(files: ManagedFile[], database = db) {

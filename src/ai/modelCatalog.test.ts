@@ -208,6 +208,33 @@ describe("model catalog", () => {
     expect(await mock.permissions.contains({ origins: [origin] })).toBe(false);
   });
 
+  it.each(["session", "local"] as const)("preserves the %s credential when two views revoke access", async apiKeyStorage => {
+    const { getAiCredentials, getDigestCredentials, saveAiSettings } = await import("./config");
+    const { revokeAccess } = await import("./hostPermissions");
+    const mock = browserMock();
+    const service = { ...settings, enabled: true, model: "saved-model", apiKeyStorage };
+    const origin = "https://api.openai.com/*";
+    const apiKey = crypto.randomUUID();
+    await mock.permissions.request({ origins: [origin] });
+    await saveAiSettings({ ...service, apiKey });
+    await mock.storage.local.set({ [digestScheduleKey]: {
+      frequency: "weekly", options: { ...defaultDigestOptions, ai: true }, authorization: digestTarget(service),
+    } });
+    const before = await mock.storage[apiKeyStorage].get();
+    await Promise.all([revokeAccess(origin), reconcileRemovedAccess([origin])]);
+    expect(await getAiCredentials()).toBeNull();
+    expect((await getDigestCredentials())?.apiKey).toBe(apiKey);
+    const after = await mock.storage[apiKeyStorage].get();
+    const key = Object.keys(before).find(k => k.startsWith(apiKeyStorage === "local"
+      ? "wanderland.ai.apiKey" : "wanderland.ai.sessionApiKey."));
+    expect(key).toBeDefined();
+    expect(after[key!]).toEqual(before[key!]);
+    const data = await mock.storage.local.get();
+    expect(data[digestScheduleKey]).toMatchObject({ frequency: "weekly", options: { ai: false } });
+    expect(data[digestScheduleKey]).not.toHaveProperty("authorization");
+    expect(await mock.permissions.contains({ origins: [origin] })).toBe(false);
+  });
+
   it("keeps the saved config unchanged if a temporary grant was already removed", async () => {
     const browser = browserMock();
     browser.permissions.contains.mockResolvedValue(false);

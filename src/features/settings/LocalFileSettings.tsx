@@ -1,3 +1,8 @@
+import { FormDialogHeader } from "@/src/components/ui/Modal";
+import { Checkbox, CheckboxField } from "@/src/components/ui/Checkbox";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { ScrollArea } from "@/src/components/ui/ScrollArea";
+import { useToast } from "@/src/components/ui/Toast";
 import { createPortal } from "react-dom";
 import { ImageNavigation } from "./ImageNavigation";
 import { Tooltip } from "@/src/components/ui/Tooltip";
@@ -9,17 +14,21 @@ import {
   MaximizeIcon,
   MinimizeIcon,
   ArrowLeftIcon,
-  ArrowUpIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
 } from "@/src/components/ui/icons";
 import { useLayoutEffect, useContext, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { SettingsCard, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
+import {
+  SettingsCard,
+  SettingsReveal,
+  SettingsLoadMore,
+  SettingsListHeader,
+  SettingsSectionHeading,
+} from "@/src/components/settings/SettingsPrimitives";
 import { Button, CloseButton } from "@/src/components/ui/Button";
-import { CompactSearchField } from "@/src/components/ui/SearchField";
+
 import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { useLocalImage } from "@/src/components/inspiration/CoverArt";
@@ -36,7 +45,10 @@ export function revealInSettings(target?: HTMLElement | null) {
   const pane = target?.closest<HTMLElement>(".main-content");
   if (!pane || !target) return;
   const top = target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-  pane.scrollBy({ top: top - parseFloat(getComputedStyle(pane).scrollPaddingTop || "0") });
+  pane.scrollBy({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    top: top - parseFloat(getComputedStyle(pane).scrollPaddingTop || "0"),
+  });
 }
 
 export function capacity(bytes: number) {
@@ -48,6 +60,13 @@ const types = { cover: "封面图片", pageShot: "网页截图", digestCover: "�
 const orders = { size: "从大到小", createdAt: "最近保存", lastAccess: "最近访问" };
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label: t(label) }));
+
+function imageDescription(file: ManagedFile, time: number) {
+  const roles = [...new Set(file.links.map((link) => link.role))];
+  const parts = [roles.map((role) => t(types[role])).join(t("、"))];
+  if (file.links.length > roles.length) parts.push(tf("{count} 处使用", { count: file.links.length }));
+  return [...parts, capacity(file.size), formatUiDate(time, true)].join(" · ");
+}
 
 function imageTitle(file: ManagedFile) {
   return file.links.find((link) => link.itemId)?.title || file.links[0]?.title || file.name;
@@ -129,19 +148,19 @@ function Viewer({ file, actions }: { file: ManagedFile; actions: React.ReactNode
           )}
         </div>
         <div className="file-actions image-tools">
-          <div className="file-actions">
-            {(["fit", "width", "actual"] as const).map((mode, i) => (
-              <Button
-                key={mode}
-                size="sm"
-                variant={modeName === mode ? "contrast" : "ghost"}
-                aria-pressed={modeName === mode}
-                isDisabled={!dimensions || error}
-                onPress={() => controls.current(mode)}
-              >
-                {t(["适应窗口", "适应宽度", "原始尺寸"][i]!)}
-              </Button>
-            ))}
+          <div className="file-actions" inert={!dimensions || error}>
+            <SegmentedControl
+              label={t("缩放模式")}
+              value={modeName}
+              options={[
+                { id: "fit", label: t("适应窗口") },
+                { id: "width", label: t("适应宽度") },
+                { id: "actual", label: t("原始尺寸") },
+              ]}
+              onChange={(mode) => {
+                if (mode !== "custom") controls.current(mode);
+              }}
+            />
           </div>
           <div className="file-actions">
             <Button
@@ -184,6 +203,8 @@ function Viewer({ file, actions }: { file: ManagedFile; actions: React.ReactNode
 }
 
 export function LocalFileSettings({ toTop }: { toTop: () => void }) {
+  const { showToast } = useToast();
+  const [packing, setPacking] = useState(false);
   const files = useLiveQuery(() => listFiles(), []);
   const [query, search] = useState("");
   const [type, filter] = useState("all");
@@ -202,6 +223,8 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
   const controller = useRef<AbortController | null>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
 
+  const [returningToRemove, setReturningToRemove] = useState(false);
+  const previewRemove = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const current = files?.find((f) => f.id === id);
   const removing = pending.length > 0;
@@ -224,19 +247,42 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
     if (next && !busy) view(next.id);
   }
   const selected = matches.filter((f) => ids.includes(f.id));
-  const chosen = removing ? pending : selected;
+  const allSelected = matches.length > 0 && selected.length === matches.length;
+  const totalSize = (images: ManagedFile[]) => capacity(images.reduce((sum, f) => sum + f.size, 0));
+  const refs = pending.reduce((sum, f) => sum + f.links.length, 0);
+  const summary =
+    pending.length === 1
+      ? tf("将永久移除 1 张图片，释放 {size}。受影响的位置共 {refs} 处。", { size: totalSize(pending), refs })
+      : tf("将永久移除 {count} 张图片，释放 {size}。受影响的位置共 {refs} 处。", {
+          count: pending.length,
+          size: totalSize(pending),
+          refs,
+        });
+  const selectAll = useRef<HTMLDivElement>(null);
+  const manager = useRef<HTMLDivElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement>(null);
   function goBack() {
     report("");
-    if (removing) confirm([]);
-    else if (id) view("");
+    if (removing) {
+      confirm([]);
+      if (current) {
+        // Restoring keyboard focus must not reopen a tooltip that consumes the next Escape.
+        setReturningToRemove(true);
+        locationTrigger.current = previewRemove.current;
+      }
+    } else if (id) view("");
   }
   useEffect(() => () => controller.current?.abort(), []);
+  useLayoutEffect(() => {
+    setReturningToRemove(false);
+    preview.current?.scrollTo(0, 0);
+  }, [id]);
   const browsing = !!current || removing;
   const setBrowsing = nav.setBrowsing;
   useLayoutEffect(() => {
-    setBrowsing(browsing);
+    setBrowsing(removing ? "remove" : browsing);
     return () => setBrowsing(false);
-  }, [browsing, setBrowsing]);
+  }, [browsing, removing, setBrowsing]);
   useLayoutEffect(() => {
     if (nav.itemId || nav.digestId) return;
     const trigger = locationTrigger.current;
@@ -245,13 +291,20 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
       trigger.focus({ preventScroll: true });
       return;
     }
-    if (browsing) {
-      preview.current?.scrollTo(0, 0);
-      (removing ? cancel : back).current?.focus({ preventScroll: true });
+    if (removing) {
+      cancel.current?.focus({ preventScroll: true });
+    } else if (browsing) {
+      back.current?.focus({ preventScroll: true });
     } else if (lastTrigger.current) {
       const button = lastTrigger.current;
       lastTrigger.current = null;
-      requestAnimationFrame(() => button.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        const target =
+          button.isConnected && !button.disabled
+            ? button
+            : (selectAll.current?.querySelector("input") ?? manager.current?.querySelector("input"));
+        target?.focus({ preventScroll: true });
+      });
     }
   }, [id, browsing, removing, nav.itemId, nav.digestId]);
   useEffect(() => {
@@ -268,19 +321,44 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
       setBusy(false);
     }
   }
-  async function download(images: ManagedFile[]) {
-    const { blob, name } = await exportOriginals(images);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = name;
+  const downloadFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (busy || !downloadFocus.current) return;
+    const trigger = downloadFocus.current;
+    downloadFocus.current = null;
+    if (trigger.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+  }, [busy]);
+  async function download(images: ManagedFile[], trigger: Element) {
+    downloadFocus.current = trigger instanceof HTMLElement ? trigger : trigger.closest("button");
+    setPacking(images.length > 1);
     try {
-      link.click();
+      const now = new Date();
+      const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+        .map((n) => String(n).padStart(2, "0"))
+        .join("-");
+      const { blob, name } = await exportOriginals(images, tf("Wispora 图片 - {date}.zip", { date }));
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      try {
+        link.click();
+        showToast(
+          images.length === 1 ? t("已开始下载图片") : tf("已开始下载 {count} 张图片", { count: images.length }),
+        );
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      }
     } finally {
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      setPacking(false);
     }
   }
   async function remove() {
     await removeOriginals(pending);
+    showToast(
+      pending.length === 1
+        ? tf("已移除 1 张图片，释放 {size}", { size: totalSize(pending) })
+        : tf("已移除 {count} 张图片，释放 {size}", { count: pending.length, size: totalSize(pending) }),
+    );
     confirm([]);
     view("");
     select([]);
@@ -311,8 +389,8 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
             size="icon"
             variant="ghost"
             aria-label={t("下载图片")}
-            isDisabled={busy}
-            onPress={() => void run(() => download([file]))}
+            isPending={busy}
+            onPress={({ target }) => void run(() => download([file], target))}
           >
             <DownloadIcon size={18} aria-hidden="true" />
           </Button>
@@ -333,13 +411,18 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
             </Tooltip>
           );
         })}
-        <Tooltip content={t("移除图片")}>
+        <Tooltip content={t("移除图片")} isDisabled={removing || returningToRemove}>
           <Button
             size="icon"
             variant="dangerGhost"
             aria-label={t("移除图片")}
             isDisabled={busy}
-            onPress={() => confirm([file])}
+            ref={previewRemove}
+            onBlur={() => setReturningToRemove(false)}
+            onPress={() => {
+              report("");
+              confirm([file]);
+            }}
           >
             <TrashIcon size={18} aria-hidden="true" />
           </Button>
@@ -347,37 +430,26 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
       </div>
     );
   }
-  const actions = (images: ManagedFile[], confirming = false) => (
-    <div className="file-actions">
-      {!confirming && <span>{tf("已选 {n} / {total}", { n: images.length, total: matches.length })}</span>}
+  function downloadButton(images: ManagedFile[], first = false) {
+    return (
       <Button
-        size="sm"
-        variant="muted"
-        isDisabled={!images.length || busy}
-        onPress={() => void run(() => download(images))}
+        size={first ? "md" : "sm"}
+        variant={first ? "ghost" : "muted"}
+        isPending={busy}
+        onPress={({ target }) => void run(() => download(images, target))}
       >
-        {t(confirming ? "先下载" : "下载图片")}
+        <DownloadIcon size={16} aria-hidden="true" />
+        {t(packing ? "正在打包…" : first ? "先下载" : "下载图片")}
       </Button>
-      <Button
-        size="sm"
-        variant={confirming ? "danger" : "dangerGhost"}
-        isDisabled={!images.length || busy}
-        onPress={() => (confirming ? void run(remove) : confirm(images))}
-      >
-        {t(confirming ? "永久移除" : "移除图片")}
-      </Button>
-    </div>
-  );
+    );
+  }
   const locations = (file: ManagedFile) => (
     <SettingsCard className="file-list" key={file.id}>
-      <SettingsSectionHeading
-        title={tf("使用位置（{count}）", { count: file.links.length })}
-        description={removing ? capacity(file.size) : undefined}
-      />
+      <SettingsSectionHeading title={tf("使用位置（{count}）", { count: file.links.length })} />
       {file.links.map((l) => (
         <div className="file-actions" key={l.id}>
           <small>{t(types[l.role])}</small>
-          {!removing && !l.archived && (l.itemId || l.digestId) ? (
+          {!l.archived && (l.itemId || l.digestId) ? (
             <Button
               className="image-source"
               size="sm"
@@ -402,6 +474,7 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
   );
   return (
     <div
+      ref={manager}
       className="settings-form file-manager"
       onKeyDown={(e) => {
         if (
@@ -422,10 +495,9 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
         nav.host &&
         createPortal(
           <div
-            ref={preview}
-            className="image-browser"
+            className="image-layer"
             inert={!!nav.itemId || !!nav.digestId}
-            onKeyDown={(e) => {
+            onKeyDownCapture={(e) => {
               if (
                 nav.itemId ||
                 nav.digestId ||
@@ -442,137 +514,212 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (!busy) goBack();
-              } else if (!removing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+              } else if (
+                !removing &&
+                !(e.target instanceof HTMLInputElement) &&
+                (e.key === "ArrowLeft" || e.key === "ArrowRight")
+              ) {
                 e.preventDefault();
                 e.stopPropagation();
                 step(e.key === "ArrowLeft" ? -1 : 1);
               }
             }}
           >
-            <header className="image-browser-header">
-              <Button
-                ref={removing ? cancel : back}
-                variant="muted"
-                size="sm"
-                aria-label={t(removing ? "取消" : "返回图片列表")}
-                isDisabled={busy}
-                onPress={goBack}
-              >
-                <ArrowLeftIcon size={16} aria-hidden="true" />
-                {t(removing ? "取消" : "返回")}
-              </Button>
-              <h2>{t(removing ? "移除图片？" : "图片预览")}</h2>
-              {!removing && (
-                <div className="image-step">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={t("上一张图片")}
-                    isDisabled={busy || index <= 0}
-                    onPress={() => step(-1)}
-                  >
-                    <ChevronLeftIcon size={18} aria-hidden="true" />
-                  </Button>
-                  <span aria-live="polite">
-                    {index + 1} / {matches.length}
-                  </span>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={t("下一张图片")}
-                    isDisabled={busy || index >= matches.length - 1}
-                    onPress={() => step(1)}
-                  >
-                    <ChevronRightIcon size={18} aria-hidden="true" />
-                  </Button>
-                </div>
-              )}
-              <CloseButton label={t("关闭")} onClose={goBack} disabled={busy} />
-            </header>
-            {error && <p role="alert">{error}</p>}
             {removing && (
-              <>
-                <section className="settings-form-section">
-                  <p>
-                    {tf("将永久移除 {count} 张图片，释放 {size}，下列 {refs} 处将不再显示这些图片。", {
-                      count: chosen.length,
-                      size: capacity(chosen.reduce((s, f) => s + f.size, 0)),
-                      refs: chosen.reduce((s, f) => s + f.links.length, 0),
-                    })}
-                  </p>
-                  <p className="backup-note">
-                    {t("此操作无法撤销。收藏、来源、标签和笔记会保留，截图将回退为普通封面。建议先下载图片。")}
-                  </p>
+              <div className="confirm-overlay image-removal-overlay"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget && !busy) goBack();
+                }}
+              >
+                <section
+                  className="image-removal form-dialog"
+                  role="alertdialog"
+                  aria-label={t(pending.length === 1 ? "移除这张图片？" : "移除图片？")}
+                >
+                  <FormDialogHeader
+                    icon="trash"
+                    title={t(pending.length === 1 ? "移除这张图片？" : "移除图片？")}
+                    description={summary}
+                    onClose={goBack}
+                    closeLabel={t("关闭")}
+                    isDisabled={busy}
+                  />
+                  <ScrollArea orientation="vertical" viewportProps={{ className: "form-dialog-body restore-body" }}>
+                    <SettingsCard>
+                      {pending.map((file) => (
+                        <div className="removal-file" key={file.id}>
+                          <strong>{imageTitle(file)}</strong>
+                          <span>{capacity(file.size)}</span>
+                          <small>
+                            {[...new Set(file.links.map((l) => t(types[l.role])))].join(t("、"))} ·{" "}
+                            {file.links.length === 1
+                              ? t("1 处使用")
+                              : tf("{count} 处使用", { count: file.links.length })}
+                          </small>
+                          {file.links.length > 1 && <small>{file.links.map((l) => l.title).join(t("、"))}</small>}
+                        </div>
+                      ))}
+                    </SettingsCard>
+                    <p className="backup-note">
+                      {t("此操作无法撤销。收藏、来源、标签和笔记会保留，截图将回退为普通封面。建议先下载图片。")}
+                    </p>
+                  </ScrollArea>
+                  {error && (
+                    <p role="alert" className="form-error">
+                      {error}
+                    </p>
+                  )}
+                  <footer className="form-dialog-footer">
+                    {downloadButton(pending, true)}
+                    <Button ref={cancel} variant="ghost" isDisabled={busy} onPress={goBack}>
+                      {t("取消")}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      raisedVariant="raisedDanger"
+                      isDisabled={busy}
+                      onPress={() => void run(remove)}
+                    >
+                      {t("永久移除")}
+                    </Button>
+                  </footer>
                 </section>
-                {actions(chosen, true)}
-                {chosen.map(locations)}
-              </>
+              </div>
             )}
             {current && (
-              <div className="image-preview-content" hidden={removing}>
-                <Viewer key={"preview-" + current.id} file={current} actions={imageActions(current)} />
-                {!removing && locations(current)}
+              <div className="image-browser" inert={removing}>
+                <header className="image-browser-header">
+                  <Button
+                    ref={back}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("返回图片列表")}
+                    isDisabled={busy}
+                    onPress={goBack}
+                  >
+                    <ArrowLeftIcon size={19} aria-hidden="true" focusable="false" />
+                  </Button>
+                  <h2>{t("图片预览")}</h2>
+                  <div className="image-step">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("上一张图片")}
+                      isDisabled={busy || index <= 0}
+                      onPress={() => step(-1)}
+                    >
+                      <ChevronLeftIcon size={18} aria-hidden="true" />
+                    </Button>
+                    <span aria-live="polite">
+                      {index + 1} / {matches.length}
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("下一张图片")}
+                      isDisabled={busy || index >= matches.length - 1}
+                      onPress={() => step(1)}
+                    >
+                      <ChevronRightIcon size={18} aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <CloseButton label={t("关闭")} onClose={goBack} disabled={busy} />
+                </header>
+                <ScrollArea orientation="vertical" viewportProps={{ ref: preview, className: "image-preview-content" }}>
+                  {!removing && error && <p role="alert">{error}</p>}
+                  <Viewer key={"preview-" + current.id} file={current} actions={imageActions(current)} />
+                  {locations(current)}
+                </ScrollArea>
               </div>
             )}
           </div>,
           nav.host,
         )}
-      <div className="file-actions image-info">
-        <SettingsSectionHeading title={t("管理图片")} />
-        <Button variant="ghost" size="sm" onPress={toTop}>
-          <ArrowUpIcon size={16} aria-hidden="true" />
-          {t("返回顶部")}
-        </Button>
-      </div>
+      <SettingsListHeader
+        title={t("管理图片")}
+        description={t("查看图片占用的空间，选择图片后可批量管理。")}
+        placeholder={t("搜索图片或收藏")}
+        query={query}
+        onSearch={(value) => {
+          view("");
+          select([]);
+          search(value);
+        }}
+      >
+        <SelectMenu
+          label={t("文件类型")}
+          value={type}
+          onChange={(value) => {
+            view("");
+            select([]);
+            filter(value);
+          }}
+          options={options({ all: "全部类型", ...types })}
+        />
+        <SelectMenu
+          label={t("排序")}
+          value={sort}
+          onChange={(value) => {
+            setSequence([]);
+            order(value);
+          }}
+          options={options(orders)}
+        />
+      </SettingsListHeader>
       {!browsing && error && <p role="alert">{error}</p>}
       <SettingsCard className="file-list image-library">
-        <div className="file-actions">
-          <CompactSearchField
-            aria-label={t("搜索图片或收藏")}
-            value={query}
-            onChange={(value) => {
-              view("");
-              search(value);
-            }}
-            placeholder={t("搜索图片或收藏")}
-          />
-          <SelectMenu
-            label={t("文件类型")}
-            value={type}
-            onChange={(value) => {
-              view("");
-              filter(value);
-            }}
-            options={options({ all: "全部类型", ...types })}
-          />
-          <SelectMenu
-            label={t("排序")}
-            value={sort}
-            onChange={(value) => {
-              setSequence([]);
-              order(value);
-            }}
-            options={options(orders)}
-          />
-        </div>
-        {selected.length > 0 && actions(selected)}
+        {!!matches.length && (
+          <div className="image-selection" ref={selectAll}>
+            <CheckboxField
+              isSelected={allSelected}
+              isIndeterminate={selected.length > 0 && !allSelected}
+              isDisabled={busy}
+              onChange={() => select(allSelected ? [] : matches.map((f) => f.id))}
+            >
+              <Checkbox>{t("全选")}</Checkbox>
+            </CheckboxField>
+            <span aria-live="polite">
+              {selected.length
+                ? tf("已选 {count} 张 · {size}", { count: selected.length, size: totalSize(selected) })
+                : matches.length === 1
+                  ? t("共 1 张图片")
+                  : tf("共 {count} 张图片", { count: matches.length })}
+            </span>
+            <SettingsReveal>
+              {selected.length > 0 && (
+                <div className="file-actions">
+                  {downloadButton(selected)}
+                  <Button
+                    ref={removeTrigger}
+                    size="sm"
+                    variant="dangerGhost"
+                    isDisabled={busy}
+                    onPress={() => {
+                      lastTrigger.current = removeTrigger.current;
+                      report("");
+                      confirm(selected);
+                    }}
+                  >
+                    <TrashIcon size={16} aria-hidden="true" />
+                    {t("移除图片")}
+                  </Button>
+                </div>
+              )}
+            </SettingsReveal>
+          </div>
+        )}
         {!matches.length ? (
-          <p>{t(files ? "没有匹配的图片" : "正在读取…")}</p>
+          <div className="settings-empty-row">
+            {t(!files ? "正在读取…" : files.length ? "没有匹配的图片" : "暂无图片")}
+          </div>
         ) : (
           <>
             {matches.slice(0, limit).map((f) => (
               <div key={f.id} className="file-actions">
                 <FormCheckbox
+                  truncateLabel
                   label={imageTitle(f)}
-                  description={
-                    [...new Set(f.links.map((l) => t(types[l.role])))].join(" / ") +
-                    " · " +
-                    capacity(f.size) +
-                    " · " +
-                    tf("使用位置（{count}）", { count: f.links.length }) +
-                    " · " +
-                    formatUiDate(sort === "lastAccess" ? f.lastAccess : f.createdAt, true)
-                  }
+                  description={imageDescription(f, sort === "lastAccess" ? f.lastAccess : f.createdAt)}
                   isSelected={ids.includes(f.id)}
                   onChange={(yes) => select(yes ? [...ids, f.id] : ids.filter((i) => i !== f.id))}
                 />
@@ -591,24 +738,7 @@ export function LocalFileSettings({ toTop }: { toTop: () => void }) {
                 </Button>
               </div>
             ))}
-            {matches.length > limit && (
-              <div className="image-library-more">
-                <Button variant="ghost" size="sm" onPress={(event) => {
-                  const list = event.target.closest(".image-library");
-                  show(limit + 40);
-                  if (event.pointerType === "keyboard" || event.pointerType === "virtual") {
-                    requestAnimationFrame(() => {
-                      const first = list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[limit];
-                      first?.focus({ preventScroll: true });
-                      first?.closest(".file-actions")?.scrollIntoView({ block: "nearest" });
-                    });
-                  }
-                }}>
-                  {t("加载更多")}
-                  <ChevronDownIcon size={16} aria-hidden="true" />
-                </Button>
-              </div>
-            )}
+            {matches.length > limit && <SettingsLoadMore onLoad={() => show(limit + 40)} />}
           </>
         )}
       </SettingsCard>

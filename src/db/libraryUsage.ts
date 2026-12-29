@@ -52,6 +52,16 @@ async function contribution(name: string, since: number, database: typeof db, fo
       }
       const category = name === "snapshots" || name === "digests" ? name : "other";
       const json = JSON.stringify(row, function (key, value) {
+        if (
+          typeof value === "string" &&
+          (name === "savedItems" || name === "digests") &&
+          (key === "siteIcon" || key === "generatedCover" || (key === "image" && value.startsWith("data:")))
+        ) {
+          const size = encoder.encode(value).byteLength;
+          sizes[name === "digests" ? "issueImages" : "covers"] += size;
+          estimate += size;
+          return undefined;
+        }
         if (!(value instanceof Blob)) return value;
         sizes[
           key === "preview" ? "cache" : name === "digests" ? "issueImages" : this === row.pageShot ? "shots" : "covers"
@@ -64,7 +74,7 @@ async function contribution(name: string, since: number, database: typeof db, fo
       if (portable.has(name)) estimate += length + 1;
     });
   }
-  return { sizes, count, added, estimate, originals, large };
+  return { name, sizes, count, added, estimate, originals, large };
 }
 type Part = Awaited<ReturnType<typeof contribution>>;
 function combine(parts: Part[]) {
@@ -82,7 +92,17 @@ function combine(parts: Part[]) {
     originals += p.originals;
     large += p.large;
   }
-  return { sizes, count, added, estimate, originals, large, total: Object.values(sizes).reduce((a, b) => a + b, 0) };
+  const byStore = Object.fromEntries(parts.map((p) => [p.name, p.estimate]));
+  return {
+    byStore,
+    sizes,
+    count,
+    added,
+    estimate,
+    originals,
+    large,
+    total: Object.values(sizes).reduce((a, b) => a + b, 0),
+  };
 }
 const stores = (database: typeof db) => database.tables.map((t) => t.name).filter((n) => n !== "originals");
 export async function libraryUsage(since = 0, database = db) {
@@ -148,4 +168,20 @@ export async function librarySignature(library: SignatureInput) {
   if (rows.every((group) => !group.length)) return "empty";
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(rows)));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Original files shared by the library and digests are counted once, under images.
+export function backupSizes(usage: ReturnType<typeof combine>, scope: import("./backupService").Scope, preferences = 0) {
+  const { byStore, sizes } = usage;
+  const collections = (byStore.collections ?? 0) + (byStore.collectionMemberships ?? 0);
+  const text = byStore.snapshots ?? 0;
+  const digests = sizes.digests;
+  const originals = sizes.covers + sizes.shots;
+  const base = Math.max(0, usage.estimate - collections - text - digests - originals - sizes.issueImages);
+  return { base, collections, text, digests, images: originals + (scope.digests ? sizes.issueImages : 0), preferences };
+}
+
+export function scopeEstimate(usage: ReturnType<typeof combine>, scope: import("./backupService").Scope, preferences = 0) {
+  const sizes = backupSizes(usage, scope, preferences);
+  return (Object.keys(scope) as (keyof typeof scope)[]).reduce((sum, key) => sum + (scope[key] ? sizes[key] : 0), sizes.base);
 }

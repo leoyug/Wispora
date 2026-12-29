@@ -25,7 +25,7 @@ interface ImportDialogProps {
 
 type AddMode = "single" | "multiple";
 
-function parsePastedUrls(value: string) {
+export function parsePastedUrls(value: string) {
   const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   if (lines.length === 0) return { urls: [], error: t("请至少粘贴一个链接") };
 

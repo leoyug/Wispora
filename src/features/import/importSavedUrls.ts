@@ -58,3 +58,24 @@ export function reconcileImport(result: ImportSavedItemsResult, captures: Captur
   });
   return { addedItems, added: addedItems.length, skipped, ...(joined.size ? { joinedExistingIds: [...joined] } : {}) };
 }
+
+export async function saveWindow(rows:(import("@/src/lib/windowTabs").Page & {title?:string})[],enrich:boolean,collectionId?:string){
+  let failed=0;
+  const result=await importWithCapture(rows.map(r=>r.url),enrich,async()=>{
+    const addedItems:ImportSavedItemsResult["addedItems"]=[];
+    const joinedExistingIds:string[]=[];
+    let skipped=0;
+    for(const {url,title,tab} of rows){
+      try{
+        const saved=await inspirationRepository.createSavedItem({kind:"website",url,title,captureMethod:"import"},collectionId,tab);
+        if(saved.created)addedItems.push({id:saved.item.id,url});
+        else if(saved.item.archivedAt)failed++;
+        else if(saved.joinedCollection)joinedExistingIds.push(saved.item.id);
+        else skipped++;
+      }catch{failed++}
+    }
+    return {addedItems,added:addedItems.length,joinedExistingIds,skipped};
+  },collectionId);
+  if(result.added)void browser.runtime.sendMessage({type:"ai:process"}).catch(()=>undefined);
+  return {added:result.added,existing:(result.joinedExistingIds?.length??0)+result.skipped,failed};
+}

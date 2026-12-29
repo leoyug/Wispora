@@ -1,6 +1,6 @@
 import {Menu,MenuContent,MenuItem} from "@/src/components/ui/Menu"
 import {Button} from "@/src/components/ui/Button"
-import { GlobeIcon, FileIcon, UserCheckIcon, PlusIcon } from "@/src/components/ui/icons";
+import { CopyIcon, GlobeIcon, FileIcon, UserCheckIcon, PlusIcon } from "@/src/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import type { SavedItemKind } from "@/src/domain/inspiration";
 import { cn } from "@/src/lib/cn";
@@ -48,11 +48,12 @@ export function FloatingAddMenu({ onSelect, placement = "fixed" }: FloatingAddMe
   );
 }
 
-export function ToolbarAddMenu({onSelect}: Pick<FloatingAddMenuProps,"onSelect">){
+export function ToolbarAddMenu({onSelect,onWindow}: Pick<FloatingAddMenuProps,"onSelect">&{onWindow?:()=>void}){
  return <Menu>
  <Button variant="primary" raisedVariant="raisedPrimary" size="icon" className="toolbar-add" aria-label={t("添加")}><PlusIcon trigger="none" size={18} strokeWidth={2} focusable="false" aria-hidden="true"/></Button>
  <MenuContent aria-label={t("选择添加类型")} placement="bottom end">
  {actions.map(({kind,label,icon:Icon})=><MenuItem key={kind} onAction={()=>onSelect(kind)}><Icon size={17}/>{t(label)}</MenuItem>)}
+ {onWindow && <MenuItem onAction={onWindow}><CopyIcon size={17}/>{t("当前窗口标签页")}</MenuItem>}
  </MenuContent>
  </Menu>
 }

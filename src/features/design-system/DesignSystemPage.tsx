@@ -1,3 +1,4 @@
+import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import {initial} from '@/src/components/inspiration/LayoutPreferences'
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
@@ -47,7 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/ToggleGroup";
 import { Checkbox, CheckboxField, CheckboxGroup } from "@/src/components/ui/Checkbox";
 import { Button, buttonStyles } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
-import { SettingsCard, SettingsRow } from "@/src/components/settings/SettingsPrimitives";
+import { SettingsCard, SettingsGroup, SettingsRow, SettingsDisclosure, SettingsListHeader, SettingsLoadMore, SettingsActions } from "@/src/components/settings/SettingsPrimitives";
 import { AiProviderPicker } from "@/src/components/ai/AiProviderPicker";
 import type { AiProviderId } from "@/src/ai/types";
 import { aiProviderPresets } from "@/src/ai/presets";
@@ -199,6 +200,10 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const [previewOrder,setPreviewOrder] = useState<"newest"|"oldest"|"updated">("newest");
   const [previewLayout,setPreviewLayout]=useState(()=>initial());
   const [previewChipKeys, setPreviewChipKeys] = useState(new Set<string>(["title"]));
+  const [imageSelected, setImageSelected] = useState(false);
+  const [moreLoaded, setMoreLoaded] = useState(false);
+  const [listQuery,setListQuery]=useState("");
+  const [previewGroup, setPreviewGroup] = useState(true);
   const [previewKinds, setPreviewKinds] = useState(["website", "article"]);
   const [checkedFields, setCheckedFields] = useState<string[]>(["title"]);
   const [isDark, setIsDark] = useState(document.documentElement.dataset.theme === "dark");
@@ -308,7 +313,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               </div>
               <div className="component-row" role="group" aria-label={t("立体按钮")}>
                 <span>{t("立体按钮")}</span>
-                <Button variant="primary" raisedVariant="raisedPrimary">{t("保存设置")}</Button>
+                <SettingsActions onPreview={()=>setPreviewGroup(true)}><Button size="sm" variant="primary" raisedVariant="raisedPrimary">{t("保存设置")}</Button></SettingsActions>
                 <Button variant="raisedPrimary">{t("添加网站")}</Button>
                 <Button variant="raisedContrast">{t("查看全部结果")}</Button>
                 <Button variant="raisedSecondary">{t("导入收藏")}</Button>
@@ -330,7 +335,26 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最近收藏"), icon: <ArrowUpDownIcon size={16} /> }, { value: "oldest", label: t("最早收藏"), icon: <ArrowUpDownIcon size={16} /> }]} onChange={setPreviewSort} icon={<ArrowUpDownIcon size={18} aria-hidden="true" />} />
                 <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
+              <SettingsListHeader title={t("整理记录")} description={t("查看每条收藏的整理结果，失败后可用已保存的设置重试。")} placeholder={t("搜索收藏")} query={listQuery} onSearch={setListQuery}/>
+              <SettingsCard>
+                <div className="settings-list-row task-row" tabIndex={-1}><div><strong>Wispora</strong><span>{t("已完成")}</span></div></div>
+                {moreLoaded ? <div className="settings-list-row task-row" tabIndex={-1}><div><strong>Wispora Docs</strong><span>{t("处理中")}</span></div></div> : <SettingsLoadMore onLoad={() => setMoreLoaded(true)} />}
+              </SettingsCard>
+              <SettingsCard className="file-list image-library">
+                <div className="file-actions">
+                  <FormCheckbox truncateLabel label={"Wispora / ".repeat(12) + t("封面图片")} description={t("封面图片")} isSelected={imageSelected} onChange={setImageSelected} />
+                </div>
+              </SettingsCard>
               <SettingsCard className="ai-settings-card">
+                <SettingsGroup label={t("自动生成标签")} parent={
+                  <Switch label={t("自动生成标签")} description={t("只生成有内容依据的标签，没有合适的标签时留空。")} isSelected={previewGroup} onChange={setPreviewGroup} />
+                }>
+                  {previewGroup && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} defaultSelected />}
+                </SettingsGroup>
+                <SettingsDisclosure title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
+                  <SettingsRow title={t("简报标题")} description={t("每期简报最上方的标题。")}/>
+                  <SettingsRow title={t("每条收藏的介绍")} description={t("打开简报后，每条收藏下方的推荐理由。")}/>
+                </SettingsDisclosure>
                 <SettingsRow title={t("按钮样式")} description={<ButtonStyleDescription />} />
                 <SettingsRow title={t("整理效果预览")} description="Studio Kit · example.com">
                   <div className="ai-preview-tags"><Badge>UI</Badge><Badge>React</Badge><Badge>{t("设计系统")}</Badge></div>

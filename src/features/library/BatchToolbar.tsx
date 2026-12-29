@@ -21,7 +21,8 @@ import { ReadStatusIcon, getReadStatusAction } from "@/src/components/inspiratio
 import { inspirationRepository as repo, type BatchAction } from "@/src/db/repository";
 import type { CollectionMembership, InspirationCollection, LibraryItem, Tag } from "@/src/domain/inspiration";
 import { t, tf } from "@/src/i18n/ui";
-import { openBackgroundPages } from "@/src/lib/generalPreferences";
+import { openPages,orderedPages,type Page } from "@/src/lib/windowTabs";
+import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import { AddToCollectionDialog } from "./AddToCollectionDialog";
 import type { useBatchSelection } from "./useBatchSelection";
 
@@ -32,38 +33,30 @@ export function links(items: LibraryItem[], markdown = false) {
 }
 
 export function usePageOpener() {
-  const [pending, setPending] = useState<string[]>([]);
-  const running = useRef(false);
-  const { showToast } = useToast();
-  const run = async (urls: string[]) => {
-    if (running.current) return;
-    running.current = true;
-    try {
-      const opened = await openBackgroundPages(urls);
-      showToast(tf("已打开 {opened} / {total} 个页面", { opened, total: urls.length }), {
-        tone: opened === urls.length ? "success" : "warning",
-      });
-    } finally {
-      running.current = false;
-    }
+  const [pending,setPending]=useState<Page[]>([]);
+  const [newWindow,setNewWindow]=useState(false);
+  const [restore,setRestore]=useState(false);
+  const {showToast}=useToast();
+  const run=async()=>{
+    const {failed,groupFailed}=await openPages(pending,newWindow,restore);
+    showToast(tf("已打开 {opened} / {total} 个页面",{opened:pending.length-failed.length,total:pending.length}),{
+      tone:failed.length||groupFailed?"warning":"success",
+      description:groupFailed?t("部分标签页未能恢复分组。"):undefined,
+      action:failed.length?{label:t("重试"),onPress:()=>setPending(failed)}:undefined,
+    });
   };
   return {
-    open: (items: LibraryItem[]) => {
-      const urls = items.map((row) => row.url);
-      if (urls.length > 10) setPending(urls);
-      else void run(urls);
+    open:(items:LibraryItem[],members:CollectionMembership[]=[])=>{
+      const pages=orderedPages(items,members);
+      setNewWindow(false);
+      setRestore(pages.some(p=>p.tab?.group));
+      setPending(pages);
     },
-    confirm: (
-      <ConfirmDialog
-        isOpen={pending.length > 0}
-        title={t("打开全部页面")}
-        description={tf("将在后台打开 {count} 个页面，继续吗？", { count: pending.length })}
-        variant="primary"
-        confirmLabel={t("打开")}
-        onClose={() => setPending([])}
-        onConfirm={() => run(pending)}
-      />
-    ),
+    confirm:<ConfirmDialog isOpen={!!pending.length} title={t("打开全部页面")}
+      description={<><p>{tf("即将打开 {count} 个页面。",{count:pending.length})}</p>
+      <FormCheckbox label={t("在新窗口打开")} isSelected={newWindow} onChange={setNewWindow}/>
+      {pending.some(p=>p.tab?.group)&&<FormCheckbox label={t("恢复标签页组")} isSelected={restore} onChange={setRestore}/>}</>}
+      variant="primary" confirmLabel={t("打开")} onClose={()=>setPending([])} onConfirm={run}/>
   };
 }
 
@@ -77,7 +70,7 @@ interface Props {
   collectionId?: string;
   tags: Tag[];
   copy: (text: string) => Promise<void>;
-  open: (items: LibraryItem[]) => void;
+  open: (items: LibraryItem[], members?:CollectionMembership[]) => void;
 }
 
 export function BatchToolbar({ display, preview, batch, count, collections, memberships, collectionId, tags, copy, open }: Props) {
@@ -184,7 +177,7 @@ export function BatchToolbar({ display, preview, batch, count, collections, memb
           <span aria-live="polite">{summary}</span>
         </div>
         {n > 0 && <div className="batch-actions" aria-busy={busy}>
-          {button(t("打开网页"), <ExternalLinkIcon />, () => open(selected))}
+          {button(t("打开网页"), <ExternalLinkIcon />, () => open(selected,memberships.filter(m=>m.collectionId===collectionId)))}
           <Menu>
             <Button variant="secondary" size="icon" aria-label={t("复制")} isDisabled={disabled}>
               <CopyIcon />

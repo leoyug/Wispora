@@ -1313,3 +1313,63 @@ html[data-theme="light"] .sliding-nav > .sliding-highlight {
 .sliding-nav:has(> .sliding-highlight:not([hidden])) .nav-item.button-ghost:not(.is-active):is(:hover,[data-hovered]) {
   background: transparent;
 }
+
+.settings-reveal { overflow: clip; overflow-clip-margin: var(--border-width-one); }
+.settings-card-row:has(> .settings-card-row-detail :is(.tag-input-control, .field)) { row-gap: 12px; }
+.settings-card-row:has(> .settings-card-row-detail textarea) { padding-bottom: 16px; }
+/* Keep the scrolling text inset while drawing the outline on the outer edge. */
+.settings-card-row-detail textarea.field-input {
+  border-block: 10px solid transparent;
+  padding-block: 2px;
+  box-shadow: 0 0 0 var(--border-width-half) var(--color-border-surface);
+}
+.settings-card-row-detail textarea.field-input:focus {
+  box-shadow: 0 0 0 3px var(--color-action-primary-tint-hover);
+}
+@media (max-width: 850px) {
+  .settings-card-row:has(> .settings-card-row-control .field) { row-gap: 12px; }
+}
+.settings-load-more { display: flex; justify-content: center; padding: 8px 16px; }
+.settings-list-row.task-row > div:first-child { gap: 4px; }
+.settings-list-row.task-row strong { font-size: var(--text-body); }
+.settings-list-row.task-row span { font-size: var(--text-control); }
+.settings-list-row.task-row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.settings-group-options {
+  background:var(--color-background-subtle);
+  border-top:1px solid var(--color-border-elevated);
+  min-width:0;
+}
+.settings-group-options > * + * { position:relative; }
+.settings-group-options > * + *::before {
+  content:""; position:absolute; inset:0 16px auto;
+  border-top:1px solid var(--color-border-elevated);
+}
+.settings-chevron { display:inline-flex; pointer-events:none; }
+.settings-chevron[data-open=true] { rotate:180deg; }
+@media(prefers-reduced-motion:no-preference){.settings-chevron{transition:rotate 180ms ease-out}}
+.settings-page-header > .settings-actions, .settings-list-heading .settings-section-heading-action {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.settings-page-header:has(.settings-actions){flex-wrap:wrap;gap:8px}
+.settings-actions{margin-inline-start:auto}
+.settings-list-heading .tag-search-field {width:200px;min-width:0}
+.settings-list-heading .select-menu-trigger {min-height:40px;gap:8px;white-space:nowrap}
+.settings-list-heading {align-items:center}
+.settings-sections {display:grid; gap:28px; padding:1px; grid-template-columns:minmax(0,1fr)}
+@container(max-width:720px){
+ .settings-list-heading{flex-direction:column;align-items:stretch;gap:10px}
+ .settings-list-heading .tag-search-field{flex:1 1 170px}
+}
+@container(max-width:460px){
+ .settings-list-heading .tag-search-field{flex-basis:100%}
+}
+.settings-list-row .task-description {white-space:normal;overflow-wrap:anywhere}
+.settings-example-card {width:min(340px,100%);margin-inline:auto;min-width:0}
+
+.detail-overlay.settings-example-overlay { z-index:61; }
+.settings-list-heading .tag-search-field input:focus-visible,
+.settings-card-row-detail .tag-input-control input:focus-visible { outline: none; }
+
+.password-field { position: relative; min-width: 0; }
+.password-field input.field-input { padding-inline-end: 44px; min-height: 42px; }
+.password-field > .button { position: absolute; inset-inline-end: 3px; bottom: 3px; }

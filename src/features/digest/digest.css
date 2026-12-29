@@ -110,3 +110,16 @@
 .digest-settings .segmented-option { padding-inline: 4px; font-size: var(--text-control); white-space: nowrap; }
 
 .press-grid .digest-error-row { margin-top: 12px; flex-wrap: wrap; }
+
+.digest-prompt-actions .button-ghost,
+.digest-prompt-actions .button-ghost:hover:not([data-disabled]) {
+  padding-inline: 0;
+  background: transparent;
+}
+.digest-prompt-actions { display: flex; gap: 16px; flex-wrap: wrap; }
+.digest-default-prompt { display: grid; justify-items: start; gap: 12px; padding-bottom: 16px; }
+.digest-default-prompt p { margin: 0; white-space: pre-line; font-size: var(--text-body); line-height: 1.6; color: var(--color-content-secondary); }
+@media (max-width: 850px) {
+  .settings-card-row:has(.digest-prompt-actions) { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+  .settings-card-row-control:has(.digest-prompt-actions) { justify-content: start; }
+}

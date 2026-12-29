@@ -35,7 +35,7 @@ export function App() {
   useAppLanguage();
   const digestDate = useDigestDate();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const [browsing, setBrowsing] = useState(false);
+  const [browsing, setBrowsing] = useState<boolean | "remove">(false);
   const [digestId, openDigest] = useState<string | null>(null);
   const [itemId, openItem] = useState<string | null>(null);
   const [settingsOpen,setSettingsOpen]=useState(false)
@@ -132,8 +132,8 @@ export function App() {
   const label=t("设置")
   return <ImageNavigation.Provider value={{host, setBrowsing, itemId, openItem, digestId, openDigest}}><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
   <Suspense fallback={null}>
-  <ModalOverlay className="settings-backdrop" isDismissable={!browsing} isKeyboardDismissDisabled={browsing} isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
-  <Modal className="settings-modal"><Dialog aria-label={itemId ? t("收藏项详情") : digestId ? t("内容简报") : browsing ? t("图片预览") : label} className="settings-dialog">
+  <ModalOverlay className="settings-backdrop" isDismissable={!browsing} isKeyboardDismissDisabled={!!browsing} isOpen={settingsOpen||routed} onOpenChange={v=>{if(!v)close()}}>
+  <Modal className="settings-modal"><Dialog aria-label={itemId ? t("收藏项详情") : digestId ? t("内容简报") : browsing === "remove" ? t("移除图片？") : browsing ? t("图片预览") : label} className="settings-dialog">
   {digestId && <div className="settings-digest" tabIndex={-1}
     ref={focusDigest}
     onKeyDown={e=>{
@@ -147,7 +147,7 @@ export function App() {
     </Suspense>
   </div>}
   <div ref={setHost} className="settings-layer" />
-  <div className="settings-base" inert={browsing}>
+  <div className="settings-base" inert={!!browsing}>
   <div className="settings-close"><CloseButton label={t("关闭设置")} onClose={close}/></div>
   <SettingsPage key={route} initialSection={route.endsWith("/digest")?"digest":"appearance"}/>
   </div>

@@ -1,3 +1,5 @@
+import Lock from "kubai-icons-react/line/icons/lock";
+import Trash from "kubai-icons-react/line/icons/trash";
 import Globe from "kubai-icons-react/icons/globe";
 import FileText from "kubai-icons-react/icons/file-text";
 import UserCheck from "kubai-icons-react/icons/user-check";
@@ -40,6 +42,8 @@ export function DialogTitle(props: ComponentProps<typeof AriaHeading>) {
 }
 
 const formIcons = {
+  lock: [Lock, "var(--color-content-collection-blue)"],
+  trash: [Trash, "var(--color-feedback-error-content)"],
   "globe": [Globe, "var(--color-content-collection-blue)"],
   "file-text": [FileText, "var(--color-content-collection-orange)"],
   "user-check": [UserCheck, "var(--color-content-collection-green)"],

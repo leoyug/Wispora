@@ -1930,7 +1930,8 @@ html:has(.app-shell) {
   .library-shell .toolbar-right .compact-search .search-trigger-shortcut { display: none; }
 }
 .settings-base, .settings-layer {display:contents;}
-.settings-base[inert], .image-browser[inert] {visibility:hidden;}
+.settings-base[inert], .image-layer[inert] {visibility:hidden;}
+.settings-dialog:has(.image-removal):not(:has(.image-browser)) .settings-base[inert] { visibility: visible; }
 .settings-modal:has(.settings-item-detail) {
   overflow:visible;
   background:none;

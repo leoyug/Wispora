@@ -1,3 +1,8 @@
+import Eye from "kubai-icons-react/line/icons/eye";
+import EyeOff from "kubai-icons-react/line/icons/eye-off";
+import Lock from "kubai-icons-react/line/icons/lock";
+import Server from "kubai-icons-react/line/icons/server";
+import FileArchive from "kubai-icons-react/line/icons/file-archive";
 import Shield from "kubai-icons-react/line/icons/shield-check";
 import { createContext, forwardRef, memo, useContext } from "react";
 import type { KubaiIconComponent, KubaiIconProps } from "kubai-icons-react/line";
@@ -99,6 +104,11 @@ function interfaceIcon(Icon: KubaiIconComponent, stroke = 1.75) {
 }
 
 export const AdjustIcon = /* @__PURE__ */ interfaceIcon(Adjust);
+export const EyeIcon = /* @__PURE__ */ interfaceIcon(Eye);
+export const EyeOffIcon = /* @__PURE__ */ interfaceIcon(EyeOff);
+export const LockIcon = /* @__PURE__ */ interfaceIcon(Lock);
+export const ServerIcon = /* @__PURE__ */ interfaceIcon(Server);
+export const FileArchiveIcon = /* @__PURE__ */ interfaceIcon(FileArchive);
 export const ArchiveIcon = /* @__PURE__ */ interfaceIcon(Archive);
 export const ArrowUpIcon = /* @__PURE__ */ interfaceIcon(ArrowUp);
 export const ArrowLeftIcon = /* @__PURE__ */ interfaceIcon(ArrowLeft);

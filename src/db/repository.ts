@@ -432,11 +432,11 @@ export class InspirationRepository {
     return views.map((view) => ({ ...view, tags: view.tagIds.flatMap((id) => tagsById.get(id) ?? []) }));
   }
 
-  async createSavedItem(input: CreateSavedItemInput, collectionId?: string): Promise<CreateSavedItemResult> {
+  async createSavedItem(input: CreateSavedItemInput, collectionId?: string, tab?: CollectionMembership["tab"]): Promise<CreateSavedItemResult> {
     const canonicalUrl = normalizeUrl(input.url);
     const joinExisting = async (item: SavedItem): Promise<CreateSavedItemResult> => {
       if (!collectionId || item.archivedAt) return { created: false, item };
-      return { created: false, item, joinedCollection: await this.addToCollection(collectionId, item.id) };
+      return { created: false, item, joinedCollection: await this.addToCollection(collectionId, item.id, tab) };
     };
     const tables = collectionId
       ? [this.database.savedItems, this.database.tasks, this.database.collections, this.database.collectionMemberships]
@@ -492,7 +492,7 @@ export class InspirationRepository {
         };
         await this.database.savedItems.add(item);
         await this.database.tasks.bulkAdd([captureTask, aiTask]);
-        if (collectionId) await this.addToCollection(collectionId, item.id);
+        if (collectionId) await this.addToCollection(collectionId, item.id, tab);
         return { created: true, item };
       });
       if (collectionId && !result.created) return result;
@@ -1151,7 +1151,7 @@ export class InspirationRepository {
     });
   }
 
-  async addToCollection(collectionId: string, itemId: string) {
+  async addToCollection(collectionId: string, itemId: string, tab?: CollectionMembership["tab"]) {
     return this.database.transaction("rw", this.database.collections, this.database.savedItems, this.database.collectionMemberships, async () => {
       const [collection, item, existing] = await Promise.all([
         this.database.collections.get(collectionId),
@@ -1160,8 +1160,11 @@ export class InspirationRepository {
       ]);
       if (!collection) throw new Error("灵感集不存在");
       if (!item) throw new Error("收藏项不存在");
-      if (existing) return false;
-      await this.database.collectionMemberships.add({ id: createId("membership"), collectionId, itemId, createdAt: Date.now() });
+      if (existing) {
+        if(tab) await this.database.collectionMemberships.update(existing.id,{tab});
+        return false;
+      }
+      await this.database.collectionMemberships.add({ tab, id: createId("membership"), collectionId, itemId, createdAt: Date.now() });
       return true;
     });
   }

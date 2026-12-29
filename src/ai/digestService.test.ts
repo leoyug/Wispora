@@ -675,3 +675,18 @@ it.each(["zh", "en"] as const)("keeps the same editorial guidance in %s previews
   expect(prompts).toEqual([prompts[0], prompts[0]]);
   for (const guidance of Object.values(digestPrompts[language])) expect(prompts[0]).toContain(guidance);
 });
+
+it("does not buy a cover for a scheduled issue with a legacy image grant", async () => {
+  const { schedule, send } = await setup();
+  const grant = new Date(2024, 1, 1, 12).getTime();
+  const row = item("visible", { createdAt: grant });
+  const edition = buildDigest("daily", grant, [row]);
+  schedule.options!.automatic = true;
+  schedule.options!.generation = "ai";
+  schedule.automaticSince = grant;
+  schedule.imageGrant = JSON.stringify([schedule.authorization, schedule.options!.imageModel]);
+  const result = await generateDigest(digestConfirmation(schedule), async () => [row], {edition, grant});
+  expect(result).toMatchObject({title:"Design"});
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]?.[0]).not.toContain("/images/generations");
+});

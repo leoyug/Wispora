@@ -4,7 +4,7 @@ import type { AiProviderId } from "@/src/ai/types";
 import { Button } from "@/src/components/ui/Button";
 import { PopoverDialog } from "@/src/components/ui/Menu";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
-import { ChevronDownIcon, PlusIcon } from "@/src/components/ui/icons";
+import { ChevronDownIcon, PlusIcon, ServerIcon } from "@/src/components/ui/icons";
 import { t } from "@/src/i18n/ui";
 import "./provider-picker.css";
 
@@ -29,7 +29,7 @@ const brands = {
 const ids = Object.keys(brands) as AiProviderId[];
 const clean = (s: string) => s.toLowerCase().replace(/[\s.()（）_-]/g, "");
 
-function Brand({ id }: { id: AiProviderId }) {
+function Brand({ id, selected = false, inTrigger = false }: { id: AiProviderId; selected?: boolean; inTrigger?: boolean }) {
   // Avoid duplicate SVG gradient and clip path IDs in the trigger and the open grid.
   const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, "") + "-";
   const [name, file] = brands[id];
@@ -40,6 +40,8 @@ function Brand({ id }: { id: AiProviderId }) {
     <>
       {mark ? (
         <span aria-hidden="true" className="ai-provider-logo" dangerouslySetInnerHTML={{ __html: mark }} />
+      ) : selected ? (
+        <ServerIcon aria-hidden="true" focusable="false" size={inTrigger ? 18 : 24} strokeWidth={inTrigger ? 1.75 : 1.25} />
       ) : (
         <PlusIcon aria-hidden="true" focusable="false" size={24} />
       )}
@@ -113,7 +115,7 @@ function Choices({ value, onChange, close }: Props & { close: () => void }) {
       <div className="icon-picker-grid" ref={grid}>
         {list.map((id) => (
           <Button key={id} variant="ghost" size="sm" aria-pressed={id === value} onPress={() => choose(id)}>
-            <Brand id={id} />
+            <Brand id={id} selected={value === id} />
           </Button>
         ))}
         {!list.length && <p role="status">{t("没有匹配的服务商")}</p>}
@@ -136,7 +138,7 @@ export function AiProviderPicker(props: Props) {
             variant="secondary"
             className="toolbar-trigger select-menu-trigger ai-provider-button"
           >
-            <Brand id={props.value} />
+            <Brand id={props.value} selected inTrigger />
             <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
           </Button>
         }

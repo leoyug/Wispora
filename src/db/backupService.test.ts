@@ -18,7 +18,7 @@ async function preview() {
     backup: backup as unknown as Parameters<typeof restoreBackup>[0],
     preferences: { "wispora.backup.interval": "weekly" },
   });
-  return { ...result, name: "test.zip", size: 1 };
+  return { ...result, name: "test.zip", fileCount: 1, size: 1 };
 }
 
 beforeEach(() => {

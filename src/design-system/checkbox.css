@@ -26,3 +26,7 @@
     border-color: var(--color-action-primary);
   }
 }
+
+.form-checkbox:has(.checkbox-label-truncated) { grid-template-columns: minmax(0, 1fr); }
+.form-checkbox .checkbox-choice:has(.checkbox-label-truncated) { min-width: 0; max-width: 100%; }
+.checkbox-label-truncated { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

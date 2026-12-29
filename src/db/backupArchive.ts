@@ -18,20 +18,25 @@ const tables = [
   "collections",
   "collectionMemberships",
 ] as const;
+const scopeSchema = z.object({
+  images: z.boolean(), text: z.boolean(), digests: z.boolean(), preferences: z.boolean(), collections: z.boolean(),
+});
+export type BackupScope = z.infer<typeof scopeSchema>;
 const manifestSchema = z.object({
   format: z.literal("wispora-archive"),
   version: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.number().finite(),
   counts: z.record(z.enum(tables), z.number().int().nonnegative()),
   preferences: portablePreferences,
+  scope: scopeSchema.optional(),
 });
 export const damaged = "备份文件已损坏或内容不完整。";
 const outdated = "请更新 Wispora 后再恢复此备份。";
 const tooLarge = "备份超出当前支持的大小，请保留原始数据。";
 export class BackupFileError extends Error {}
 
-export function checkLimit(size: number, count: number, legacy = false) {
-  if (size > (legacy ? 100 * MiB : maxBytes) || count > maxFiles) throw new BackupFileError(tooLarge);
+export function checkLimit(size: number, count: number, legacy = false, extended = false) {
+  if (size > (legacy ? 100 * MiB : extended ? 4096 * MiB : maxBytes) || count > maxFiles) throw new BackupFileError(tooLarge);
 }
 function invalid(): never {
   throw new BackupFileError(damaged);
@@ -44,6 +49,8 @@ export function backupFilename(now: Date) {
 export async function createArchive(
   library: Awaited<ReturnType<typeof readLibrary>>,
   preferences: PortablePreferences,
+  extended = false,
+  scope?: BackupScope,
 ) {
   // Apply the restore schema before creating a ZIP or recording a successful backup.
   try {
@@ -60,7 +67,7 @@ export async function createArchive(
     if (paths.has(name)) return;
     paths.add(name);
     total += blob.size;
-    checkLimit(total, paths.size);
+    checkLimit(total, paths.size,false,extended);
     await writer.add(name, new BlobReader(blob), { level });
   }
   const counts = Object.fromEntries(tables.map((key) => [key, library[key].length]));
@@ -69,6 +76,7 @@ export async function createArchive(
     version: 2,
     exportedAt: library.exportedAt,
     counts,
+    scope,
     preferences,
   });
   await add("manifest.json", new Blob([JSON.stringify(manifest)]), 6);
@@ -121,14 +129,14 @@ export async function createArchive(
     await flush();
   }
   const file = await writer.close();
-  checkLimit(file.size, paths.size);
+  checkLimit(file.size, paths.size,false,extended);
   return file;
 }
 
-export type ImportedLibrary = { backup: Backup; preferences?: PortablePreferences };
-export async function openArchive(file: Blob): Promise<ImportedLibrary> {
+export type ImportedLibrary = { backup: Backup; scope?: BackupScope; preferences?: PortablePreferences };
+export async function openArchive(file: Blob, extended=false): Promise<ImportedLibrary> {
   try {
-    checkLimit(file.size, 1);
+    checkLimit(file.size, 1,false,extended);
     if ((await file.slice(0, 2).text()) !== "PK") {
       checkLimit(file.size, 1, true);
       const data = JSON.parse(await file.text());
@@ -143,7 +151,7 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
       for await (const entry of reader.getEntriesGenerator()) {
         if (entry.directory || entry.encrypted || files.has(entry.filename)) invalid();
         size += entry.uncompressedSize;
-        checkLimit(size, files.size + 1);
+        checkLimit(size, files.size + 1,false,extended);
         files.set(entry.filename, entry);
       }
       async function take(name: string) {
@@ -205,7 +213,7 @@ export async function openArchive(file: Blob): Promise<ImportedLibrary> {
         data[key] = rows;
       }
       if (files.size) invalid();
-      return { backup: parseBackup(data), preferences: manifest.preferences };
+      return { backup: parseBackup(data), preferences: manifest.preferences, scope: manifest.scope };
     } finally {
       await reader.close();
     }
