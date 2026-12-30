@@ -737,6 +737,20 @@ html[data-theme="dark"] .wd-backdrop {
     bottom: 24px;
   }
 }
+/* Add the two complementary opacities without exposing the stage between them. */
+.wd-stage[data-preview-pair] { isolation: isolate; }
+.wd-stage[data-preview-pair] > :is(.wd-web, .wd-note)[inert] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .wd-stage[data-preview-pair] > :is(.wd-web, .wd-note) {
+    transition: opacity var(--duration-quick) var(--ease-smooth-out);
+  }
+  html:not([data-motion="reduce"]) .wd-stage[data-preview-pair] > .wd-web:has(.wd-photo) {
+    mix-blend-mode: plus-lighter;
+  }
+}
 .wd-preview-switch {
   position: absolute;
   top: 16px;

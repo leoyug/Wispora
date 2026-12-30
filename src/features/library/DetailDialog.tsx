@@ -1,3 +1,4 @@
+import { useWebsitePreview } from "./useWebsitePreview";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { attachDetailCaret } from "./detailCaret";
 import { prefersReducedMotion } from "@/src/lib/reducedMotion";
@@ -118,7 +119,7 @@ function Session(props: Active) {
       const stage = root.current?.querySelector(".wd-stage:not(.wd-out)");
       if (stage) beforeResize.current = {
         stage: stage.getBoundingClientRect(),
-        photo: stage.querySelector('.wd-photo[aria-pressed="false"]')?.getBoundingClientRect(),
+        photo: stage.querySelector('.wd-web:not([inert]) .wd-photo[aria-pressed="false"]')?.getBoundingClientRect(),
       };
     }
     setPanels((last) => ({ ...last, [panel]: open }));
@@ -131,7 +132,7 @@ function Session(props: Active) {
     const after = stage.getBoundingClientRect();
     const dx = before.stage.left + before.stage.width / 2 - after.left - after.width / 2;
     const timing = { duration: 280, easing: "cubic-bezier(.2,.75,.22,1)" };
-    const photo = stage.querySelector<HTMLElement>(".wd-photo");
+    const photo = stage.querySelector<HTMLElement>(".wd-web:not([inert]) .wd-photo");
     const width = photo?.offsetWidth;
     const scale = before.photo && width ? before.photo.width / width : 1;
     const slide = stage.animate([{ translate: dx + "px 0" }, { translate: "0 0" }], timing);
@@ -327,7 +328,10 @@ function Detail({
   const showPageShot = previewShot ?? prefersShot(item.cover, detailPreview === "screenshot");
   const coverItem = item.kind === "website" ? { ...item, cover: websiteImage(item.cover) } : item;
   const availableShot = item.localShot ?? item.pageShot;
-  const pageShot = item.kind === "website" && showPageShot ? availableShot : undefined;
+  const wantsShot = item.kind === "website" && !!availableShot && showPageShot;
+  const previewView = useWebsitePreview(wantsShot);
+  const pageShot = item.kind === "website" && previewView.mountShot ? availableShot : undefined;
+  const showingShot = !!pageShot && previewView.shown;
   const pageShotUrl = useLocalImage(pageShot && "blob" in pageShot ? pageShot.blob : undefined);
   const cover = !!(coverItem.cover.image || coverItem.cover.blob || coverItem.cover.fileId) && !failed;
   const blocked = !!screenshot || !!image || !!pending || !!confirm;
@@ -772,6 +776,7 @@ function Detail({
     >
       <div
         className="wd-stage"
+        data-preview-pair={pageShot && previewView.mountCover ? "" : undefined}
         inert={blocked || (small && expanded)}
         onClick={(e) => {
           if (e.target === e.currentTarget) background();
@@ -779,7 +784,7 @@ function Detail({
       >
         {item.kind === "website" && !sheet && !zoomed && (
           <div className="wd-preview-switch">
-            <SegmentedControl<"shot" | "cover"> label={t("切换预览")} value={pageShot ? "shot" : "cover"}
+            <SegmentedControl<"shot" | "cover"> label={t("切换预览")} value={wantsShot ? "shot" : "cover"}
               options={[
                 { id: "shot", label: t("截图"), icon: <CameraIcon size={16} /> },
                 { id: "cover", label: t("封面"), icon: <ImageIcon size={16} /> },
@@ -791,19 +796,20 @@ function Detail({
               }} />
           </div>
         )}
-        {sheet ? (
-          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} />
-        ) : pageShot ? (
-          <div className="wd-web" onClick={e => { if (e.target === e.currentTarget) background(); }}>
+        {!sheet && pageShot && (
+          <div className="wd-web" ref={previewView.shotRef} inert={!showingShot} onClick={e => { if (e.target === e.currentTarget) background(); }}>
             <div className="wd-shot" style={{ aspectRatio: pageShot.width / pageShot.height }}>
               <ScrollArea orientation="vertical" viewportProps={{ className: "wd-shot-scroll", role: "region", "aria-label": t("网页长截图"), tabIndex: 0 }}>
                 {"id" in pageShot ? (
-                  <ShotSegments key={pageShot.id} shot={pageShot} label={tf("{title} 封面", { title: item.title })} unavailable={() => setShowPageShot(false)} />
+                  <ShotSegments key={pageShot.id} shot={pageShot} label={tf("{title} 封面", { title: item.title })} unavailable={() => { if (wantsShot) setShowPageShot(false); }} />
                 ) : <img src={pageShotUrl} width={pageShot.width} height={pageShot.height}
-                  alt={tf("{title} 封面", { title: item.title })} onError={() => setShowPageShot(false)} />}
+                  alt={tf("{title} 封面", { title: item.title })} onError={() => { if (wantsShot) setShowPageShot(false); }} />}
               </ScrollArea>
             </div>
           </div>
+        )}
+        {sheet ? (
+          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -827,9 +833,11 @@ function Detail({
             </div>
             <FollowUpdates key={item.url} url={item.url} />
           </div>
-        ) : (
+        ) : previewView.mountCover && (
           <>
             <div
+              ref={previewView.coverRef}
+              inert={showingShot}
               className="wd-web"
               onClick={(e) => {
                 if (e.target === e.currentTarget) background();
@@ -840,7 +848,7 @@ function Detail({
               </DetailImage>
             </div>
             {!zoomed && !cover && (
-              <div className="wd-note">
+              <div className="wd-note" inert={showingShot}>
                 <span>{item.cover.isUserSelected ? t("原封面无法加载") : t("未获取到 OG 图，此封面由 Wispora 自动生成")}</span>
               </div>
             )}

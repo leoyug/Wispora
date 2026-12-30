@@ -1,6 +1,6 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
-  "修复部分网站从详情自动截图后，首屏以下内容变黑的问题。": "Fixed black areas below the first screen when capturing some websites from the details view.",
+  "修复部分网站从详情自动截图后，首屏以下内容变黑的问题。切换截图和封面时，当前画面会保留到新画面就绪。切回截图可继续从刚才的位置浏览。": "Fixed black areas below the first screen when capturing some websites from the details view. When switching between the screenshot and cover, the current image stays visible until the next one is ready. Switching back restores your scroll position.",
   "菜单高亮": "Menu highlights",
   "在下拉列表和操作菜单中移动指针时，高亮背景会跟随移动，勾选标记保留在已选项上。": "Highlights now follow the pointer in dropdowns and action menus. The checkmark stays on the selected option.",
   "网站封面": "Website covers",
