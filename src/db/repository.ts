@@ -178,7 +178,11 @@ export class InspirationRepository {
         cover.label = kindLabels[nextKind];
         cover.motif = nextKind === "follow" ? "orb" : "type";
       }
+      if (nextKind === "website" && (input.coverSource === "default" || input.coverSource === "screenshot")) {
+        cover.websiteSource = input.coverSource;
+      }
       if (input.coverBlob || input.coverOgImage) {
+        delete cover.websiteSource;
         cover.source = input.coverSource ?? (input.coverBlob ? "upload" : "og");
         cover.ogImage = input.coverOgImage ?? cover.ogImage ?? (item.kind !== "article" ? cover.image : undefined);
         cover.image = input.coverOgImage;

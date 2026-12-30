@@ -19,7 +19,7 @@ const digestEntrySchema = z.object({
   title: z.string(), url: z.string().url().refine((value) => /^https?:$/.test(new URL(value).protocol)),
   siteHost: z.string(), description: z.string(), tags: z.array(z.string()), createdAt: z.number().finite(),
   siteIcon: z.string().optional(), siteIconAutoBackground: z.literal("dark").optional(), siteIconBackgroundOverride: z.enum(["light", "dark"]).optional(),
-  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional(), source: z.enum(["default", "og", "screenshot", "upload"]).optional(), ogImage: z.string().optional() }),
+  cover: z.object({ background: z.string(), foreground: z.string(), label: z.string(), motif: z.enum(["type", "grid", "orb"]), image: z.string().optional(), blob: z.union([z.string(), z.instanceof(Blob)]).optional(), width: z.number().optional(), height: z.number().optional(), isUserSelected: z.boolean().optional(), websiteSource: z.enum(["default", "screenshot"]).optional(), source: z.enum(["default", "og", "screenshot", "upload"]).optional(), ogImage: z.string().optional() }),
 });
 const digestSchema = z.object({
   archiveCopy: z.object({ title: z.string(), names: z.array(z.string()) }).optional(),

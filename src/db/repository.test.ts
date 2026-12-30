@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { joinedImportTarget, reconcileImport } from "@/src/features/import/importSavedUrls";
+import { prefersShot, websiteImage, websiteSource } from "@/src/domain/websiteCover";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "@/src/domain/inspiration";
@@ -55,6 +56,32 @@ describe("InspirationRepository", () => {
     expect(await repo.getSavedItem(article.item.id)).toMatchObject({ title: "Custom", description: "", tagIds: [] });
     expect((await repo.captureContext(url)).matches.find(row => row.kind === "website")?.tags).toEqual(["Web"]);
     expect(await db.savedItems.count()).toBe(2);
+  });
+
+  it("remembers website overrides across reads and separates preview captures from selection", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const { item } = await repo.createSavedItem({ kind: "website", url: createCapture().url });
+    const read = async () => (await new InspirationRepository(db).getSavedItem(item.id))!.cover;
+    const blob = new Blob(["sample"], { type: "image/webp" });
+    const pageShot = { blob, preview: blob, width: 800, height: 1200 };
+    await repo.updateSavedItem(item.id, { pageShot });
+    expect(websiteSource(await read())).toBe("default");
+    await repo.updateSavedItem(item.id, { coverSource: "screenshot" });
+    expect(prefersShot(await read(), false)).toBe(true);
+    const og = "https://example.com/image.png";
+    await repo.updateSavedItem(item.id, { coverSource: "og", coverOgImage: og });
+    expect(prefersShot(await read(), true)).toBe(false);
+    expect(websiteImage(await read()).image).toBe(og);
+    await repo.updateSavedItem(item.id, { coverSource: "screenshot", pageShot });
+    expect(prefersShot(await read(), false)).toBe(true);
+    await repo.updateSavedItem(item.id, { coverSource: "upload", coverBlob: blob });
+    expect(prefersShot(await read(), true)).toBe(false);
+    expect(websiteImage(await read()).blob).toBeTruthy();
+    await repo.updateSavedItem(item.id, { coverSource: "default" });
+    for (const global of [false, true]) expect(prefersShot(await read(), global)).toBe(global);
+    expect(websiteImage(await read()).image).toBe(og);
+    expect(websiteImage(await read()).blob).toBeUndefined();
   });
 
   it("adds and replaces a website screenshot independently of the OG image", async () => {

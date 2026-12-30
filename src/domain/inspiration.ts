@@ -42,6 +42,7 @@ export interface CoverData {
   width?: number;
   height?: number;
   isUserSelected?: boolean;
+  websiteSource?: "default" | "screenshot";
   source?: "default" | "og" | "screenshot" | "upload";
   ogImage?: string;
 }

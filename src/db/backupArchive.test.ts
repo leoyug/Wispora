@@ -226,6 +226,7 @@ it("restores a full-page image and OG image, keeping legacy inline previews", as
     width: 960,
     height: 4200,
   });
+  await repo.updateSavedItem(item.id, { coverSource: "screenshot" });
   const archive = await createArchive(await readLibrary(source), {});
   const legacy = new Blob([JSON.stringify(await createBackup(source))]);
   for (const file of [archive, legacy]) {
@@ -233,6 +234,7 @@ it("restores a full-page image and OG image, keeping legacy inline previews", as
     await restoreBackup(backup, target);
     const [saved] = (await readLibrary(target)).savedItems;
     expect(saved?.cover.image).toBe(image);
+    expect(saved?.cover.websiteSource).toBe("screenshot");
     expect(saved?.pageShot).toMatchObject({ width: 960, height: 4200 });
     expect(await saved?.pageShot?.blob.text()).toBe("long");
     expect(await saved?.pageShot?.preview.text()).toBe(file === legacy ? "preview" : "long");

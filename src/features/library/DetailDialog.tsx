@@ -17,6 +17,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { ShotSegments } from "./ShotSegments";
+import { prefersShot, websiteImage, websiteSource } from "@/src/domain/websiteCover";
 import { CoverArt, useLocalImage } from "@/src/components/inspiration/CoverArt";
 import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
 import { captureSavedWebsite, fetchCoverOgImage, requestVisibleCover } from "@/src/capture/detailCover";
@@ -283,7 +284,7 @@ function Detail({
   const { coverSource, detailPreview } = useGeneralPreferences();
   const shot = useRef<AbortController | null>(null);
   useEffect(() => () => shot.current?.abort(), []);
-  const [screenshot, setScreenshot] = useState<"screenshot" | "default" | null>(null);
+  const [screenshot, setScreenshot] = useState<"screenshot" | "default" | "preview" | null>(null);
   const [pending, preview] = useState<{ file: File; source: CoverChoice } | null>(null);
   const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -322,11 +323,13 @@ function Detail({
   const article = item.kind === "article";
   const follow = item.kind === "follow";
   const sheet = article || reading;
-  const [showPageShot, setShowPageShot] = useState(detailPreview === "screenshot");
+  const [previewShot, setShowPageShot] = useState<boolean>();
+  const showPageShot = previewShot ?? prefersShot(item.cover, detailPreview === "screenshot");
+  const coverItem = item.kind === "website" ? { ...item, cover: websiteImage(item.cover) } : item;
   const availableShot = item.localShot ?? item.pageShot;
   const pageShot = item.kind === "website" && showPageShot ? availableShot : undefined;
   const pageShotUrl = useLocalImage(pageShot && "blob" in pageShot ? pageShot.blob : undefined);
-  const cover = !!(item.cover.image || item.cover.blob || item.cover.fileId) && !failed;
+  const cover = !!(coverItem.cover.image || coverItem.cover.blob || coverItem.cover.fileId) && !failed;
   const blocked = !!screenshot || !!image || !!pending || !!confirm;
 
   const panel = useRef<HTMLElement>(null);
@@ -507,8 +510,15 @@ function Detail({
   async function chooseCover(source: "default" | "og" | "screenshot", refresh: boolean) {
     if (blocked || busy || !(await save())) return;
     shot.current?.abort();
-    if (!refresh && item.kind === "website" && availableShot && (source === "screenshot" || (source === "default" && coverSource === "screenshot"))) {
-      setShowPageShot(true);
+    if (!refresh && item.kind === "website" && (source === "default" || (source === "screenshot" && availableShot))) {
+      setBusy(true);
+      try {
+        if (await update({ coverSource: source })) {
+          setShowPageShot(undefined);
+          zoom(false);
+          fail(false);
+        }
+      } finally { setBusy(false); }
       return;
     }
     if (source === "screenshot" || (source === "default" && coverSource === "screenshot")) {
@@ -529,7 +539,7 @@ function Detail({
       const timeout = window.setTimeout(() => test.removeAttribute("src"), 12000);
       try { await test.decode(); } finally { clearTimeout(timeout); }
       if (await update({ coverSource: source, coverOgImage: image })) {
-        setShowPageShot(false);
+        setShowPageShot(undefined);
         zoom(false);
         fail(false);
       }
@@ -551,8 +561,8 @@ function Detail({
         if (controller.signal.aborted) return;
         if (!pageShot) {
           showToast(t("未获网站授权，已保留原封面"), { tone: "danger" });
-        } else if (await update({ pageShot })) {
-          setShowPageShot(true);
+        } else if (await update({ pageShot, coverSource: screenshot === "preview" ? undefined : screenshot })) {
+          setShowPageShot(screenshot === "preview" ? true : undefined);
           zoom(false);
           fail(false);
           panel.current?.closest(".wd-root")?.querySelector(".wd-shot-scroll")?.scrollTo(0, 0);
@@ -565,7 +575,7 @@ function Detail({
     const failed = () => showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), { tone: "danger" });
     try {
       await requestVisibleCover(item.url, controller.signal, file => {
-        if (file) preview({ file, source: screenshot });
+        if (file && screenshot !== "preview") preview({ file, source: screenshot });
         else failed();
       });
     } catch { failed(); }
@@ -592,7 +602,7 @@ function Detail({
       if (pending) {
         if (await update({ coverBlob: pending.file, coverSource: pending.source })) {
           preview(null);
-          setShowPageShot(false);
+          setShowPageShot(undefined);
           zoom(false);
           fail(false);
         }
@@ -774,9 +784,10 @@ function Detail({
                 { id: "shot", label: t("截图"), icon: <CameraIcon size={16} /> },
                 { id: "cover", label: t("封面"), icon: <ImageIcon size={16} /> },
               ]}
-              onChange={mode => {
-                if (mode === "shot" && !availableShot) void chooseCover("screenshot", false);
-                else setShowPageShot(mode === "shot");
+              onChange={async mode => {
+                if (mode === "shot" && !availableShot) {
+                  if (!blocked && !busy && await save()) setScreenshot("preview");
+                } else setShowPageShot(mode === "shot");
               }} />
           </div>
         )}
@@ -796,7 +807,7 @@ function Detail({
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
-              <CoverArt item={item} eager onUnavailable={() => fail(true)} />
+              <CoverArt item={coverItem} eager onUnavailable={() => fail(true)} />
             </div>
             <div className="wd-bio">
               <div className="wd-avatar">
@@ -825,7 +836,7 @@ function Detail({
               }}
             >
               <DetailImage zoomed={zoomed} onZoom={zoom}>
-                <CoverArt item={item} large fit="contain" onUnavailable={() => fail(true)} />
+                <CoverArt item={coverItem} large fit="contain" onUnavailable={() => fail(true)} />
               </DetailImage>
             </div>
             {!zoomed && !cover && (
@@ -900,7 +911,7 @@ function Detail({
             </div>
             <div>
               {t("封面")}
-              <DetailCoverMenu cover={pageShot ? { ...item.cover, source: "screenshot" } : item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
+              <DetailCoverMenu cover={item.kind === "website" ? { ...item.cover, source: websiteSource(item.cover) } : item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
             </div>
             <div>
               {t("收藏时间")}

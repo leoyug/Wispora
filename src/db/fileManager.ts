@@ -90,6 +90,7 @@ export async function removeOriginals(files: ManagedFile[], database = db) {
           const field = role === "cover" ? "localCover" : "localShot";
           if (!item || item[field]?.id !== file.id) throw new Error("Item changed");
           delete item[field];
+          if (role !== "cover" && item.cover.websiteSource === "screenshot") item.cover.websiteSource = "default";
           if (role === "cover" || (item.cover.source === "screenshot" && !item.localCover)) {
             item.cover.source = "default";
             item.cover.image ??= item.cover.ogImage;
