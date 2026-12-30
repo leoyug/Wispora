@@ -1,5 +1,8 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "修复部分网站从详情自动截图后，首屏以下内容变黑的问题。": "Fixed black areas below the first screen when capturing some websites from the details view.",
+  "菜单高亮": "Menu highlights",
+  "在下拉列表和操作菜单中移动指针时，高亮背景会跟随移动，勾选标记保留在已选项上。": "Highlights now follow the pointer in dropdowns and action menus. The checkmark stays on the selected option.",
   "网站封面": "Website covers",
   "为单个网站选择截图、页面 OG 图或上传图片后，工作台和详情都会记住你的选择。选择「默认」可恢复全局设置。": "Choose a screenshot, OG image, or uploaded image for a website. The library and details both remember your choice. Select Default to use global settings again.",
   "默认最多分析 20 条。开启后分批分析全部收藏，可能增加费用。": "Analyze up to 20 saves by default. Processing all saves in batches may cost more.",

@@ -4,6 +4,7 @@ import { useFacetSearch } from "./FacetFilter";
 import { OptionMatch } from "./OptionMatch";
 import { t } from "@/src/i18n/ui";
 import { FieldInputContext, Dialog, DialogTrigger, Button, ListBox, ListBoxItem, Popover, Select, SelectValue } from "react-aria-components";
+import { MenuHighlight } from "./MenuHighlight";
 import { cn } from "@/src/lib/cn";
 
 interface SelectMenuOption<T extends string> {
@@ -42,7 +43,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
         <Popover className="popover-surface facet-filter-popover searchable-select" placement="bottom end" offset={6}>
           <Dialog className="facet-filter-dialog" aria-label={label}>
             {searchField}
-              <ListBox className="select-menu-list" aria-label={label} selectionMode="single"
+              <MenuHighlight key={query}><ListBox className="select-menu-list" aria-label={label} selectionMode="single"
                 selectedKeys={[value]} items={visibleOptions} disallowEmptySelection onSelectionChange={keys => {
                   if (keys === "all" || !keys.size) return;
                   const key = [...keys][0];
@@ -53,7 +54,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
                   <span className="select-menu-option-label"><OptionMatch text={option.label} query={query.trim()} /></span>
                   <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
                 </ListBoxItem>}
-              </ListBox>
+              </ListBox></MenuHighlight>
           </Dialog>
         </Popover>
       </DialogTrigger>
@@ -67,7 +68,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
         <ChevronDownIcon className="select-menu-chevron" size={16} aria-hidden="true" />
       </Button>
       <Popover className={cn("popover-surface select-menu-popover", variant === "visual" && "select-menu-visual")} placement="bottom end" offset={6}>
-        <ListBox className="select-menu-list" items={options} layout={variant === "visual" ? "grid" : "stack"}>
+        <MenuHighlight grid={variant === "visual"}><ListBox className="select-menu-list" items={options} layout={variant === "visual" ? "grid" : "stack"}>
           {(option) => (
             <ListBoxItem id={option.value} className={cn("select-menu-option", option.separatorBefore && "menu-item-separated")} textValue={option.label}>
               {variant === "visual" ? <div className="select-menu-preview" aria-hidden="true">{option.preview}</div> : null}
@@ -75,7 +76,7 @@ export function SelectMenu<T extends string>({ label, value, options, onChange, 
               <CheckIcon className="select-menu-check" size={18} aria-hidden="true" />
             </ListBoxItem>
           )}
-        </ListBox>
+        </ListBox></MenuHighlight>
       </Popover>
     </Select>
   );

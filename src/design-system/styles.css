@@ -1299,6 +1299,13 @@ html:not([data-theme="dark"]) .empty-mark { background: var(--color-background-s
   background: transparent;
 }
 
+:is(.select-menu-list, .menu-content):has(> .sliding-highlight) { position: relative; isolation: isolate; }
+:is(.select-menu-list, .menu-content) > .sliding-highlight { border-radius: calc(var(--radius-card) - 6px); }
+.select-menu-popover .select-menu-list > .sliding-highlight { border-radius: calc(var(--radius-card) - 5px); }
+:is(.select-menu-list, .menu-content):has(> .sliding-highlight:not([hidden])) > :is(.select-menu-option, .menu-item):not([data-focus-visible]) {
+  background: transparent;
+}
+
 .collection-picker-body .sliding-highlight,
 .collection-picker-body .button.collection-create { border-radius: calc(var(--radius-card) - 6px); }
 

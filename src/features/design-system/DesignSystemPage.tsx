@@ -220,6 +220,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const [previewTags, setPreviewTags] = useState<string[]>(["design"]);
   const [previewProvider, setPreviewProvider] = useState<AiProviderId>("openai");
   const [previewModel, setPreviewModel] = useState("gpt-4.1-mini");
+  const [previewCoverSource, setPreviewCoverSource] = useState("default");
   const [previewSort, setPreviewSort] = useState<"newest" | "oldest">("newest");
   const [previewSwitch, setPreviewSwitch] = useState(true);
   const [previewStorage, setPreviewStorage] = useState<"session" | "local">("session");
@@ -328,10 +329,12 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <RadioGroup className="ai-key-storage" showOptionTooltips label={t("保存方式")} value={previewStorage} onChange={setPreviewStorage} options={[{ value: "session", label: t("仅当前会话") }, { value: "local", label: t("本地浏览器") }]} />
                 <Badge>{t("产品设计")}</Badge><Badge variant="neutral">React Aria</Badge>
                 <FacetFilter showSummary label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
-                <SelectMenu label={t("封面")} value="default" options={[
+                <SelectMenu label={t("封面")} value={previewCoverSource} options={[
                   { value: "default", label: t("默认"), hint: t("页面 OG 图") },
+                  { value: "og", label: t("页面 OG 图") },
+                  { value: "screenshot", label: t("网站截图") },
                   { value: "refresh", label: t("重新生成"), separatorBefore: true },
-                ]} onChange={() => {}} />
+                ]} onChange={value => { if (value !== "refresh") setPreviewCoverSource(value); }} />
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最近收藏"), icon: <ArrowUpDownIcon size={16} /> }, { value: "oldest", label: t("最早收藏"), icon: <ArrowUpDownIcon size={16} /> }]} onChange={setPreviewSort} icon={<ArrowUpDownIcon size={18} aria-hidden="true" />} />
                 <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
