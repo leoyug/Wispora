@@ -36,6 +36,18 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("keeps the readable snapshot and cover on a structurally degraded refresh",async()=>{
+    const db=createDatabase();
+    const repo=new InspirationRepository(db);
+    const capture=createCapture({cleanHtml:'<article><p>Readable article text</p><pre>  test()</pre></article>',ogImage:"https://example.com/original.png",authors:[{name:"Ada"}]});
+    const {item}=await repo.createSavedItem({kind:"article",url:capture.url,description:"My note"});
+    await repo.completeCapture(item.id,capture);
+    const previous=await repo.getSnapshot(item.id);
+    await repo.completeCapture(item.id,createCapture({title:"Subscribe",ogImage:"https://example.com/avatar.png"}));
+    expect(await repo.getSnapshot(item.id)).toEqual(previous);
+    expect(await repo.getSavedItem(item.id)).toMatchObject({title:capture.title,description:"My note",cover:{image:capture.ogImage}});
+    db.close();
+  });
   it("prefills only the matching URL and keeps edits separate across capture kinds", async () => {
     const db = createDatabase();
     const repo = new InspirationRepository(db);

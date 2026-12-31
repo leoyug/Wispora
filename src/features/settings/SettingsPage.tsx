@@ -1,3 +1,4 @@
+import { ReaderFonts } from "./ReaderFonts";
 import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import { getButtonStyle, setButtonStyle, subscribeButtonStyle, type ButtonStyle } from "@/src/lib/buttonPreference";
 import { PrivacySettings } from "./PrivacySettings";
@@ -350,6 +351,7 @@ function AppearanceSettings() {
         {preference("detailPreview", t("网站详情默认预览"), t("没有截图时先显示封面，可在详情顶部切换。"))}
       </SettingsCard>
     </section>
+    <ReaderFonts />
   </div>;
 }
 

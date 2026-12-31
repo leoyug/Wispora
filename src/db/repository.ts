@@ -610,6 +610,7 @@ export class InspirationRepository {
           baseUrl: capture.baseUrl,
           title,
           byline: capture.byline,
+          authors: capture.authors,
           excerpt: capture.excerpt,
           cleanText: capture.cleanText,
           cleanHtml: capture.cleanHtml,
@@ -621,16 +622,21 @@ export class InspirationRepository {
           ? await this.database.snapshots.get(targetItem.snapshotId)
           : undefined;
         const snapshot = previousSnapshot && hasReadableFields(previousSnapshot)
-          && ((previousSnapshot.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim())
+          && ((targetItem.kind === "article" && (
+              (/<img\b/i.test(previousSnapshot.cleanHtml) && !/<img\b/i.test(incomingSnapshot.cleanHtml)) ||
+              (/<pre\b/i.test(previousSnapshot.cleanHtml) && !/<pre\b/i.test(incomingSnapshot.cleanHtml)) ||
+              (previousSnapshot.cleanText?.length > incomingSnapshot.cleanText.length * 2)))
+            || (previousSnapshot.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim())
             || (typeof previousSnapshot.cleanText === "string" && previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
             || (previousSnapshot.completeness === "complete" && incomingSnapshot.completeness !== "complete"))
           ? previousSnapshot
           : incomingSnapshot;
-        const nextDescription = preserveFields ? targetItem : resolveDescription(targetItem, { description, source: "page" });
+        const retained = snapshot === previousSnapshot && targetItem.kind === "article";
+        const nextDescription = preserveFields || retained ? targetItem : resolveDescription(targetItem, { description, source: "page" });
         const automaticImage = targetItem.kind === "article" && !targetItem.cover.source
           ? capture.articleCover ?? capture.ogImage
           : capture.ogImage;
-        const nextCover = targetItem.cover.isUserSelected
+        const nextCover = retained || targetItem.cover.isUserSelected
           ? targetItem.cover
           : {
               ...targetItem.cover,
@@ -638,8 +644,8 @@ export class InspirationRepository {
               blob: undefined,
               label: title || targetItem.cover.label,
             };
-        if (capture.ogImage) nextCover.ogImage = capture.ogImage;
-        if (!targetItem.cover.isUserSelected && targetItem.localCover) {
+        if (!retained && capture.ogImage) nextCover.ogImage = capture.ogImage;
+        if (!retained && !targetItem.cover.isUserSelected && targetItem.localCover) {
           await this.media.replace(targetItem.id, "cover");
           await this.database.savedItems.update(targetItem.id, { localCover: undefined });
         }
@@ -648,7 +654,7 @@ export class InspirationRepository {
         await this.database.savedItems.update(targetItem.id, {
           canonicalUrl,
           siteHost: new URL(candidateCanonical).hostname.replace(/^www\./, ""),
-          title: preserveFields ? targetItem.title : title.trim() || targetItem.title,
+          title: preserveFields || (retained && !duplicate) ? targetItem.title : title.trim() || targetItem.title,
           description: nextDescription.description,
           descriptionSource: nextDescription.descriptionSource,
           cover: nextCover,

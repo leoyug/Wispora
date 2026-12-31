@@ -16,7 +16,7 @@ describe("general preferences", () => {
   });
   it("keeps reading preferences independent and resets unknown values", () => {
     expect(normalizeGeneral({ readerFont: "serif", readerSize: "largest" }))
-      .toMatchObject({ readerFont: "serif", readerSize: "largest" });
+      .toMatchObject({ readerFont: "system", readerSize: "largest" });
     expect(normalizeGeneral({ readerFont: "unknown", readerSize: -1 }))
       .toMatchObject({ readerFont: "system", readerSize: "normal" });
   });
@@ -77,5 +77,14 @@ describe("appearance preferences", () => {
   it("round trips each appearance setting through local storage serialization", () => {
     const prefs = { ...defaults, interfaceDensity: "relaxed", cardRadius: "large", coverRatio: "original", motion: "reduce" };
     expect(normalizeGeneral(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
+  });
+});
+
+describe("reader migration", () => {
+  it.each(["normal","large","larger","largest"])("preserves %s until a preset is selected",readerSize=>{
+    const prefs=normalizeGeneral({readerFont:"serif",readerSize,reading:{zh:{preset:"Medium",resetSize:true},en:{preset:"obsolete"}}});
+    expect(prefs.readerSize).toBe(readerSize);
+    expect(prefs.reading.zh).toEqual({font:"auto",preset:"Medium",resetSize:true});
+    expect(prefs.reading.en).toEqual({font:"auto",preset:"系统",resetSize:false});
   });
 });

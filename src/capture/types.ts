@@ -10,6 +10,7 @@ export interface PageCapture {
   description: string;
   siteName?: string;
   byline?: string;
+  authors?: {name:string;url?:string}[];
   excerpt?: string;
   cleanText: string;
   cleanHtml: string;

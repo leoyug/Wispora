@@ -276,8 +276,9 @@ function Detail({
       return null;
     }
   }, [item.id]);
+  const authors = snapshot && Array.isArray(snapshot.authors) ? snapshot.authors.filter(a=>typeof a?.name==="string" && a.name.trim()) : [];
   const [reading, read] = useState(initialMode === "snapshot" && item.kind !== "article");
-  const [image, show] = useState<HTMLImageElement | null>(null);
+
   const [zoomed, zoom] = useState(false);
   useEffect(() => zoom(false), [item.kind]);
   const { coverSource, detailPreview } = useGeneralPreferences();
@@ -327,7 +328,7 @@ function Detail({
   const pageShot = item.kind === "website" && showPageShot ? availableShot : undefined;
   const pageShotUrl = useLocalImage(pageShot && "blob" in pageShot ? pageShot.blob : undefined);
   const cover = !!(item.cover.image || item.cover.blob || item.cover.fileId) && !failed;
-  const blocked = !!screenshot || !!image || !!pending || !!confirm;
+  const blocked = !!screenshot || !!pending || !!confirm;
 
   const panel = useRef<HTMLElement>(null);
   useEffect(() => fail(false), [item.cover.blob, item.cover.image, item.cover.fileId]);
@@ -405,12 +406,6 @@ function Detail({
     }
   }
   function back() {
-    if (image) {
-      show(null);
-      zoom(false);
-      requestAnimationFrame(() => image.focus({ preventScroll: true }));
-      return;
-    }
     if (zoomed) {
       zoom(false);
       return;
@@ -469,7 +464,7 @@ function Detail({
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
-        document.querySelector(".popover-surface,[role=listbox]")
+        document.querySelector(".popover-surface,[role=listbox],.image-zoom-layer")
       )
         return;
       if (e.key === "Escape") {
@@ -481,7 +476,7 @@ function Detail({
         edit ||
         blocked ||
         zoomed ||
-        (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],pre,.snapshot-table-scroll")
+        (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],pre,.snapshot-table-scroll,.wd-reader-tools")
       )
         return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -781,7 +776,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} />
+          <DetailReader item={item} snapshot={snapshot} positions={positions} />
         ) : pageShot ? (
           <div className="wd-web" onClick={e => { if (e.target === e.currentTarget) background(); }}>
             <div className="wd-shot" style={{ aspectRatio: pageShot.width / pageShot.height }}>
@@ -902,6 +897,13 @@ function Detail({
               {t("封面")}
               <DetailCoverMenu cover={pageShot ? { ...item.cover, source: "screenshot" } : item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
             </div>
+            {snapshot && (authors.length>0 || snapshot.byline) && <div>
+              {t("作者")}
+              <span>{authors.length ? authors.map(({name,url},i)=><span key={i}>
+                {i>0 && " · "}{typeof url==="string" && /^https?:\/\//i.test(url) && URL.canParse(url)
+                  ? <a href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+              </span>) : snapshot.byline}</span>
+            </div>}
             <div>
               {t("收藏时间")}
               <span>{formatUiDate(item.createdAt)}</span>
@@ -909,21 +911,6 @@ function Detail({
           </div>
         </ScrollArea>
       </aside>
-      {image && (
-        <div
-          className="wd-lightbox"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !blockClick.current) back();
-          }}
-        >
-          <DetailImage zoomed={zoomed} onZoom={zoom} focus>
-            <img alt={image.alt} src={image.currentSrc || image.src} />
-          </DetailImage>
-          <Button size="icon" aria-label={t("关闭大图")} onPress={back}>
-            <CloseIcon size={20} />
-          </Button>
-        </div>
-      )}
       {screenshot && (
         <ConfirmDialog isOpen embedded variant="primary" title={item.kind === "website" ? t(availableShot ? "更新网页截图？" : "获取网页截图？") : t("网站截图")}
           description={item.kind === "website"

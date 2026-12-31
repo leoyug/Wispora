@@ -1,3 +1,4 @@
+import { initialReader, normalizeReader, type ReaderChoice, type Language } from "./readerPreferences";
 import { useSyncExternalStore, type MouseEvent } from "react";
 
 export const appearanceChoices = {
@@ -10,7 +11,7 @@ export const appearanceChoices = {
 };
 export const choices = {
   ...appearanceChoices,
-  readerFont: { system: "系统字体", serif: "衬线体" },
+  readerFont: { system: "系统字体" },
   readerSize: { normal: "16 px", large: "18 px", larger: "20 px", largest: "22 px" },
   start: { all: "全部收藏", unprocessed: "未处理", "read-later": "稍后阅读", last: "上次浏览位置" },
   layout: { cards: "卡片", list: "列表", "compact-list": "紧凑列表" },
@@ -18,9 +19,10 @@ export const choices = {
   action: { details: "查看详情", visit: "访问网页" },
   tab: { foreground: "前台新标签页", background: "后台新标签页" },
 };
-export type GeneralPreferences = { [K in keyof typeof choices]: keyof typeof choices[K] } & { remember: boolean };
+export type GeneralPreferences = { [K in keyof typeof choices]: keyof typeof choices[K] } & { remember: boolean; reading: Record<Language, ReaderChoice> };
 export const defaults: GeneralPreferences = {
   interfaceDensity: "standard", cardRadius: "medium", coverRatio: "auto", coverSource: "og", detailPreview: "screenshot", motion: "system",
+  reading: { zh: initialReader, en: initialReader },
   readerFont: "system", readerSize: "normal",
   start: "all", layout: "cards", sort: "newest", remember: false, action: "details", tab: "foreground",
 };
@@ -39,6 +41,8 @@ export function normalizeGeneral(value: unknown): GeneralPreferences {
     if (typeof option === "string" && Object.hasOwn(choices[name], option)) Object.assign(result, { [name]: option });
   }
   if (data.layout === "compact") result.layout = "list";
+  const reading = data.reading as Partial<GeneralPreferences["reading"]> | undefined;
+  result.reading = { zh: normalizeReader(reading?.zh), en: normalizeReader(reading?.en) };
   result.remember = data.remember === true;
   return result;
 }

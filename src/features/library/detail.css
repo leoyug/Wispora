@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Wispora Code";
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .wd-overlay {
   position: fixed;
   inset: 0;
@@ -373,8 +381,6 @@ html[data-theme="dark"] .wd-panel {
 .wd-reading-options { position: absolute; top: 100%; left: 50%; translate: -50% 0; padding-top: 8px; width: 100%; }
 .wd-reading-options .popover-surface { display: grid; padding: 5px; gap: 2px; }
 .wd-reading-options .button { justify-content: flex-start; border-radius: calc(var(--radius-card) - 5px); }
-.wd-reading-options label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px; font-size: var(--text-control); }
-.wd-reading-options input { width: 100%; min-width: 0; grid-column: 1 / -1; accent-color: var(--color-action-primary); cursor: pointer; }
 .wd-sheet {
   position: absolute;
   inset: 68px 0 24px;
@@ -387,7 +393,6 @@ html[data-theme="dark"] .wd-panel {
   overflow-wrap: anywhere;
 }
 .wd-paper-content { padding: 40px clamp(22px, 5vw, 72px) 64px; }
-.wd-sheet[data-font="serif"] .snapshot-reader { font-family: ui-serif, serif; }
 .wd-sheet[data-size="large"] .snapshot-reader { font-size: var(--text-section-heading); }
 .wd-sheet[data-size="larger"] .snapshot-reader { font-size: calc(var(--text-title) * 1.25); }
 .wd-sheet[data-size="largest"] .snapshot-reader { font-size: calc(var(--text-title) * 1.375); }
@@ -659,13 +664,6 @@ html[data-theme="dark"] .wd-panel {
   }
 }
 
-@media (max-width: 767px) {
-  body:has(.wd-overlay) .toast-viewport[data-sonner-toaster] {
-    top: auto;
-    bottom: 76px;
-  }
-}
-
 .wd-stage:has(.wd-sharing),
 .wd-web:has(.wd-sharing),
 .wd-profile:has(.wd-sharing) {
@@ -867,3 +865,30 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-updates time { flex: none; }
 .wd-updates a { padding: 9px 10px; border-radius: var(--radius-panel); color: var(--color-content-primary); text-decoration: none; }
 .wd-updates a:is(:hover, :focus-visible, :active) { background: var(--color-background-ghost-hover); text-decoration: none; }
+
+.wd-paper-content .snapshot-reader, .wd-paper-content .snapshot-content { font-family: inherit; }
+.wd-reader :is(.snapshot-reader-heading, h1, h2, h3, h4, h5, h6) { text-wrap: balance; }
+.wd-reader .snapshot-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 2em .6em; font-weight:500; }
+.wd-reader .snapshot-content :not(pre) > code { border:1px solid var(--color-border-subtle); }
+.wd-reader .snapshot-content :is(pre, code) { font:400 var(--text-body)/23px "Wispora Code", monospace; }
+.wd-reader .snapshot-content pre { white-space:pre; overflow-wrap:normal; word-break:normal; }
+.wd-reader .snapshot-code-toolbar { font-family:var(--font-system); white-space:nowrap; }
+.wd-reader .snapshot-code-toolbar .button { flex:none; }
+.wd-dialog > .image-zoom-layer { z-index: 10; }
+.wd-reading-options { width:min(224px, 86vw); left:32%; transition:left 210ms var(--ease-smooth-out); }
+[data-panel="preset"] .wd-reading-options { left:65%; }
+.wd-reading-options .popover-surface { position:relative; isolation:isolate; overflow:auto; max-height:60dvh; }
+.wd-reading-options .button { justify-content:space-between; white-space:normal; height:auto; overflow-wrap:anywhere; }
+.wd-reading-options .button[data-hovered]:not([aria-pressed="true"]) { background:transparent; }
+.wd-reader-tools > .button { transition:background-color 200ms var(--ease-smooth-out); }
+.wd-reading-options [role="status"] { padding:8px; font-size:var(--text-control); }
+@media(prefers-reduced-motion:reduce) { .wd-reading-options, .wd-reader-tools > .button { transition:none; } }
+
+.wd-reader-tools { isolation:isolate; }
+.wd-reader-tools > .sliding-highlight { border-radius:var(--radius-pill); transition:transform 200ms var(--ease-smooth-out),width 200ms var(--ease-smooth-out); }
+.wd-reader-tools > .button[aria-expanded="true"] { background:transparent; }
+.reading-list { position:relative; display:grid; gap:2px; isolation:isolate; }
+.reading-list-out { position:absolute; inset:5px 5px auto; pointer-events:none; }
+html[data-motion="reduce"] .wd-reading-options,
+html[data-motion="reduce"] .wd-reader-tools > .sliding-highlight { transition:none; }
+@media(prefers-reduced-motion:reduce) { .wd-reader-tools > .sliding-highlight { transition:none; } }

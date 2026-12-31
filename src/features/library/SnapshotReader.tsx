@@ -1,3 +1,5 @@
+import { bindImageZoom } from "@/src/design-system/imageZoom";
+import "@/src/design-system/imageZoom.css";
 import DOMPurify from "dompurify";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "@/src/components/ui/icons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +15,7 @@ function prepareSnapshotHtml(html: string, url: URL, title: string, isXArticle: 
   const content = document.createElement("div");
   content.append(DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
-    USE_PROFILES: { html: true },
+    USE_PROFILES: { html: true, mathMl: true },
     FORBID_TAGS: ["style", "form", "input", "button", "iframe", "object", "embed"],
     FORBID_ATTR: ["style", "srcdoc"],
   }));
@@ -120,6 +122,7 @@ function CodeToolbar({ language, text }: { language: string; text: string }) {
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(text);
+      showToast(t("代码已复制"), { tone: "success" });
       setCopySuccess((current) => current + 1);
     } catch {
       setCopySuccess(0);
@@ -162,8 +165,11 @@ export function SnapshotReader({ url, baseUrl, title, source, status, html, isAr
   const markup = useMemo(() => ({ __html: body.markup }), [body.markup]);
 
   useLayoutEffect(() => {
+    const dispose = Array.from(bodyRef.current?.querySelectorAll<HTMLImageElement>("img") ?? [], image =>
+      bindImageZoom(image, { open: t("放大图片"), close: t("收起图片"), label: t("图片预览") }));
     setToolbarTargets(Array.from(bodyRef.current?.querySelectorAll<HTMLElement>(".snapshot-code-toolbar") ?? []));
     setFootnoteTargets(Array.from(bodyRef.current?.querySelectorAll<HTMLElement>(".snapshot-footnote-icon") ?? []));
+    return () => dispose.forEach(cleanup => cleanup());
   }, [body.markup]);
 
   useEffect(() => {

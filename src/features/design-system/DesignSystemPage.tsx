@@ -497,6 +497,8 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Button variant="secondary" onPress={() => showUndoToast(t("已删除收藏项"), { subject: "Rows is an unapologetically creative design collection", onUndo: () => { showToast(t("已撤回删除"), { tone: "success" }); } })}>{t("删除撤回")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
                 <Button variant="secondary" onPress={() => showToast(t("正在整理收藏项"), { isLoading: true })}>{t("正在整理收藏项")}</Button>
+                <Button variant="secondary" onPress={()=>showUndoToast(t("已标为星标"),{onUndo:()=>{showToast(t("已取消星标"))}})}>{t("已标为星标")}</Button>
+                <Button variant="secondary" onPress={()=>showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), {tone:"danger"})}>{t("长文案")}</Button>
                 <Button variant="secondary" onPress={previewLoadingToast}>{t("异步状态")}</Button>
                 <Button variant="secondary" onPress={() => {
                   clearToasts();

@@ -89,6 +89,7 @@ export interface Snapshot {
   baseUrl?: string;
   title: string;
   byline?: string;
+  authors?: {name:string;url?:string}[];
   excerpt?: string;
   cleanText: string;
   cleanHtml: string;

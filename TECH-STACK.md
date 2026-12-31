@@ -194,7 +194,7 @@ MiniSearch 索引可以从 Dexie 重建，不是业务数据源。已实现字�
 2. 立即写入内容类型、URL、标题、域名、添加时间，以及存在时的用户描述。
 3. 内容脚本读取当前页面已渲染的 DOM。
 4. 提取 Open Graph、JSON-LD、favicon 和其他元数据。
-5. 将克隆的 Document 交给 Mozilla Readability。
+5. 在克隆的 Document 上识别文章结构，交给 Mozilla Readability。0.8.14 开发分支对缺损结果按需加载本地 Defuddle，禁用联网提取。按[结构检查](docs/article-extraction-0.8.14.md)选择清洗后的候选。手动 URL 由 Service Worker 在已有授权内取回 HTML，经 MessageChannel 交给当前扩展的工作台页面解析，没有接收页面时只保留元数据。
 6. 使用 DOMPurify 清理提取出的 HTML。
 7. 将 `cleanText` 和 `cleanHtml` 保存至 IndexedDB。
 8. 按“用户描述 → 网页描述 → AI 总结”的优先级确定最终描述，同时异步生成标签；AI 不覆盖用户描述、人工调整的标签或用户选择的内容类型。用户在详情中切换内容类型时，repository 在同一事务中更新类型、刷新自动生成的标签并持久化新的 AI 任务，后台按新类型重新处理。
