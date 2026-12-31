@@ -1,14 +1,19 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
-import { CheckIcon, RefreshIcon } from "@/src/components/ui/icons";
+import { CheckIcon, RefreshIcon, SettingsIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
 import { saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { initialReader, presets, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
-import type { ReaderFont } from "@/src/lib/readerFonts";
+import { useFontFamily, type ReaderFont } from "@/src/lib/readerFonts";
 import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { t } from "@/src/i18n/ui";
 
 type Panel = "font" | "preset";
+
+function FontLabel({ font }: { font: ReaderFont }) {
+  const family = useFontFamily(font);
+  return <span style={{ fontFamily: family }}>{font.name}</span>;
+}
 
 export function ReadingTools({
   language,
@@ -154,7 +159,7 @@ export function ReadingTools({
           setPanel(key);
           if (event.pointerType === "keyboard")
             requestAnimationFrame(() =>
-              root.current?.querySelector<HTMLElement>(".wd-reading-options :is([aria-pressed=true], input)")?.focus(),
+              root.current?.querySelector<HTMLElement>(".reading-list:not(.reading-list-out) :is([aria-pressed=true], input)")?.focus(),
             );
         }}
       >
@@ -177,7 +182,7 @@ export function ReadingTools({
         const horizontal = ["ArrowLeft", "ArrowRight"].includes(event.key);
         const items = Array.from(
           root.current!.querySelectorAll<HTMLButtonElement>(
-            horizontal ? ":scope > button" : ".wd-reading-options button",
+            horizontal ? ":scope > button" : ".reading-list:not(.reading-list-out) button",
           ),
         );
         if (!items.length) {
@@ -185,7 +190,7 @@ export function ReadingTools({
           if (trigger?.hasAttribute("aria-expanded")) {
             setPanel(trigger.id === id + "font" ? "font" : "preset");
             requestAnimationFrame(() =>
-              root.current?.querySelector<HTMLButtonElement>(".wd-reading-options [aria-pressed=true]")?.focus(),
+              root.current?.querySelector<HTMLButtonElement>(".reading-list:not(.reading-list-out) [aria-pressed=true]")?.focus(),
             );
           }
           return;
@@ -224,29 +229,33 @@ export function ReadingTools({
           <div className="popover-surface" ref={surface}>
             <div className="reading-list">
               <SlidingHighlight selector=".button" />
-              {options.map(({ id, name }) => (
-                <Button
-                  key={id}
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={(panel === "font" ? activeId : choice.preset) === id}
-                  onPress={() =>
-                    apply(panel === "font" ? { font: id } : { preset: id as ReaderChoice["preset"], resetSize: true })
-                  }
-                >
-                  {name}
-                  {(panel === "font" ? activeId : choice.preset) === id && <CheckIcon size={16} />}
-                </Button>
-              ))}
+              {options.map((option) => {
+                const { id, name } = option;
+                return (
+                  <Button
+                    key={id}
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={(panel === "font" ? activeId : choice.preset) === id}
+                    onPress={() =>
+                      apply(panel === "font" ? { font: id } : { preset: id as ReaderChoice["preset"], resetSize: true })
+                    }
+                  >
+                    {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
+                    {(panel === "font" ? activeId : choice.preset) === id && <CheckIcon size={15} />}
+                  </Button>
+                );
+              })}
               {panel === "font" && (
                 <>
                   {missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
                   <Button
                     variant="ghost"
                     size="sm"
-                    onPress={() => window.open("dashboard.html#settings", "_blank", "noopener")}
+                    onPress={() => window.open("dashboard.html#settings/reading-fonts", "_blank", "noopener")}
                   >
-                    {t("管理字体")}
+                    {t("管理字体…")}
+                    <SettingsIcon size={15} />
                   </Button>
                 </>
               )}

@@ -1,5 +1,9 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "没有匹配的字体": "No matching fonts",
+  "读取本机": "Local fonts",
+  "移除字体": "Remove font",
+  "管理字体…": "Manage fonts…",
   "未获取正文，请打开原文并重新收藏。": "Article text unavailable. Open the original page and save it again.",
   "长文案": "Long message",
   "已添加字体": "Added fonts",

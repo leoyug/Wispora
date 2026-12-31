@@ -127,7 +127,7 @@ export function App() {
   }
 
   const digests = digestRoute ? <DigestHistoryPage disabled={frequency === "off"} hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
-  const routed=route==="#settings"||route==="#settings/digest"
+  const routed=route==="#settings/reading-fonts"||route==="#settings"||route==="#settings/digest"
   const close=()=>{openDigest(null);openItem(null);setBrowsing(false);setSettingsOpen(false);if(routed)openLibrary()}
   const label=t("设置")
   return <ImageNavigation.Provider value={{host, setBrowsing, itemId, openItem, digestId, openDigest}}><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
