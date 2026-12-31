@@ -41,6 +41,9 @@ importers:
       html2canvas-pro:
         specifier: ^2.6.9
         version: 2.6.9
+      htmlparser2:
+        specifier: 10.1.0
+        version: 10.1.0
       kubai-icons-react:
         specifier: 0.24.2
         version: 0.24.2(react@19.2.8)

@@ -17,7 +17,7 @@ async function fingerprint(text: string) {
 }
 
 export function sourceKey(snapshot: Snapshot) {
-  return fingerprint(JSON.stringify([snapshot.id, snapshot.capturedAt, snapshot.cleanText, snapshot.completeness]));
+  return fingerprint(JSON.stringify([snapshot.id, snapshot.capturedAt, snapshot.title, snapshot.cleanHtml, snapshot.cleanText, snapshot.completeness]));
 }
 
 export function serviceKey(settings: AiSettings) {

@@ -1,3 +1,5 @@
+import { translatedArticle } from "@/src/ai/articleLayout";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
@@ -5,20 +7,22 @@ import { ReadingTools } from "./ReadingTools";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { normalizeUrl } from "@/src/capture/normalizeUrl";
 import { inspirationRepository } from "@/src/db/repository";
-import { t } from "@/src/i18n/ui";
+import { t, tf } from "@/src/i18n/ui";
 import { SnapshotReader } from "./SnapshotReader";
 
 type Snapshot = Awaited<ReturnType<typeof inspirationRepository.getSnapshot>>;
 export function DetailReader({
   item,
   snapshot,
-  translated,
+  translated, display, progress,
   positions,
   open,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
   translated: boolean;
+  display: (show: boolean) => void;
+  progress: string;
   positions: Map<string, number>;
   open: (img: HTMLImageElement) => void;
 }) {
@@ -52,11 +56,8 @@ export function DetailReader({
       if (node.isConnected) positions.set(key, node.scrollTop);
     };
   }, [key, positions, !!snapshot]);
-  const html = useMemo(() => translation ? translation.parts.join("\n\n").split(/\n+/).map(line => {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = line;
-    return paragraph.outerHTML;
-  }).join("") : snapshot && snapshot.cleanHtml?.trim(), [translation, snapshot]);
+  const article = useMemo(() => snapshot && item.kind === "article" ? translatedArticle(snapshot) : undefined, [snapshot, item.kind]);
+  const html = translated && article ? article.html : snapshot && snapshot.cleanHtml?.trim();
   const loading = snapshot === undefined || (!html && item.snapshotStatus === "pending" && snapshot !== null);
   const failed = snapshot === null || (!html && item.snapshotStatus === "complete");
   const partial = item.snapshotStatus === "partial";
@@ -74,7 +75,14 @@ export function DetailReader({
   }
   return (
     <>
-      <ReadingTools />
+      <span className="sr-only" role="status">{translated && article ? t("AI 译文") : ""}</span>
+      <div className="wd-preview-switch wd-reading-bar">
+        <ReadingTools />
+        {progress ? <span className="wd-translation-progress" role="status">{progress}</span> :
+          article && <SegmentedControl label={t("阅读版本")} value={translated ? "translated" : "original"}
+            options={[{ id: "original", label: t("原文") }, { id: "translated", label: t("译文") }]}
+            onChange={v => display(v === "translated")} />}
+      </div>
       <div className="wd-sheet" data-font={prefs.readerFont} data-size={prefs.readerSize}>
         <ScrollArea key={key} orientation="vertical" className="wd-reader-area" viewportProps={{
           ref, className: "wd-reader", role: "region", "aria-label": t("阅读正文"), tabIndex: 0,
@@ -109,9 +117,11 @@ export function DetailReader({
                       snapshot.sourceUrl ||
                       (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl) ? item.originalUrl : item.canonicalUrl),
                   )}
-                  title={snapshot.title || item.title}
+                  title={(translated && article?.title) || snapshot.title || item.title}
                   source={snapshot.byline || item.siteHost}
-                  status={translation ? t("AI 译文") : ""}
+                  status={translation && article ? article.retained
+                    ? tf("AI 译文 · {count} 处保留原文", { count: article.retained })
+                    : t("AI 译文") : ""}
                   html={html}
                   isArticle={item.kind === "article"}
                 />

@@ -884,3 +884,19 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-assistant strong { font-weight: 500; }
 .wd-assistant p { margin: 0; line-height: 1.55; color: var(--color-muted); }
 .wd-assistant > .button { justify-self: start; }
+.wd-reading-bar { display: flex; align-items: center; gap: 8px; }
+.wd-reading-bar .wd-reader-tools { position: relative; }
+.wd-translation-progress { font-size: var(--text-control); font-variant-numeric: tabular-nums; }
+.wd-assistant .wd-target-language .select-menu-trigger {
+  width: 100%;
+  min-height: 36px;
+  justify-content: space-between;
+  padding-inline: 12px;
+}
+.wd-assistant .wd-model { font-size: var(--text-label); }
+.wd-assistant .wd-model + p { margin-top: -6px; }
+.wd-assistant:has(.wd-model) > .button { justify-self: stretch; }
+@media (max-width: 520px) {
+  .wd-reading-bar { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .wd-reading-bar:has(> :nth-child(2)) + .wd-sheet { top: 108px; }
+}

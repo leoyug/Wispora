@@ -291,8 +291,10 @@ function Detail({
   const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [translation, displayTranslation] = useState<number>();
+  const [translationProgress, setTranslationProgress] = useState("");
+  const display = (show: boolean) => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined);
   const translated = !!snapshot && item.kind === "article" && snapshot.capturedAt === translation &&
-    !!snapshot.translation && snapshot.translation.total === snapshot.translation.parts.length;
+    !!snapshot.translation?.layoutLimit && snapshot.translation.total === snapshot.translation.parts.length;
   const [failed, fail] = useState(false);
   const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
@@ -803,7 +805,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader translated={translated} item={item} snapshot={snapshot} positions={positions} open={show} />
+          <DetailReader display={display} progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} open={show} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -865,7 +867,7 @@ function Detail({
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
         <header>
           <DetailAssistant key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
-            display={show => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined)} />
+            display={display} progress={translationProgress} setProgress={setTranslationProgress} />
           <Tooltip content={favoriteLabel}>
             <Button className="wd-star" variant="ghost" size="icon" aria-label={favoriteLabel}
               aria-pressed={item.isFavorite} onPress={() => {

@@ -138,6 +138,7 @@ export class InspirationRepository {
       const current = await this.database.snapshots.get(snapshot.id);
       const item = await this.database.savedItems.get(snapshot.itemId);
       if (item?.kind !== "article" || current?.itemId !== snapshot.itemId ||
+          current.title !== snapshot.title || current.cleanHtml !== snapshot.cleanHtml ||
           current.capturedAt !== snapshot.capturedAt || current.cleanText !== snapshot.cleanText ||
           current.completeness !== snapshot.completeness ||
           JSON.stringify(current.translation) !== JSON.stringify(snapshot.translation)) {

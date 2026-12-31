@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Languages } from "kubai-icons-react/line";
 import { detailAiSettings, organizeDetail, translateArticle } from "@/src/ai/client";
 import { isLocalProvider } from "@/src/ai/config";
+import { aiProviderPresets } from "@/src/ai/presets";
 import { defaultPreferences, permits } from "@/src/ai/preferences";
 import { languages, type Language } from "@/src/ai/translation";
 import type { AiSettingsView } from "@/src/ai/types";
@@ -22,10 +23,12 @@ function isConnected(service: AiSettingsView) {
   return Boolean(service.model && (service.hasApiKey || isLocalProvider(service.provider)));
 }
 
-export function DetailAssistant({ item, snapshot, translated, display }: {
+export function DetailAssistant({ item, snapshot, translated, display, progress, setProgress }: {
   item: LibraryItem;
   snapshot?: Snapshot;
   translated: boolean;
+  progress: string;
+  setProgress: (value: string) => void;
   display: (translated: boolean) => void;
 }) {
   const { showToast } = useToast();
@@ -34,11 +37,10 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
   const panel = useRef<HTMLElement>(null);
   const job = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState("");
   const [action, open] = useState<Action>();
   const [settings, configure] = useState<AiSettingsView>();
   const [language, select] = useState<Language>(getAppLanguageSnapshot);
-  const cache = snapshot?.translation;
+  const cache = snapshot?.translation?.layoutLimit ? snapshot.translation : undefined;
   const ready = cache && cache.parts.length === cache.total;
   const prefs = settings?.preferences ?? defaultPreferences;
   const connected = settings && isConnected(settings);
@@ -54,15 +56,25 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
       if (!panel.current?.contains(target) && !organize.current?.contains(target) &&
           !translate.current?.contains(target) && !target.closest("[role=listbox],.popover-surface")) open(undefined);
     }
+    function escape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || panel.current?.querySelector('[aria-expanded="true"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(undefined);
+      anchor.current?.focus({ preventScroll: true });
+    }
     document.addEventListener("pointerdown", outside, true);
-    return () => document.removeEventListener("pointerdown", outside, true);
-  }, [action]);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [action, anchor]);
 
   async function activate(next: Action) {
     const ticket = ++epoch.current;
     open(undefined);
     if (next === action) return;
-    if (next === "translate" && translated) { display(false); return; }
     try {
       const service = await detailAiSettings();
       if (ticket !== epoch.current) return;
@@ -87,6 +99,7 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
     if (!settings || !snapshot || job.current) return;
     const controller = new AbortController();
     job.current = controller;
+    display(false);
     setProgress(t("正在翻译…"));
     try {
       await translateArticle(settings, snapshot, language, controller.signal, (done, total) => {
@@ -95,7 +108,6 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
       if (!controller.signal.aborted) {
         display(true);
         open(undefined);
-        showToast(t("翻译完成"), { tone: "success" });
       }
     } catch {
       if (!controller.signal.aborted) showToast(t("翻译失败，请检查权限或服务后重试。"), { tone: "danger" });
@@ -130,19 +142,21 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
     if (!permits(prefs, item)) return guidance(t("此网站或内容类型已排除。"));
     if (!prefs.body) return guidance(t("翻译需要允许发送网页正文。"));
     if (!settings) return null;
+    const provider = settings.provider === "custom" ? new URL(settings.endpoint).hostname : aiProviderPresets[settings.provider].label;
     return <>
-      <SelectMenu label={t("目标语言")} value={language} options={options} onChange={select} />
+      <SelectMenu className="wd-target-language" label={t("目标语言")} value={language} options={options} onChange={select} />
       {ready && cache.language === language ?
         <Button size="sm" onPress={() => { display(true); open(undefined); }}>{t("查看译文")}</Button> :
         <>
-          <p>{tf("将已保存的正文发送至 {service}，可能产生费用。", { service: new URL(settings.endpoint).host + " · " + settings.model })}</p>
+          <div className="wd-model">{provider} · {settings.model}</div>
+          <p>{t("仅发送标题和正文文字，保留图片与代码。服务商可能收费。")}</p>
           {snapshot?.completeness === "partial" && <p>{t("仅保存了部分正文")}</p>}
           <Button size="sm" variant="primary" onPress={() => void start()}>{cache?.language === language && !ready ? t("继续翻译") : t("发送并翻译")}</Button>
         </>}
     </>;
   }
   const aiLabel = t("智能整理");
-  const label = translated ? t("查看原文") : progress || t("翻译");
+  const label = progress || t("翻译");
   return <>
     <Tooltip content={aiLabel} isDisabled={!!action}>
       <Button ref={organize} variant="ghost" size="icon" aria-label={aiLabel} aria-expanded={action === "organize"}
@@ -156,9 +170,8 @@ export function DetailAssistant({ item, snapshot, translated, display }: {
     </Tooltip>}
     {action && <AnchoredPopover key={action} isOpen isNonModal triggerRef={anchor} placement="bottom start"
       onOpenChange={v => { if (!v) open(undefined); }}>
-      <section ref={panel} className="wd-assistant" tabIndex={-1} aria-label={action === "translate" ? label : aiLabel}
-        onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); open(undefined); anchor.current?.focus(); } }}>
-        <strong>{!connected && !(action === "translate" && ready) ? t("尚未连接 AI 服务") : action === "translate" ? t("翻译") : aiLabel}</strong>
+      <section ref={panel} className="wd-assistant" tabIndex={-1} aria-label={action === "translate" ? label : aiLabel}>
+        <strong>{!connected && !(action === "translate" && ready) ? t("尚未连接 AI 服务") : action === "translate" ? t("翻译为") : aiLabel}</strong>
         {content()}
       </section>
     </AnchoredPopover>}

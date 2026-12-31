@@ -1,9 +1,15 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "AI 译文 · {count} 处保留原文": "AI translation · Original text kept in {count} places",
+  "仅发送标题和正文文字，保留图片与代码。服务商可能收费。": "Only the title and article text are sent. Images and code stay in place. Provider fees may apply.",
+  "翻译为": "Translate to",
+  "阅读版本": "Reading version",
+  "原文": "Original",
+  "译文": "Translation",
   "暂停翻译": "Pause translation",
   "AI 翻译": "AI translation",
   "在收藏详情中生成描述和标签，保留手动编辑的内容。": "Generate descriptions and tags from the details view while preserving your edits.",
-  "选择目标语言后，使用已连接的 AI 服务翻译保存的文章正文。可以在原文和译文之间切换，也可以继续未完成的翻译。": "Choose a language and translate saved article text with your AI provider. Switch between the original and translation, or resume an interrupted translation.",
+  "翻译文章时保留标题层级、图片、链接和代码原貌。可在阅读工具栏切换原文与译文，或继续未完成的翻译。": "Translations preserve headings, images, links and code. Switch between the original and translation in the reader toolbar, or resume an interrupted translation.",
   "继续翻译": "Resume translation",
   "前往 AI 整理设置": "Open AI organization settings",
   "无法执行 AI 操作，请检查服务设置。": "Check your AI settings and try again.",

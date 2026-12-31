@@ -31,7 +31,7 @@ async function setup() {
   const link = url + "/" + crypto.randomUUID();
   const { item } = await repo.createSavedItem({ kind: "article", url: link });
   await repo.completeCapture(item.id, { title: "Title", description: "Private notes", url: link, canonicalUrl: link,
-    cleanHtml: "<p>Article</p>", cleanText: "A".repeat(1100) + "\n" + "B".repeat(500), completeness: "complete" });
+    cleanHtml: "<p>" + "A".repeat(1100) + "</p><pre><code>private()</code></pre><p>" + "B".repeat(500) + "</p>", cleanText: "A".repeat(1100) + "\n" + "B".repeat(500), completeness: "complete" });
   const snapshot = (await repo.getSnapshot(item.id))!;
   const request: TranslationRequest = { type: "ai:translate", itemId: item.id, language: "ja",
     source: await sourceKey(snapshot), service: await serviceKey(settings) };
@@ -50,16 +50,17 @@ it("splits paragraphs and preserves Unicode and long unbroken runs", () => {
 
 it("persists successful chunks, rejects truncation, resumes once and preserves original fields", async () => {
   const { fetcher, request, snapshot } = await setup();
-  fetcher.mockResolvedValueOnce(response("first")).mockResolvedValueOnce(response("bad", "length"))
-    .mockResolvedValueOnce(response("second"));
+  fetcher.mockResolvedValueOnce(response('["題","first"]')).mockResolvedValueOnce(response("bad", "length"))
+    .mockResolvedValueOnce(response('["second"]'));
   expect(await translateNext(request)).toEqual({ done: 1, total: 2 });
   expect(fetcher.mock.calls[0]?.[1].body).not.toContain("Private notes");
+  expect(fetcher.mock.calls[0]?.[1].body).not.toContain("private()");
   await expect(translateNext(request)).rejects.toThrow();
-  expect((await repo.getSnapshot(request.itemId))?.translation?.parts).toEqual(["first"]);
+  expect((await repo.getSnapshot(request.itemId))?.translation?.parts).toEqual(['["題","first"]']);
   expect(await translateNext(request)).toEqual({ done: 2, total: 2 });
   await translateNext(request);
   expect(fetcher).toHaveBeenCalledTimes(3);
-  expect(await repo.getSnapshot(request.itemId)).toMatchObject({ ...snapshot, translation: { parts: ["first", "second"] } });
+  expect(await repo.getSnapshot(request.itemId)).toMatchObject({ ...snapshot, translation: { parts: ['["題","first"]', '["second"]'] } });
   await expect(repo.saveTranslation(snapshot, { ...request, total: 1, parts: ["stale"] })).rejects.toThrow();
 });
 
@@ -81,7 +82,7 @@ it("blocks stale approvals, excluded sites, disabled body and revoked host acces
 it("drops a response after permission is revoked during a request", async () => {
   const { request, contains, fetcher } = await setup();
   contains.mockResolvedValueOnce(true).mockResolvedValue(false);
-  fetcher.mockResolvedValue(response("forbidden"));
+  fetcher.mockResolvedValue(response('["題","forbidden"]'));
   await expect(translateNext(request)).rejects.toThrow();
   expect((await repo.getSnapshot(request.itemId))?.translation?.parts).toEqual([]);
 });

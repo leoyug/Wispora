@@ -51,7 +51,7 @@ export function ReadingTools() {
       }}>{title}</Button>;
   }
 
-  return <div className="wd-preview-switch wd-reader-tools" role="group" aria-label={t("阅读设置")} ref={root}
+  return <div className="wd-reader-tools" role="group" aria-label={t("阅读设置")} ref={root}
     onPointerLeave={event => {
       if (event.pointerType === "mouse" && !event.buttons && !root.current?.querySelector(":focus-visible")) setPanel(undefined);
     }}
