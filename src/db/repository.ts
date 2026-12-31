@@ -133,6 +133,20 @@ export class InspirationRepository {
     });
   }
 
+  async saveTranslation(snapshot: Snapshot, translation: NonNullable<Snapshot["translation"]>) {
+    await this.database.transaction("rw", this.database.snapshots, this.database.savedItems, async () => {
+      const current = await this.database.snapshots.get(snapshot.id);
+      const item = await this.database.savedItems.get(snapshot.itemId);
+      if (item?.kind !== "article" || current?.itemId !== snapshot.itemId ||
+          current.capturedAt !== snapshot.capturedAt || current.cleanText !== snapshot.cleanText ||
+          current.completeness !== snapshot.completeness ||
+          JSON.stringify(current.translation) !== JSON.stringify(snapshot.translation)) {
+        throw new Error("Snapshot changed");
+      }
+      await this.database.snapshots.update(snapshot.id, { translation });
+    });
+  }
+
   async getSnapshot(itemId: string) {
     const snapshot = await this.database.snapshots.where("itemId").equals(itemId).first();
     if (snapshot && !hasReadableFields(snapshot)) {

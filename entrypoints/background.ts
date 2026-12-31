@@ -13,6 +13,7 @@ import { sample, defaultPreferences } from "@/src/ai/preferences";
 import { getAppLanguage } from "@/src/i18n/language";
 import { aiRequestOptions } from "@/src/ai/presets";
 import { OpenAiCompatibleProvider } from "@/src/ai/openAiCompatibleProvider";
+import { translateNext } from "@/src/ai/translationRunner";
 import { processAiQueue, retryAnalysis } from "@/src/ai/runner";
 import { readRemoteMetadata } from "@/src/capture/readRemoteMetadata";
 import { analyzeSiteIcon } from "@/src/capture/analyzeSiteIcon";
@@ -321,6 +322,7 @@ export default defineBackground(() => {
       });
     }
     if (request.type === "ai:process") return processAiQueue().then(() => inspirationRepository.getAiTaskSummary());
+    if (request.type === "ai:translate") return runHostOperation(() => translateNext(request));
     if (request.type === "ai:retry") {
       return retryAnalysis(request.itemId);
     }

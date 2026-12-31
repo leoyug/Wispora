@@ -20,7 +20,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { ShotSegments } from "./ShotSegments";
 import { prefersShot, websiteImage, websiteSource } from "@/src/domain/websiteCover";
 import { CoverArt, useLocalImage } from "@/src/components/inspiration/CoverArt";
-import { FavoriteButton } from "@/src/components/inspiration/FavoriteButton";
+import { Tooltip } from "@/src/components/ui/Tooltip";
+import { FavoriteArt, useFavoriteFeedback } from "@/src/components/inspiration/FavoriteButton";
 import { captureSavedWebsite, fetchCoverOgImage, requestVisibleCover } from "@/src/capture/detailCover";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
@@ -32,7 +33,7 @@ import { Field } from "@/src/components/ui/Field";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { inspirationRepository as repo } from "@/src/db/repository";
-import type { ExtensionRequest } from "@/src/capture/types";
+import { DetailAssistant } from "./DetailAssistant";
 import type { LibraryItem, SavedItemKind, UpdateSavedItemInput } from "@/src/domain/inspiration";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { t, tf } from "@/src/i18n/ui";
@@ -289,7 +290,9 @@ function Detail({
   const [pending, preview] = useState<{ file: File; source: CoverChoice } | null>(null);
   const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
+  const [translation, displayTranslation] = useState<number>();
+  const translated = !!snapshot && item.kind === "article" && snapshot.capturedAt === translation &&
+    !!snapshot.translation && snapshot.translation.total === snapshot.translation.parts.length;
   const [failed, fail] = useState(false);
   const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
@@ -641,17 +644,6 @@ function Detail({
         setBusy(false);
       }
     }
-    if (action === "ai" && !aiBusy) {
-      setAiBusy(true);
-      try {
-        await browser.runtime.sendMessage({ type: "ai:retry", itemId: item.id } satisfies ExtensionRequest);
-        showToast(t("已提交 AI 整理"), { tone: "success" });
-      } catch {
-        showToast(t("重试 AI 任务失败"), { tone: "danger" });
-      } finally {
-        setAiBusy(false);
-      }
-    }
   }
   function down(e: PointerEvent) {
     blockClick.current = !!edit;
@@ -707,6 +699,8 @@ function Detail({
       </Button>
     </>
   );
+  const favorite = useFavoriteFeedback();
+  const favoriteLabel = item.isFavorite ? t("取消星标") : t("添加星标");
   const togglePanel = (
     <Button size="icon" variant="ghost" className="wd-panel-toggle"
       aria-label={expanded ? t("收起信息") : t("展开信息")}
@@ -809,7 +803,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader item={item} snapshot={snapshot} positions={positions} open={show} />
+          <DetailReader translated={translated} item={item} snapshot={snapshot} positions={positions} open={show} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -869,7 +863,20 @@ function Detail({
       {nav && !expanded && !blocked && !zoomed && <div className="wd-edges">{nav}</div>}
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
-        <header>{nav}{togglePanel}</header>
+        <header>
+          <DetailAssistant key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
+            display={show => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined)} />
+          <Tooltip content={favoriteLabel}>
+            <Button className="wd-star" variant="ghost" size="icon" aria-label={favoriteLabel}
+              aria-pressed={item.isFavorite} onPress={() => {
+                favorite.play(!item.isFavorite);
+                onToggleFavorite(item.id);
+              }}>
+              <FavoriteArt ref={favorite.art} isFavorite={item.isFavorite} />
+            </Button>
+          </Tooltip>
+          {togglePanel}
+        </header>
         <ScrollArea orientation="vertical" viewportProps={{ className: "wd-info" }}>
           <div className="wd-domain">
             <SiteIcon item={item} />
@@ -877,7 +884,6 @@ function Detail({
             <DetailMore
               item={item}
               hasSnapshot={!article && !!snapshot && !!snapshot.cleanHtml && !reading}
-              aiBusy={aiBusy}
               action={more}
               update={update}
               showSite={siteItemCount > 1 ? onShowSite : undefined}
@@ -895,7 +901,6 @@ function Detail({
               {article ? t("打开原文") : follow ? t("访问主页") : t("打开网页")}
               <ExternalLinkIcon trigger="none" size={18} aria-hidden="true" focusable="false" />
             </a>
-            <FavoriteButton isFavorite={item.isFavorite} onToggle={() => onToggleFavorite(item.id)} />
             {article && (
               <Button variant="ghost" size="icon" aria-label={isRead ? t("标为未读") : t("标为已读")}
                 onPress={() => void toggleReading()}>

@@ -113,7 +113,7 @@ export async function readLibrary(database: WisporaDatabase = db, includePreview
     exportedAt: Date.now(),
     savedItems: savedItems.map(({ lastOpenedAt: _history, restoredAt: _restored, ...row }) => row), digests,
     // Older v1 readers require this empty field.
-    snapshots, tags: tags.map(tag => ({ ...tag, aliases: [] })), savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
+    snapshots: snapshots.map(({ translation: _cache, ...snapshot }) => snapshot), tags: tags.map(tag => ({ ...tag, aliases: [] })), savedViews, tasks: tasks.map(({ lastError: _lastError, ...task }) => task),
     collections, collectionMemberships,
   };
 }

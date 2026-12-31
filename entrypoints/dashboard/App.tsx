@@ -127,7 +127,7 @@ export function App() {
   }
 
   const digests = digestRoute ? <DigestHistoryPage disabled={frequency === "off"} hasError={digestError} onRetry={() => setRetry((value) => value + 1)} /> : undefined;
-  const routed=route==="#settings"||route==="#settings/digest"
+  const routed=/^#settings(?:\/(digest|providers|ai))?$/.test(route)
   const close=()=>{openDigest(null);openItem(null);setBrowsing(false);setSettingsOpen(false);if(routed)openLibrary()}
   const label=t("设置")
   return <ImageNavigation.Provider value={{host, setBrowsing, itemId, openItem, digestId, openDigest}}><LibraryPage onOpenSettings={()=>setSettingsOpen(true)} digests={digests} digestCount={digestCount} hasNewDigest={hasNewDigest && !digestRoute} />
@@ -149,7 +149,7 @@ export function App() {
   <div ref={setHost} className="settings-layer" />
   <div className="settings-base" inert={!!browsing}>
   <div className="settings-close"><CloseButton label={t("关闭设置")} onClose={close}/></div>
-  <SettingsPage key={route} initialSection={route.endsWith("/digest")?"digest":"appearance"}/>
+  <SettingsPage key={route} initialSection={route.endsWith("/providers") ? "providers" : route.endsWith("/ai") ? "ai" : route.endsWith("/digest") ? "digest" : "appearance"}/>
   </div>
   </Dialog></Modal></ModalOverlay></Suspense></ImageNavigation.Provider>
 }

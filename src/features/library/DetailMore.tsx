@@ -6,7 +6,6 @@ import {
   CopyIcon,
   FileIcon,
   GlobeIcon,
-  SparklesIcon,
   MoreIcon,
   TrashIcon,
 } from "@/src/components/ui/icons";
@@ -17,14 +16,12 @@ import type { LibraryItem, UpdateSavedItemInput } from "@/src/domain/inspiration
 export function DetailMore({
   item,
   hasSnapshot,
-  aiBusy,
   action,
   update,
   showSite,
 }: {
   item: LibraryItem;
   hasSnapshot: boolean;
-  aiBusy: boolean;
   action: (key: string) => void;
   update: (input: UpdateSavedItemInput) => void;
   showSite?: () => void;
@@ -42,7 +39,6 @@ export function DetailMore({
       actions={[
         { id: "copy", label: t("复制链接"), icon: <CopyIcon size={18} />, onAction: () => action("copy") },
         ...(hasSnapshot ? [{ id: "snapshot", label: t("查看快照"), icon: <FileIcon size={18} />, onAction: () => action("snapshot") }] : []),
-        { id: "ai", label: t("AI 整理"), icon: <SparklesIcon size={18} />, disabled: aiBusy, onAction: () => action("ai") },
         {
           id: "icon", label: t("图标底色"), icon: <ContrastIcon size={18} />,
           selectedId: current,

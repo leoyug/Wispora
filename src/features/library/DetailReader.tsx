@@ -1,5 +1,5 @@
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { ReadingTools } from "./ReadingTools";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
@@ -12,17 +12,20 @@ type Snapshot = Awaited<ReturnType<typeof inspirationRepository.getSnapshot>>;
 export function DetailReader({
   item,
   snapshot,
+  translated,
   positions,
   open,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
+  translated: boolean;
   positions: Map<string, number>;
   open: (img: HTMLImageElement) => void;
 }) {
   const prefs = useGeneralPreferences();
   const ref = useRef<HTMLDivElement>(null);
-  const key = item.id + ":" + (snapshot && snapshot.capturedAt);
+  const translation = translated && snapshot ? snapshot.translation : undefined;
+  const key = item.id + ":" + (snapshot && snapshot.capturedAt) + (translation ? ":" + translation.language : "");
   useLayoutEffect(() => {
     const node = ref.current!;
     if (!snapshot) return;
@@ -40,15 +43,20 @@ export function DetailReader({
     if (top && node.firstElementChild) observer.observe(node.firstElementChild);
     const stop = () => observer.disconnect();
     const control = new AbortController();
+    node.addEventListener("scroll", () => positions.set(key, node.scrollTop), { signal: control.signal });
     for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
       node.addEventListener(event, stop, { signal: control.signal });
     return () => {
       stop();
       control.abort();
-      positions.set(key, node.scrollTop);
+      if (node.isConnected) positions.set(key, node.scrollTop);
     };
   }, [key, positions, !!snapshot]);
-  const html = snapshot && snapshot.cleanHtml?.trim();
+  const html = useMemo(() => translation ? translation.parts.join("\n\n").split(/\n+/).map(line => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = line;
+    return paragraph.outerHTML;
+  }).join("") : snapshot && snapshot.cleanHtml?.trim(), [translation, snapshot]);
   const loading = snapshot === undefined || (!html && item.snapshotStatus === "pending" && snapshot !== null);
   const failed = snapshot === null || (!html && item.snapshotStatus === "complete");
   const partial = item.snapshotStatus === "partial";
@@ -68,7 +76,7 @@ export function DetailReader({
     <>
       <ReadingTools />
       <div className="wd-sheet" data-font={prefs.readerFont} data-size={prefs.readerSize}>
-        <ScrollArea orientation="vertical" className="wd-reader-area" viewportProps={{
+        <ScrollArea key={key} orientation="vertical" className="wd-reader-area" viewportProps={{
           ref, className: "wd-reader", role: "region", "aria-label": t("阅读正文"), tabIndex: 0,
           onClick: (e) => {
             if (e.target instanceof HTMLImageElement) {
@@ -103,7 +111,7 @@ export function DetailReader({
                   )}
                   title={snapshot.title || item.title}
                   source={snapshot.byline || item.siteHost}
-                  status=""
+                  status={translation ? t("AI 译文") : ""}
                   html={html}
                   isArticle={item.kind === "article"}
                 />

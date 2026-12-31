@@ -80,7 +80,7 @@ html[data-theme="dark"] .wd-panel {
   padding: 16px 20px 6px;
   gap: 3px;
 }
-.wd-panel > header > .wd-panel-toggle,
+.wd-panel > header > .wd-star,
 .wd-domain > .button {
   margin-left: auto;
 }
@@ -188,16 +188,7 @@ html[data-theme="dark"] .wd-panel {
   flex: 1;
   white-space: nowrap;
 }
-.wd-actions > .favorite-button {
-  width: 36px;
-  height: 36px;
-  flex-basis: 36px;
-  border-radius: var(--radius-control);
-}
-.wd-actions .favorite-button {
-  position: static;
-  opacity: 1;
-}
+.wd-star .favorite-art[data-starred=true] { color: var(--color-action-primary); }
 .wd-edit {
   position: absolute;
   inset: 0;
@@ -769,12 +760,12 @@ html[data-theme="dark"] .wd-backdrop {
 .wd-stage {
   overscroll-behavior-x: none;
 }
-.wd-panel .wd-actions > :is(.favorite-button, .button-icon),
+.wd-panel .wd-actions > .button-icon,
 .wd-badges .badge-neutral {
   background: var(--color-background-field-hover);
   box-shadow: none;
 }
-.wd-panel .wd-actions > :is(.favorite-button, .button-icon):hover,
+.wd-panel .wd-actions > .button-icon:hover,
 .wd-badges button.badge-neutral:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-background-field-hover) 92%, var(--color-content-secondary));
 }
@@ -881,3 +872,15 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-updates time { flex: none; }
 .wd-updates a { padding: 9px 10px; border-radius: var(--radius-panel); color: var(--color-content-primary); text-decoration: none; }
 .wd-updates a:is(:hover, :focus-visible, :active) { background: var(--color-background-ghost-hover); text-decoration: none; }
+
+.wd-assistant {
+  display: grid;
+  width: min(284px, calc(100vw - 32px));
+  padding: 14px;
+  gap: 12px;
+  font-size: var(--text-control);
+  overflow-wrap: anywhere;
+}
+.wd-assistant strong { font-weight: 500; }
+.wd-assistant p { margin: 0; line-height: 1.55; color: var(--color-muted); }
+.wd-assistant > .button { justify-self: start; }
