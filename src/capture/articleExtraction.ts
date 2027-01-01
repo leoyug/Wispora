@@ -5,32 +5,43 @@ import { getCodeLanguage } from "./codeLanguage";
 
 const noise =
   '#comments, [data-testid="reply"], [data-testid="recommendations"], .comment-list, .article-suspended-panel, .RichContent-actions, .copy-code-btn, .js_follow_area, .js_related_area, .highlight .blob-num';
-function siteRoot(doc: Document, { hostname: host, pathname: path }: URL) {
-  if (["x.com", "twitter.com", "www.twitter.com"].includes(host) && /^\/[^/]+\/status\/\d+/.test(path)) {
-    const link = Array.from(doc.querySelectorAll<HTMLAnchorElement>('article a[href*="/status/"]')).find(
-      (a) => a.getAttribute("href") === path,
-    );
-    return link
-      ?.closest("article")
-      ?.querySelector('[data-testid="twitterArticleReadView"],[data-testid="longformRichTextComponent"]');
+const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com"]);
+const xRoot = '.x-article-body,[data-testid="twitterArticleReadView"],[data-testid="longformRichTextComponent"]';
+function siteRoot(doc: Document, page: URL) {
+  const { hostname: host, pathname: path } = page;
+  const status = path.match(/^\/[^/]+\/status\/(\d+)(?:\/|$)/)?.[1];
+  if (xHosts.has(host) && status) {
+    for (const link of doc.querySelectorAll('article a[href*="/status/"]')) {
+      const href = httpUrl(link.getAttribute("href"), page.href);
+      if (!href) continue;
+      const target = new URL(href);
+      if (!xHosts.has(target.hostname) || target.pathname.match(/^\/[^/]+\/status\/(\d+)/)?.[1] !== status) continue;
+      const root = link.closest("article")?.querySelector(xRoot);
+      if (root) return root;
+    }
+    return;
   }
   if (host === "mp.weixin.qq.com" && /^\/s(?:\/|$)/.test(path)) return doc.querySelector("#js_content");
   if (host === "zhuanlan.zhihu.com" && /^\/p\/\d+/.test(path))
     return doc.querySelector(".Post-RichTextContainer,.Post-RichText");
   const answer = path.match(/^\/question\/\d+\/answer\/(\d+)/)?.[1];
-  if (host === "www.zhihu.com" && answer)
-    return (
-      doc.querySelector(`.AnswerItem[data-zop-id="${answer}"] .RichContent-inner`) ??
-      doc
-        .querySelector(`.AnswerItem [itemprop="url"][content$="/answer/${answer}"]`)
-        ?.closest(".AnswerItem")
-        ?.querySelector(".RichContent-inner")
-    );
+  if (host === "www.zhihu.com" && answer) {
+    for (const item of doc.querySelectorAll(".AnswerItem")) {
+      const meta = item.querySelector('[itemprop="url"]');
+      const href = httpUrl(meta?.getAttribute("content") || meta?.getAttribute("href"), page.href);
+      if (item.getAttribute("data-zop-id") === answer ||
+          (href && new URL(href).pathname.replace(/\/$/, "") === path.replace(/\/$/, "")))
+        return item.querySelector(".RichContent-inner");
+    }
+    return;
+  }
   if (host === "juejin.cn" && /^\/post\/\d+/.test(path)) return doc.querySelector(".article-content, #article-root");
   if ((host === "medium.com" || host.endsWith(".medium.com")) && path.split("/").filter(Boolean).length >= 2)
     return doc.querySelector("article");
   if (host === "sspai.com" && /^\/post\/\d+\/?$/.test(path))
     return doc.querySelector("article .article-body .article__main__content");
+  if ((host === "vuejs.org" || host.endsWith(".vuejs.org")) && path.startsWith("/guide/"))
+    return doc.querySelector("main .vt-doc");
   if (host === "github.com") {
     if (/^\/[^/]+\/[^/]+\/?$/.test(path))
       return doc.querySelector(
@@ -48,11 +59,51 @@ export function httpUrl(value?: string | null, base?: string) {
     return;
   }
 }
+// Resolve lazy sources before Readability strips publisher-specific attributes.
+function imageSource(image: Element, base: string) {
+  const resolve = (raw: string | null) => raw?.trim() && httpUrl(raw.trim(), base);
+  for (const attr of ["data-src", "data-original", "data-lazy-src", "data-actualsrc"]) {
+    const src = resolve(image.getAttribute(attr));
+    if (src) return src;
+  }
+  const original = image.getAttribute("src");
+  const sources = [image, ...(image.closest("picture")?.querySelectorAll("source") ?? [])];
+  for (const source of sources) {
+    const set = source.getAttribute("data-srcset") || source.getAttribute("srcset");
+    if (!set) continue;
+    // URL tokens can contain commas, including image CDN transform parameters.
+    let best: string | undefined;
+    let largest = 0;
+    const entries = /[^,\s]\S*/g;
+    for (let match = entries.exec(set); match; match = entries.exec(set)) {
+      const token = match[0];
+      const candidate = resolve(token.replace(/,+$/, ""));
+      let size = 1;
+      if (!token.endsWith(",")) {
+        const comma = set.indexOf(",", entries.lastIndex);
+        const end = comma < 0 ? set.length : comma;
+        size = parseFloat(set.slice(entries.lastIndex, end)) || 1;
+        entries.lastIndex = end + 1;
+      }
+      if (candidate && size > largest) {
+        best = candidate;
+        largest = size;
+      }
+    }
+    if (best) return best;
+  }
+  return resolve(original) || (original?.startsWith("data:image/") ? original : undefined);
+}
+
 export function prepareArticle(source: Document, url: string) {
   const doc = source.cloneNode(true) as Document;
   const pageURL = new URL(url);
   const candidate = siteRoot(doc, pageURL);
-  const unavailable =
+  const missingTarget = !candidate && (
+    (pageURL.hostname === "www.zhihu.com" && /\/answer\/\d+/.test(pageURL.pathname) && !!doc.querySelector(".AnswerItem")) ||
+    (xHosts.has(pageURL.hostname) && pageURL.pathname.includes("/status/") && !!doc.querySelector(xRoot))
+  );
+  const unavailable = missingTarget ||
     !candidate &&
     !doc.querySelector("article,main p") &&
     (!!doc.querySelector("#cf-error-details,#challenge-form,#challenge-running,.cf-error-details,.Captcha-container") ||
@@ -63,7 +114,7 @@ export function prepareArticle(source: Document, url: string) {
   const limited = !!doc.querySelector('article [data-testid="paywall"],article [data-testid="meteredContentGate"]');
   const specialized =
     !!candidate &&
-    !!candidate.querySelector("p,pre,figure,blockquote,h2,[data-block=true]") &&
+    !!candidate.querySelector("p,pre,figure,blockquote,h2,img,table,li,[data-block=true]") &&
     (!!candidate.textContent?.trim() || !!candidate.querySelector("img"));
   const multiple = doc.querySelectorAll("article").length > 1;
   const root =
@@ -78,33 +129,51 @@ export function prepareArticle(source: Document, url: string) {
   scope.querySelectorAll('[role="tooltip"], [hidden], [aria-hidden="true"]').forEach((node) => {
     if (node.closest('a[rel~="author"],.nickname,[itemprop="author"],.byline')) node.remove();
   });
+  function profileUrl(raw: string | null) {
+    if (!raw?.trim() || raw.trim().startsWith("#")) return;
+    const href = httpUrl(raw, base);
+    if (!href || href.split("#")[0] === pageURL.href.split("#")[0]) return;
+    const { username, password } = new URL(href);
+    return username || password ? undefined : href;
+  }
+  const medium = specialized && (pageURL.hostname === "medium.com" || pageURL.hostname.endsWith(".medium.com"));
+  if (medium) {
+    for (const link of root.querySelectorAll('a[data-testid="authorName"]')) {
+      if (link.closest("blockquote,figure,aside")) continue;
+      const profile = profileUrl(link.getAttribute("href"));
+      if (profile && new URL(profile).origin === pageURL.origin && /^\/@[^/]+$/.test(new URL(profile).pathname))
+        link.setAttribute("href", new URL(profile).pathname);
+      link.setAttribute("rel", "author");
+    }
+  }
   const authors =
     multiple && !specialized
       ? []
       : [
           ...scope.querySelectorAll('a[rel~="author"],.byline a[itemprop="author"],.AuthorInfo-name a,#js_name'),
         ].flatMap((el) => {
-          if (el.closest("aside,nav,blockquote,footer,.recommendations")) return [];
+          if (el.closest("aside,nav,blockquote,figure,pre,table,footer,.recommendations")) return [];
           const name = el.textContent?.trim();
-          const href = httpUrl(el.getAttribute("href"), base);
+          const href = profileUrl(el.getAttribute("href"));
           return name ? [{ name, ...(href ? { url: href } : {}) }] : [];
         });
-  if (!authors.length && specialized && new URL(url).hostname === "sspai.com") {
+  if (!authors.length && specialized && pageURL.hostname === "sspai.com") {
     for (const anchor of scope.querySelectorAll('.author-item a.nickname[href^="/u/"]')) {
       const name = anchor.textContent?.trim();
       if (name) authors.push({ name, url: httpUrl(anchor.getAttribute("href"), url) });
     }
   }
-  if (!authors.length && specialized && ["x.com", "twitter.com", "www.twitter.com"].includes(new URL(url).hostname)) {
-    const profile = scope.querySelector('[data-testid="User-Name"] a[href^="/"]');
-    const account = new URL(url).pathname.split("/")[1];
-    if (account && profile?.getAttribute("href") === "/" + account) {
-      authors.push({ name: profile.textContent?.trim() || "@" + account, url: new URL("/" + account, url).href });
-    }
+  if (!authors.length && specialized && xHosts.has(pageURL.hostname)) {
+    const account = pageURL.pathname.split("/")[1];
+    const profile = [...scope.querySelectorAll("a[href]")].find(link =>
+      !root.contains(link) && link.getAttribute("href") === "/" + account && content(link));
+    if (account && profile) authors.push({ name: content(profile), url: new URL("/" + account, url).href });
   }
   let headline: string | undefined;
-  if (!multiple || specialized) collectCredits(scope, authors, (href) => httpUrl(href, base));
-  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+  if (!multiple || specialized) collectCredits(scope, authors, profileUrl);
+  const targeted = pageURL.hostname === "www.zhihu.com" && pageURL.pathname.includes("/answer/");
+  const metadata = targeted || (multiple && !specialized) ? [] : doc.querySelectorAll('script[type="application/ld+json"]');
+  for (const script of metadata) {
     try {
       const data = JSON.parse(script.textContent ?? "");
       for (const record of [data].flat().flatMap((value) => value?.["@graph"] ?? value)) {
@@ -116,7 +185,7 @@ export function prepareArticle(source: Document, url: string) {
           const name =
             typeof author === "string" ? author.trim() : typeof author?.name === "string" ? author.name.trim() : "";
           if (!name) continue;
-          const href = typeof author?.url === "string" ? httpUrl(author.url, base) : undefined;
+          const href = typeof author?.url === "string" ? profileUrl(author.url) : undefined;
           const found = authors.find((a) => a.name === name);
           if (found) found.url ??= href;
           else if (!explicit) authors.push({ name, url: href });
@@ -128,26 +197,64 @@ export function prepareArticle(source: Document, url: string) {
     }
   }
   const meta = doc.querySelector<HTMLMetaElement>('meta[name="author"]')?.content.trim();
-  if (!authors.length && meta) authors.push({ name: meta });
-  const articleTitle = !multiple || specialized ? articleHeading(scope, pageURL, headline) : undefined;
+  if (!authors.length && meta && !multiple && !targeted) authors.push({ name: meta });
+  const credits: typeof authors = [];
+  for (const author of authors) {
+    const name = author.name.replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim();
+    if (!name) continue;
+    const previous = credits.find(a => a.name === name && (!author.url || !a.url || a.url === author.url));
+    if (!previous) credits.push({ ...author, name });
+    else if (author.url) previous.url ??= author.url;
+  }
+  // Readability can remove just the first author, leaving orphan links in the lead.
+  for (const link of root.querySelectorAll('header a[rel~="author"], .byline a[rel~="author"]')) {
+    const row = link.parentElement;
+    if (!row || row === root || link.closest("figure,blockquote,aside") || !credits.some(a => a.name === content(link))) continue;
+    const remainder = row.cloneNode(true) as Element;
+    remainder.querySelectorAll('a[rel~="author"]').forEach(a => a.remove());
+    if (!remainder.querySelector("img,video,figure,pre,table") && /^[\s·,，、&|]*$/.test(content(remainder))) row.remove();
+  }
+  let articleTitle = !multiple || specialized ? articleHeading(scope, pageURL, headline) : undefined;
+  if (specialized && xHosts.has(pageURL.hostname) && root.matches(".x-article-body")) {
+    const heading = scope.querySelector("h1");
+    if (heading && !root.contains(heading)) articleTitle = content(heading) || articleTitle;
+    const status = pageURL.pathname.split("/")[3]!;
+    const cover = scope.querySelector('a[href*="/article/' + status + '/"] img');
+    if (cover && !root.contains(cover) && heading && (cover.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING))
+      root.prepend(cover);
+  }
+  if (medium) {
+    root.querySelectorAll('[data-testid="authorPhoto"],[data-testid="authorName"],[data-testid="storyReadTime"],[data-testid="storyPublishDate"]')
+      .forEach(node => { if (!node.closest("figure,blockquote,pre")) node.remove(); });
+  }
+  if (pageURL.hostname === "web.dev") root.querySelectorAll('.devsite-article-body .nl-signup:has(a[href*="/newsletter"])').forEach(el => el.remove());
+  if (pageURL.hostname === "vuejs.org" || pageURL.hostname.endsWith(".vuejs.org"))
+    root.querySelectorAll(".vt-doc [hidden], .vt-doc .vue-mastery-link, main > .edit-link").forEach(el => el.remove());
   if (specialized) {
     root.remove();
     doc.body.replaceChildren(root);
     root
-      .querySelectorAll('nav, [role="navigation"], [data-testid="paywall"], [data-testid="socialContext"]')
+      .querySelectorAll('nav, [role="navigation"], [data-testid="paywall"], [data-testid="meteredContentGate"], [data-testid="socialContext"]')
       .forEach((el) => el.remove());
   }
-  for (const el of doc.querySelectorAll("img,a")) {
-    const attr = el.localName === "img" ? "src" : "href";
-    const raw =
-      attr === "src"
-        ? el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src")
-        : el.getAttribute("href");
-    const resolved = httpUrl(raw, base);
-    if (resolved) el.setAttribute(attr, resolved);
-    else if (raw && !raw.startsWith("data:image/")) el.removeAttribute(attr);
-    el.removeAttribute("srcset");
+  if (specialized && pageURL.hostname === "github.com") {
+    for (const box of root.querySelectorAll('li input[type="checkbox"]'))
+      box.replaceWith(box.hasAttribute("checked") ? "☑ " : "☐ ");
   }
+  for (const el of doc.querySelectorAll("img,a")) {
+    if (el.localName === "a") {
+      const href = httpUrl(el.getAttribute("href"), base);
+      if (href) el.setAttribute("href", href);
+      else el.removeAttribute("href");
+      continue;
+    }
+    const resolved = imageSource(el, base);
+    if (resolved) el.setAttribute("src", resolved);
+    else el.removeAttribute("src");
+    for (const attr of ["srcset","data-srcset","data-src","data-original","data-actualsrc","data-lazy-src"])
+      el.removeAttribute(attr);
+  }
+  doc.querySelectorAll("picture > source").forEach(source => source.remove());
   if (articleTitle) {
     const heading = scope.querySelector("h1");
     if (heading && root.contains(heading) && !heading.querySelector("img,video")) heading.remove();
@@ -172,7 +279,7 @@ export function prepareArticle(source: Document, url: string) {
     const language = getCodeLanguage(pre);
     if (language) pre.dataset.language = language;
   }
-  return { doc, root, articleTitle, authors, specialized, url, limited, unavailable };
+  return { doc, root, articleTitle, authors: credits, specialized, url, limited, unavailable };
 }
 type Prepared = ReturnType<typeof prepareArticle>;
 const content = (el: Element) => el.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -191,14 +298,14 @@ function assess(root: Element, html: string) {
   const ends = [paragraphs[0], paragraphs.at(-1)].filter(Boolean) as string[];
   let loss = text || parsed.querySelector("img") ? 0 : 100;
   for (const key of ends) if (!text.includes(key)) loss += 4;
-  if (ends.length === 2 && text.indexOf(ends[0]!) > text.lastIndexOf(ends[1]!)) loss += 3;
-  for (const selector of ["pre", "img", "h2,h3,h4", "table", "figcaption", "blockquote"]) {
+  if (ends.length === 2 && text.includes(ends[1]!) && text.indexOf(ends[0]!) > text.lastIndexOf(ends[1]!)) loss += 3;
+  for (const selector of ["pre", "img", "h2,h3,h4", "table", "figcaption", "blockquote", "math"]) {
     const count = root.querySelectorAll(selector).length;
     const kept = parsed.querySelectorAll(selector).length;
     if (count && !kept) loss += 3;
-    else if (selector === "h2,h3,h4" && count > kept * 2) loss += 2;
+    else if (selector === "h2,h3,h4" ? count > kept * 2 : count > kept) loss += 2;
   }
-  const structures = "img,pre,blockquote,figcaption,table,h2,h3,h4";
+  const structures = "img,pre,blockquote,figcaption,table,h2,h3,h4,math";
   const identity = (element: Element) => (element.localName === "img" ? element.getAttribute("src") : content(element));
   const expected = [...root.querySelectorAll(structures)].map(identity);
   const actual = [...parsed.querySelectorAll(structures)].map(identity);

@@ -13,6 +13,8 @@ export const enUS: Record<string, string> = {
   "译文": "Translation",
   "暂停翻译": "Pause translation",
   "AI 翻译": "AI translation",
+  "文章采集": "Article capture",
+  "改进长文、作者主页和懒加载图片的提取。重新获取失败或检测到正文缺损时，保留原快照和译文。": "Improved extraction of long articles, author profiles and lazy-loaded images. If a refresh fails or content loss is detected, the saved snapshot and translation stay available.",
   "在收藏详情中生成描述和标签，保留手动编辑的内容。": "Generate descriptions and tags from the details view while preserving your edits.",
   "文章阅读与通知": "Reading and notifications",
   "中英文正文可分别设置字体，支持导入本地字体和放大图片。代码块可单独开启自动换行，复制时保留原始格式。操作通知会随深浅主题切换。": "Choose separate fonts for Chinese and English, import local fonts, and zoom images. Wrap lines in individual code blocks without changing the copied text. Notifications adapt to light and dark themes.",

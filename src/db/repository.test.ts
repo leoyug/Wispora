@@ -1104,3 +1104,29 @@ it("creates a sidebar collection first without pinning ordinary collections", as
   expect(rows.find(row => row.id === a)?.pinPosition).toBe(1);
   expect(rows.find(row => row.id === b)?.pinPosition).toBe(0);
 });
+
+it("retains the last good article, translation and status across incomplete, failed and interrupted refreshes", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const capture = createCapture({ cleanHtml: '<p>Readable article text</p><img src="/a"><img src="/b"><pre>code</pre>', authors: [{ name: "Ada" }] });
+  const { item } = await repo.createSavedItem({ kind: "article", url: capture.url });
+  await repo.completeCapture(item.id, capture);
+  const saved = (await repo.getSnapshot(item.id))!;
+  await repo.saveTranslation(saved, { language: "en-US", service: "test", source: "test", parts: ["cached"], total: 1 });
+  const previous = await repo.getSnapshot(item.id);
+  await db.savedItems.update(item.id, { title: "Personal title" });
+  await repo.completeCapture(item.id, { ...capture, cleanHtml: capture.cleanHtml.replace('<img src="/b">', '') });
+  expect(await repo.getSnapshot(item.id)).toEqual(previous);
+  await repo.markCaptureStarted(item.id);
+  await repo.failCapture(item.id, "offline");
+  expect((await repo.getSavedItem(item.id))?.snapshotStatus).toBe("complete");
+  await repo.markCaptureStarted(item.id);
+  await repo.recoverInterruptedCaptureTasks();
+  expect(await repo.getSavedItem(item.id)).toMatchObject({ title: "Personal title", snapshotStatus: "complete" });
+  await repo.completeCapture(item.id, capture);
+  expect(await repo.getSnapshot(item.id)).toEqual(previous);
+  await repo.completeCapture(item.id, { ...capture, cleanHtml: capture.cleanHtml + "<p>New</p>", cleanText: capture.cleanText + " New" });
+  expect((await repo.getSnapshot(item.id))?.translation).toBeUndefined();
+  expect((await repo.getSavedItem(item.id))?.title).toBe("Personal title");
+  db.close();
+});

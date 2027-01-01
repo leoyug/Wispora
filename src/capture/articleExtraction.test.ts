@@ -180,3 +180,109 @@ it("removes only confirmed credits from a shared header and keeps body portraits
   expect(root.querySelector("header")?.textContent?.trim()).toBe("Lead");
   expect(root.querySelectorAll("img")).toHaveLength(1);
 });
+
+describe("cross-site boundaries and media fidelity", () => {
+  it("selects the X status by id despite a query or an absolute permalink", () => {
+    const doc = page(`<article><a href="/b/status/456"></a><div data-testid="twitterArticleReadView"><p>Other</p></div></article>
+      <article><a href="https://x.com/test/status/123?s=20"></a><div data-testid="User-Name"><a href="/test">Ada</a></div>
+      <div data-testid="twitterArticleReadView"><p>Lead</p><blockquote>Quoted</blockquote></div></article>`);
+    const result = prepareArticle(doc, "https://x.com/test/status/123");
+    expect(result.root.textContent).toBe("LeadQuoted");
+    expect(result.authors).toEqual([{name:"Ada", url:"https://x.com/test"}]);
+  });
+
+  it("never substitutes a different answer when the requested answer is unavailable", () => {
+    const doc = page('<main><div class="AnswerItem" data-zop-id="33"><div class="RichContent-inner"><p>Other</p></div></div></main>');
+    const result = extractArticle(prepareArticle(doc, "https://www.zhihu.com/question/12/answer/42"));
+    expect(articleFields(result).completeness).toBe("failed");
+    expect(result.cleanHtml).toBe("");
+  });
+
+  it("resolves answer metadata with tracking parameters and ignores the question author", () => {
+    const doc = page(`<meta name="author" content="Question"><div class="AnswerItem"><meta itemprop="url" content="/question/12/answer/42?source=web">
+      <div class="AuthorInfo-name"><a href="/people/ada">Ada</a></div>
+      <div class="RichContent-inner"><p>Proof</p><math><mi>x</mi></math></div></div>`);
+    const prepared = prepareArticle(doc, "https://www.zhihu.com/question/12/answer/42");
+    expect(prepared.specialized).toBe(true);
+    expect(prepared.authors).toEqual([{name:"Ada",url:"https://www.zhihu.com/people/ada"}]);
+    expect(extractArticle(prepared,d=>d.body.innerHTML).cleanHtml).toContain("<math");
+  });
+
+  it("keeps a WeChat byline without a fake profile and recovers picture sources in order", () => {
+    const doc = page(`<div class="rich_media_area_primary"><a id="js_name" href="#">Studio</a>
+      <div id="js_content"><p>Intro</p><picture><source data-srcset="/small.jpg 320w, /large.jpg 960w"><img src="data:image/gif;base64,AAAA"></picture>
+      <figure><img data-lazy-src="/qr.png"><figcaption>Scan</figcaption></figure><img data-src="javascript:x" src="/valid.jpg"></div></div>`);
+    const result = prepareArticle(doc, "https://mp.weixin.qq.com/s/abc");
+    expect(result.authors).toEqual([{name:"Studio"}]);
+    expect([...result.root.querySelectorAll("img")].map(img=>img.getAttribute("src"))).toEqual(
+      ["large.jpg","qr.png","valid.jpg"].map(path=>"https://mp.weixin.qq.com/"+path));
+    expect(result.root.querySelector("source")).toBeNull();
+  });
+
+  it("keeps Markdown task state and leading whitespace without interactive checkboxes", () => {
+    const doc = page('<article class="markdown-body"><p>Tasks</p><ul><li><input type="checkbox" checked>done</li><li><input type="checkbox">next</li></ul><pre>  a<br>    b</pre></article>');
+    const result = prepareArticle(doc,"https://github.com/org/project/blob/main/readme.md");
+    expect(result.root.textContent).toContain("☑ done☐ next");
+    expect(result.root.querySelector("pre")?.textContent).toBe("  a\n    b");
+  });
+
+  it("avoids duplicate authors and does not credit a figure, recommendation or another story", () => {
+    const doc = page(`<article><a rel="author" href="#">Ada</a><a rel="author" href="/ada">Ada</a><p>Lead</p>
+      <figure><a rel="author" href="/artist">Artist</a></figure><div data-testid="meteredContentGate">Subscribe</div></article>
+      <article><a rel="author" href="/other">Other</a><p>Next</p></article>`);
+    const result = prepareArticle(doc, "https://medium.com/@ada/article");
+    expect(result.authors).toEqual([{name:"Ada",url:"https://medium.com/ada"}]);
+    expect(result.root.textContent).toContain("Artist");
+    expect(result.root.textContent).not.toMatch(/Subscribe|Next/);
+    expect(result.limited).toBe(true);
+  });
+});
+
+it("captures the X article cover, heading and body, excluding reply and profile media", () => {
+  const doc = page(`<article><a href="/ada/status/42">Time</a><a href="/ada"><img src="/avatar"></a><a href="/ada">Ada</a>
+    <a href="/ada/article/42/media/1"><img src="/cover"></a><h1>Essay</h1>
+    <div class="x-article-body"><p>First</p><figure><img src="/body"></figure><p>Last</p></div>
+    <div>Subscribe</div></article><article><p>Reply</p></article>`);
+  const result = prepareArticle(doc, "https://x.com/ada/status/42");
+  expect(result.authors).toEqual([{name:"Ada",url:"https://x.com/ada"}]);
+  expect(result.articleTitle).toBe("Essay");
+  expect(result.root.textContent).toBe("FirstLast");
+  expect([...result.root.querySelectorAll("img")].map(x=>x.getAttribute("src"))).toEqual(["https://x.com/cover","https://x.com/body"]);
+});
+
+it("keeps Medium body portraits but not the publisher's profile photo or reading time", () => {
+  const doc = page(`<article><a data-testid="authorName" href="/@ada?source=header">Ada</a>
+    <img data-testid="authorPhoto" src="/face"><span data-testid="storyReadTime">8 min read</span>
+    <p>First</p><figure><img src="/face"><figcaption>Ada</figcaption></figure></article>`);
+  const result = prepareArticle(doc, "https://medium.com/@ada/story");
+  expect(result.authors).toEqual([{name:"Ada",url:"https://medium.com/@ada"}]);
+  expect(result.root.textContent?.trim()).toBe("FirstAda");
+  expect(result.root.querySelectorAll("img")).toHaveLength(1);
+});
+
+it("drops empty credit anchors and preserves same-name authors with different profiles", () => {
+  const doc = page('<article><a rel="author" href="/one">Li</a><a rel="author" href="/two">Li</a><a rel="author" href="/help">&#8203;</a><p>Body</p></article>');
+  expect(prepareArticle(doc, "https://example.org/post").authors.map(x=>x.url)).toEqual(["https://example.org/one","https://example.org/two"]);
+});
+
+it("removes a multi-author credit row without consuming adjoining lead text", () => {
+  const doc = page('<article><header><div><a rel="author" href="/a">Ada</a> · <a rel="author" href="/b">Bo</a></div><p>Lead</p></header><p>Main</p></article>');
+  const result = prepareArticle(doc, "https://example.org/notes");
+  expect(result.authors.map(a=>a.name)).toEqual(["Ada", "Bo"]);
+  expect(result.root.textContent).toBe("LeadMain");
+});
+
+it("keeps commas in responsive image URLs and rejects empty lazy placeholders", () => {
+  const doc = page('<article><img data-src=" " srcset="/resize,w_320/a.jpg 320w, /resize,w_960/a.jpg 960w"><p>Body</p></article>');
+  const result = prepareArticle(doc, "https://example.org/notes");
+  expect(result.root.querySelector("img")?.getAttribute("src")).toBe("https://example.org/resize,w_960/a.jpg");
+});
+
+it("keeps the guide's introductory and final cards when both extractors miss them", () => {
+  const doc = page('<main><div class="vt-doc"><div hidden>Hidden prompt</div><p>Start</p><div class="vue-mastery-link"><img src="/ad"></div><p>Guide</p><div><p>Last example</p></div></div><div class="edit-link">Edit</div></main>');
+  const prepared = prepareArticle(doc,"https://cn.vuejs.org/guide/introduction");
+  const result = extractArticle(prepared, () => "<p>Guide</p>", undefined, true);
+  expect(result.cleanText).toContain("Last example");
+  expect(result.cleanHtml).not.toMatch(/Hidden prompt|Edit|\/ad/);
+  expect(result.loss).toBe(0);
+});
