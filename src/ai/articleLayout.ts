@@ -74,19 +74,25 @@ export function completedTranslation(snapshot: Snapshot) {
     (cache.version === undefined || cache.version === 2) && cache.source === current?.source ? cache : undefined;
 }
 
-export function translatedArticle(snapshot: Snapshot) {
-  const cache = completedTranslation(snapshot);
-  if (!cache?.layoutLimit || cache.parts.length !== cache.total) return;
+export function translatedArticle(snapshot: Snapshot, allowPartial = false) {
+  const current = snapshot.translation;
+  const cache = completedTranslation(snapshot) ?? (allowPartial && current?.version === 2 &&
+    Object.hasOwn(languages, current.language) && (current.parts.length || Object.keys(current.pending ?? {}).length)
+    ? current : undefined);
+  if (!cache?.layoutLimit) return;
   if (cache.version === 2) {
     if (!Number.isInteger(cache.layoutLimit) || cache.layoutLimit < 128 || cache.layoutLimit > 1200) return;
     const plan = paragraphs(snapshot,cache.layoutLimit);
     if (plan.batches.length !== cache.total) return;
     try {
-      const values = plan.batches.flatMap((batch,i) => readBatch(cache.parts[i]!,batch.length)
-        .map((s,j) => {
-          if (!validParagraph(batch[j]!,s) && s !== batch[j]!.trim()) throw new Error("Invalid translation");
+      const values = plan.batches.flatMap((batch,i) => {
+        const part = cache.parts[i] ?? cache.pending?.[i];
+        if (part === undefined) return batch;
+        return readBatch(part, batch.length).map((s, j) => {
+          if (!validParagraph(batch[j]!, s) && s !== batch[j]!.trim()) throw new Error("Invalid translation");
           return s;
-        }));
+        });
+      });
       return {...plan.render(values),retained:cache.retained ?? 0};
     } catch { return; }
   }

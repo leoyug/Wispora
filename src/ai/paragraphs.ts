@@ -4,6 +4,8 @@ import { splitArticle } from "./translation";
 
 type Node = ReturnType<typeof parseDocument>["children"][number];
 type Piece = { text: string } | { raw: string };
+export const readingBlocks = "p,h1,h2,h3,h4,h5,h6,pre,li,figure,table,blockquote,figcaption";
+const tracked = new Set(readingBlocks.split(","));
 const block =
   /^(?:article|aside|blockquote|div|dl|dt|dd|figure|figcaption|footer|header|h[1-6]|hr|li|main|nav|ol|p|section|table|tbody|td|th|thead|tfoot|tr|ul|details|summary|br)$/;
 const protectedTag =
@@ -26,6 +28,7 @@ export function paragraphs(snapshot: Pick<Snapshot, "title" | "cleanHtml">, limi
   const html = snapshot.cleanHtml;
   const batches: string[][] = [];
   const headings: string[] = [];
+  const blockBatches: number[] = [];
   const slots: { start: number; end: number; render: () => string }[] = [];
   const values: string[] = [];
   let size = 0,
@@ -122,7 +125,13 @@ export function paragraphs(snapshot: Pick<Snapshot, "title" | "cleanHtml">, limi
           /\b(?:notranslate|katex|MathJax|math)\b/.test(node.attribs.class ?? ""));
       if ("attribs" in node && (block.test(node.name) || node.name === "pre")) {
         finish();
+        const index = tracked.has(node.name) ? blockBatches.push(-1) - 1 : -1;
+        const before = count;
+        const startBatch = batches.length;
+        const filled = batches.at(-1)?.length;
         if (!local) visit(node.children, /^h[1-6]$/.test(node.name));
+        if (index >= 0 && count > before)
+          blockBatches[index] = startBatch && batches[startBatch - 1]!.length !== filled ? startBatch - 1 : startBatch;
         return;
       }
       if (start < 0) start = a;
@@ -144,6 +153,7 @@ export function paragraphs(snapshot: Pick<Snapshot, "title" | "cleanHtml">, limi
   return {
     batches,
     headings,
+    blockBatches,
     render(translations: string[]) {
       values.splice(0, values.length, ...translations);
       let cursor = 0,

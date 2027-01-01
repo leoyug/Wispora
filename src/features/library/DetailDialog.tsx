@@ -43,7 +43,7 @@ import { formatUiDate } from "@/src/i18n/date";
 import { DetailImage } from "./DetailImage";
 import { DetailMore } from "./DetailMore";
 import { FollowUpdates } from "./FollowUpdates";
-import { DetailReader } from "./DetailReader";
+import { DetailReader, type ReadingPosition } from "./DetailReader";
 import { DetailRelations, type DetailCatalog } from "./DetailRelations";
 import { enterDetail, openDetailMotion, closeDetailMotion, switchDetail } from "./detailMotion";
 import { trackpadSwipe } from "./detailGeometry";
@@ -92,7 +92,7 @@ function Session(props: Active) {
   const [small, setSmall] = useState(() => matchMedia(narrow).matches);
   const [panels, setPanels] = useState({ wide: true, narrow: small && !!props.initialEditing });
   const panel = small ? "narrow" : "wide";
-  const positions = useRef(new Map<string, number>());
+  const positions = useRef(new Map<string, ReadingPosition>());
   const motion = useRef({ direction: 0, time: 0, quick: false });
   const closing = useRef(false);
   const [swipe] = useState(trackpadSwipe);
@@ -259,7 +259,7 @@ function Detail({
   settingsHost,
   settingsBackLabel,
   returnToSearch,
-}: Active & { positions: Map<string, number>; small: boolean; expanded: boolean; expand: (open: boolean) => void }) {
+}: Active & { positions: Map<string, ReadingPosition>; small: boolean; expanded: boolean; expand: (open: boolean) => void }) {
   const linkClass = buttonStyles({ variant: useButtonVariant("primary", "raisedPrimary") });
   // Bridge the interval between a committed edit and the library live query.
   const [saved, setSaved] = useState<Partial<Pick<LibraryItem, "title" | "description">>>({});
@@ -274,17 +274,21 @@ function Detail({
     });
   }, [record.title, record.description, saved.title, saved.description]);
   const item = saved.title !== undefined || saved.description !== undefined ? { ...record, ...saved } : record;
-  const snapshot = useLiveQuery(async () => {
+  const result = useLiveQuery(async () => {
     try {
       const saved = await repo.getSnapshot(item.id);
       if (!saved) return false;
-      if (saved.translation && (saved.translation.source !== await sourceKey(saved) ||
-          (completedTranslation(saved) && !translatedArticle(saved)))) return {...saved, translation:undefined};
-      return saved;
+      const valid = saved.translation && saved.translation.source === await sourceKey(saved);
+      const preview = valid ? translatedArticle(saved, true) : undefined;
+      const invalid = saved.translation && (!valid || (completedTranslation(saved) && !preview));
+      return { snapshot: invalid ? { ...saved, translation: undefined } : saved, preview };
     } catch {
       return null;
     }
   }, [item.id]);
+  const snapshot = result && result.snapshot;
+  const previewArticle = result ? result.preview : undefined;
+  const visibleBlock = useRef<number | undefined>(undefined);
   const authors = snapshot && Array.isArray(snapshot.authors) ? snapshot.authors.filter(a=>typeof a?.name==="string" && a.name.trim()) : [];
   const [reading, read] = useState(initialMode === "snapshot" && item.kind !== "article");
 
@@ -302,7 +306,7 @@ function Detail({
   const [translationProgress, setTranslationProgress] = useState("");
   const display = (show: boolean) => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined);
   const translated = !!snapshot && item.kind === "article" && snapshot.capturedAt === translation &&
-    !!completedTranslation(snapshot);
+    !!previewArticle;
   const [failed, fail] = useState(false);
   const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
@@ -807,7 +811,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} />
+          <DetailReader article={previewArticle} visibleBlock={visibleBlock} progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -868,7 +872,7 @@ function Detail({
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
         <header>
-          <DetailAssistant optionsRef={translationOptions} key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
+          <DetailAssistant visibleBlock={() => visibleBlock.current} optionsRef={translationOptions} key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
             display={display} progress={translationProgress} setProgress={setTranslationProgress} />
           <Tooltip content={favoriteLabel}>
             <Button className="wd-star" variant="ghost" size="icon" aria-label={favoriteLabel}

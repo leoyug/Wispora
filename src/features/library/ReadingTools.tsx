@@ -44,14 +44,12 @@ export function ReadingTools({
   language,
   fonts,
   missing,
-  viewport,
   activeId,
 }: {
   activeId: string;
   language: Language;
   fonts: ReaderFont[];
   missing: boolean;
-  viewport: React.RefObject<HTMLDivElement | null>;
 }) {
   const prefs = useGeneralPreferences();
   const { showToast } = useToast();
@@ -113,37 +111,11 @@ export function ReadingTools({
   }, [panel]);
   const choice = prefs.reading[language];
   const { canReset } = readerLayout(choice, prefs.readerSize);
-  const releaseAnchor = useRef<() => void>(() => {});
-  useEffect(() => () => releaseAnchor.current(), []);
   function apply(next: Partial<ReaderChoice>) {
     if (Object.entries(next).every(([key, value]) => choice[key as keyof ReaderChoice] === value)) return;
-    const node = viewport.current;
-    const top = node?.getBoundingClientRect().top ?? 0;
-    const anchor = Array.from(
-      node?.querySelectorAll<HTMLElement>(".snapshot-content :is(p,h2,h3,figure,pre,li)") ?? [],
-    ).find((el) => el.getBoundingClientRect().bottom > top);
-    const y = anchor?.getBoundingClientRect().top;
     void saveGeneral({ ...prefs, reading: { ...prefs.reading, [language]: { ...choice, ...next } } }).catch(() =>
       showToast(t("保存失败，请稍后重试。"), { tone: "danger" }),
     );
-    releaseAnchor.current();
-    if (node && anchor && y !== undefined) {
-      const adjust = () => {
-        if (anchor.isConnected) node.scrollTop += anchor.getBoundingClientRect().top - y;
-      };
-      const observer = new ResizeObserver(adjust);
-      if (node.firstElementChild) observer.observe(node.firstElementChild);
-      const control = new AbortController();
-      const timer = setTimeout(stop, 2000);
-      function stop() {
-        clearTimeout(timer);
-        control.abort();
-        observer.disconnect();
-      }
-      for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
-        node.addEventListener(event, stop, { signal: control.signal });
-      releaseAnchor.current = stop;
-    }
   }
   const selected = panel === "font" ? activeId : readerSelection(choice, language).preset;
   function focusOption() {

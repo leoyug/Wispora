@@ -946,6 +946,13 @@ html:not([data-theme="dark"]) .empty-mark { background: var(--color-background-s
 .snapshot-content :not(pre) > code { padding: .1em .3em; border-radius: var(--radius-small); background: var(--color-background-subtle); }
 .snapshot-code-block { margin-block-end: 1.1em; overflow: hidden; box-shadow: var(--shadow-surface-border); border-radius: var(--radius-panel); background: var(--color-background-subtle); }
 .snapshot-code-toolbar { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 12px 5px; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-background-surface-secondary); color: var(--color-content-secondary); font-size: var(--text-control); font-weight: 400; }
+.snapshot-content .snapshot-code-block > pre { white-space:pre; overflow-x:auto; overflow-wrap:normal; }
+.snapshot-code-toolbar > span:first-child { margin-inline-end:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.snapshot-code-toolbar .button[aria-pressed="true"] { background:var(--color-background-ghost-hover); }
+.snapshot-content .snapshot-code-block:has(> .snapshot-code-toolbar [aria-pressed="true"]) pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
 .snapshot-code-toolbar .button { width: 30px; height: 30px; min-height: 30px; }
 .snapshot-code-toolbar .button:focus-visible { outline-offset: -2px; }
 .snapshot-content pre { margin: 0; padding: 14px 16px; font-family: ui-monospace, monospace; font-size: var(--text-control); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

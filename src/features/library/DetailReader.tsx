@@ -1,9 +1,9 @@
-import { completedTranslation, translatedArticle } from "@/src/ai/articleLayout";
+import { completedTranslation, type translatedArticle } from "@/src/ai/articleLayout";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
 import { bodyLanguage, readerLayout, readerSelection, type Language } from "@/src/lib/readerPreferences";
 import { useReaderFonts } from "@/src/lib/readerFonts";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
-import { useLayoutEffect, useRef, useMemo, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { ReadingTools } from "./ReadingTools";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
@@ -12,62 +12,27 @@ import { inspirationRepository } from "@/src/db/repository";
 import { t, tf } from "@/src/i18n/ui";
 import { SnapshotReader } from "./SnapshotReader";
 
+export type ReadingPosition = { top: number; index: number; id?: string; offset: number };
+
 type Snapshot = Awaited<ReturnType<typeof inspirationRepository.getSnapshot>>;
 export function DetailReader({
   item,
   snapshot,
-  translated, progress,
+  translated, progress, article, visibleBlock,
   positions,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
   translated: boolean;
   progress: string;
-  positions: Map<string, number>;
+  article: ReturnType<typeof translatedArticle>;
+  visibleBlock: React.RefObject<number | undefined>;
+  positions: Map<string, ReadingPosition>;
 }) {
   const prefs = useGeneralPreferences();
   const ref = useRef<HTMLDivElement>(null);
   const translation = translated && snapshot ? completedTranslation(snapshot) : undefined;
-  const anchor = useRef<{source:string; index:number; offset:number} | null>(null);
   const source = item.id + ":" + (snapshot && snapshot.capturedAt);
-  const key = source + (translation ? ":" + translation.language : "");
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    if (!snapshot) return;
-    const top = positions.get(key) ?? 0;
-    const blocks = Array.from(node.querySelectorAll(".snapshot-content :is(p,h1,h2,h3,h4,h5,h6,pre,li,figure,table,blockquote)"));
-    const old = anchor.current;
-    const block = old?.source === source ? blocks[old.index] : undefined;
-    function remember() {
-      positions.set(key,node.scrollTop);
-      const edge = node.getBoundingClientRect().top;
-      // Walk from the last visible paragraph to avoid scanning the whole article on every scroll.
-      let index = Math.max(0, Math.min(anchor.current?.index ?? 0, blocks.length - 1));
-      while (index > 0 && blocks[index-1]!.getBoundingClientRect().bottom > edge + 16) index--;
-      while (index < blocks.length && blocks[index]!.getBoundingClientRect().bottom <= edge + 16) index++;
-      anchor.current = node.scrollTop && index < blocks.length ?
-        {source,index,offset:blocks[index]!.getBoundingClientRect().top-edge} : null;
-    }
-    const restore = () => {
-      if (block && old) node.scrollTop += block.getBoundingClientRect().top-node.getBoundingClientRect().top-old.offset;
-      else node.scrollTop = old ? 0 : top;
-      remember();
-    };
-    restore();
-    const observer = new ResizeObserver(restore);
-    if ((block || top) && node.firstElementChild) observer.observe(node.firstElementChild);
-    const stop = () => observer.disconnect();
-    const control = new AbortController();
-    node.addEventListener("scroll", remember, { signal: control.signal });
-    for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
-      node.addEventListener(event, stop, { signal: control.signal });
-    return () => {
-      stop();
-      control.abort();
-      if (node.isConnected) positions.set(key, node.scrollTop);
-    };
-  }, [key, positions, !!snapshot]);
-  const article = useMemo(() => snapshot && item.kind === "article" ? translatedArticle(snapshot) : undefined, [snapshot, item.kind]);
   const html = translated && article ? article.html : snapshot && snapshot.cleanHtml?.trim();
   const fallback = useAppLanguage() === "zh-CN" ? "zh" : "en";
   const [detected, detect] = useState<Language>(fallback);
@@ -78,6 +43,46 @@ export function DetailReader({
   }, [html, fallback]);
   const choice = prefs.reading[detected];
   const { fonts, family, missing, activeId } = useReaderFonts(detected, readerSelection(choice, detected).font);
+  const size = readerLayout(choice, prefs.readerSize).size;
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    if (!snapshot) return;
+    // One anchor per snapshot for the lifetime of this dialog, including item navigation.
+    const blocks = Array.from(node.querySelectorAll<HTMLElement>(".snapshot-content [data-reader-block]"));
+    const old = positions.get(source);
+    let index = old?.index ?? 0;
+    const block = old?.id ? blocks.find(el => el.dataset.readerBlock === old.id) : undefined;
+    function remember() {
+      const top = node.scrollTop;
+      const edge = node.getBoundingClientRect().top;
+      // Walk from the last visible paragraph instead of measuring the whole article.
+      index = Math.max(0, Math.min(index, blocks.length - 1));
+      while (index > 0 && blocks[index - 1]!.getBoundingClientRect().bottom > edge + 16) index--;
+      while (index < blocks.length && blocks[index]!.getBoundingClientRect().bottom <= edge + 16) index++;
+      const current = top ? blocks[index] : undefined;
+      const id = current?.dataset.readerBlock;
+      visibleBlock.current = id === undefined ? undefined : Number(id);
+      positions.set(source, { top, index, id, offset: current ? current.getBoundingClientRect().top - edge : 0 });
+    }
+    const restore = () => {
+      if (block && old) node.scrollTop += block.getBoundingClientRect().top - node.getBoundingClientRect().top - old.offset;
+      else node.scrollTop = old?.top ?? 0;
+      remember();
+    };
+    restore();
+    const observer = new ResizeObserver(restore);
+    if (old?.top && node.firstElementChild) observer.observe(node.firstElementChild);
+    const stop = () => observer.disconnect();
+    const control = new AbortController();
+    node.addEventListener("scroll", remember, { signal: control.signal });
+    for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
+      node.addEventListener(event, stop, { signal: control.signal });
+    return () => {
+      stop();
+      control.abort();
+      visibleBlock.current = undefined;
+    };
+  }, [source, positions, html, family, size, detected, visibleBlock, translated]);
   const loading = snapshot === undefined || (!html && item.snapshotStatus === "pending" && snapshot !== null);
   const failed = snapshot === null || (!html && item.snapshotStatus === "complete");
   const partial = item.snapshotStatus === "partial";
@@ -103,11 +108,11 @@ export function DetailReader({
     <>
       <span className="sr-only" role="status">{translated && article ? t("AI 译文") : ""}</span>
       <div className="wd-preview-switch wd-reading-bar">
-        <ReadingTools activeId={activeId} language={detected} fonts={fonts} missing={missing} viewport={ref} />
+        <ReadingTools activeId={activeId} language={detected} fonts={fonts} missing={missing} />
         {progress && <span className="wd-translation-progress" role="status">{progress}</span>}
       </div>
-      <div className="wd-sheet" lang={detected} data-size={readerLayout(choice, prefs.readerSize).size}>
-        <ScrollArea key={key}
+      <div className="wd-sheet" lang={detected} data-size={size}>
+        <ScrollArea key={source}
           orientation="vertical"
           className="wd-reader-area"
           viewportProps={{
@@ -140,7 +145,7 @@ export function DetailReader({
                   )}
                   title={(translated && article?.title) || snapshot.title || item.title}
                   source={snapshot.byline || item.siteHost}
-                  status={translation && article ? article.retained
+                  status={translated && article ? !translation ? t("部分译文 · 其余为原文") : article.retained
                     ? tf("AI 译文 · {count} 处保留原文", { count: article.retained })
                     : t("AI 译文") : ""}
                   html={html}

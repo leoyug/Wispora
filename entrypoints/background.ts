@@ -272,6 +272,8 @@ export default defineBackground(() => {
     for (const port of captureLanguagePorts) void sendAppearance(port, languageRevision);
   });
 
+  // Only live fetch handles are transient. Translation checkpoints are stored in IndexedDB.
+  const translations = new Map<string, AbortController>();
   browser.runtime.onMessage.addListener((request: ExtensionRequest, sender) => {
     if (request.type.startsWith("ai:") && !isTrustedAiMessageSender(
       sender,
@@ -334,7 +336,17 @@ export default defineBackground(() => {
       });
     }
     if (request.type === "ai:process") return processAiQueue().then(() => inspirationRepository.getAiTaskSummary());
-    if (request.type === "ai:translate") return runHostOperation(() => translateNext(request));
+    if (request.type === "ai:translate:cancel") {
+      translations.get(request.jobId)?.abort();
+      return Promise.resolve(true);
+    }
+    if (request.type === "ai:translate") {
+      const id = request.jobId ?? crypto.randomUUID();
+      if (translations.has(id)) return Promise.reject(new Error("Translation already running"));
+      const controller = new AbortController();
+      translations.set(id, controller);
+      return runHostOperation(() => translateNext(request, controller.signal)).finally(() => translations.delete(id));
+    }
     if (request.type === "ai:retry") {
       return retryAnalysis(request.itemId);
     }

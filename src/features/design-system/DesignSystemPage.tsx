@@ -460,7 +460,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               title={t("正文快照")}
               source="example.com"
               status={t("完整")}
-              html={'<pre><code class="language-css">.example { color: inherit; }\n/* The current theme supplies the text color. */</code></pre><pre><code class="language-jsx">export const Example = () =&gt; &lt;span className="example"&gt;Wispora&lt;/span&gt;;</code></pre><pre>Plain text</pre>'}
+              html={'<pre><code class="language-css">.example { color: inherit; }\n/* The current theme supplies the text color. Toggle line wrapping to read this longer comment without scrolling horizontally. */</code></pre><pre><code class="language-jsx">export const Example = () =&gt; &lt;span className="example"&gt;Wispora&lt;/span&gt;;</code></pre><pre>Plain text</pre>'}
               isArticle
             />
           </PreviewSection>

@@ -143,7 +143,7 @@ register(
 register("FolderCheck", "灵感集已创建", "灵感集已重命名", "已更新灵感集", "已存为灵感集“{name}”");
 register("FolderX", "灵感集已删除，收藏项仍在收藏库");
 register("FolderInput", "已加入当前灵感集", "新增 {added} 项，已有 {skipped} 项");
-register("Sparkles", "已提交 AI 整理");
+register("Sparkles", "已提交 AI 整理", "已提交描述和标签整理", "仅整理描述，保留现有标签", "仅补充标签，保留现有描述");
 register("BroomSparkles", "已清理图片缓存");
 register("Download", "已开始下载图片", "已开始下载 {count} 张图片");
 register("RotateCcw", "已撤回归档", "已恢复归档", "已撤回删除", "已撤回添加", "已撤回批量添加");

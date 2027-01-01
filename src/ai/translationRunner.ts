@@ -25,7 +25,8 @@ async function authorize(request: TranslationRequest) {
 }
 
 // One message per chunk. Only the visible detail may request the next chunk.
-export async function translateNext(request: TranslationRequest) {
+export async function translateNext(request: TranslationRequest, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   if (!Object.hasOwn(languages, request.language)) throw new Error("Invalid language");
   const snapshot = await repo.getSnapshot(request.itemId);
   if (
@@ -42,7 +43,7 @@ export async function translateNext(request: TranslationRequest) {
     Math.floor((options.limits?.context ?? 16384) * 0.6),
   );
   const layoutLimit = Math.min(1200, Math.max(128, Math.floor(budget / 4)));
-  const { batches: chunks, headings } = paragraphs(snapshot, layoutLimit);
+  const { batches: chunks, headings, blockBatches } = paragraphs(snapshot, layoutLimit);
   if (!chunks.length) throw new Error("No translatable text");
   const { source, service, language } = request;
   const cached = snapshot.translation;
@@ -56,32 +57,50 @@ export async function translateNext(request: TranslationRequest) {
     cached.total === chunks.length
       ? cached.parts
       : [];
+  const pending = parts === cached?.parts ? { ...cached.pending } : {};
   const total = chunks.length;
   const previous = cached?.source === source ? completedTranslation(snapshot) : undefined;
   const base = { source, service, language, layoutLimit, total, version: 2, model: settings.model };
   if (parts.length === total) return { done: total, total };
   // Checkpoint the approved scope before the first network operation. A restart
   // never resumes transmission without a new user action.
+  signal?.throwIfAborted();
   if (parts !== cached?.parts) {
     const translation = { ...base, parts, previous };
     await repo.saveTranslation(snapshot, translation);
     snapshot.translation = translation;
   }
-  const batch = chunks[parts.length]!;
-  const last = chunks[parts.length - 1];
+  // Start at the visible paragraph, then read forward and wrap to the beginning.
+  const visible = request.visibleBlock;
+  // A code block has no translatable text. Prefer the next prose block.
+  let first = 0;
+  if (visible !== undefined && Number.isSafeInteger(visible) && visible >= 0) {
+    for (let i = visible; i < blockBatches.length; i++) {
+      if (blockBatches[i]! >= 0) { first = blockBatches[i]!; break; }
+    }
+  }
+  const stored = (i: number) => parts[i] ?? pending[i];
+  let target = first;
+  while (target < total && stored(target)) target++;
+  if (target === total) target = parts.length;
+  const batch = chunks[target]!;
+  const last = chunks[target - 1];
+  const lastPart = stored(target - 1);
   const context = JSON.stringify({
     title: chunks[0]?.[0]?.slice(0, 160),
-    heading: headings[parts.length]?.slice(0, 160),
+    heading: headings[target]?.slice(0, 160),
     preceding: last?.at(-1)?.slice(-200),
-    translated: last && JSON.parse(parts.at(-1)!).at(-1)?.slice(-200),
-    following: chunks[parts.length + 1]?.[0]?.slice(0, 160),
+    translated: lastPart && JSON.parse(lastPart).at(-1)?.slice(-200),
+    following: chunks[target + 1]?.[0]?.slice(0, 160),
   });
   async function send(input: string[]) {
+    signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? 60000);
     const response = await fetch(completionUrl(settings.endpoint), {
       method: "POST",
       redirect: "error",
       credentials: "omit",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 60000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: {
         "Content-Type": "application/json",
         ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
@@ -118,6 +137,7 @@ export async function translateNext(request: TranslationRequest) {
     }
   }
   const segment = await send(batch);
+  signal?.throwIfAborted();
   let retained = snapshot.translation?.retained ?? 0;
   for (const [index, original] of batch.entries()) {
     if (validParagraph(original, segment[index] ?? "")) continue;
@@ -130,14 +150,24 @@ export async function translateNext(request: TranslationRequest) {
     }
   }
   await authorize(request);
-  const complete = parts.length + 1 === total;
-  if (previous && complete && retained) throw new Error("Incomplete replacement");
+  signal?.throwIfAborted();
+  // A failed replacement must remain retryable without discarding the last good article.
+  if (previous && retained) throw new Error("Incomplete replacement");
+  pending[target] = JSON.stringify(segment);
+  const prefix = [...parts];
+  while (pending[prefix.length]) {
+    prefix.push(pending[prefix.length]!);
+    delete pending[prefix.length - 1];
+  }
+  const done = prefix.length + Object.keys(pending).length;
+  const complete = prefix.length === total;
   await repo.saveTranslation(snapshot, {
     ...base,
     retained,
-    parts: [...parts, JSON.stringify(segment)],
+    parts: prefix,
+    pending: Object.keys(pending).length ? pending : undefined,
     previous: complete ? undefined : previous,
     completedAt: complete ? Date.now() : undefined,
   });
-  return { done: parts.length + 1, total };
+  return { done, total };
 }

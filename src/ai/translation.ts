@@ -5,7 +5,9 @@ export const languages = { "zh-CN": "简体中文", "zh-TW": "繁體中文", "en
 export type Language = keyof typeof languages;
 export type TranslationRequest = {
   type: "ai:translate";
+  jobId?: string;
   restart?: boolean;
+  visibleBlock?: number;
   itemId: string;
   source: string;
   service: string;

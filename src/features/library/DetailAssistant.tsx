@@ -5,7 +5,7 @@ import { Languages } from "kubai-icons-react/line";
 import { detailAiSettings, organizeDetail, translationPreference, translateArticle } from "@/src/ai/client";
 import { isLocalProvider } from "@/src/ai/config";
 import { aiProviderPresets } from "@/src/ai/presets";
-import { defaultPreferences, permits } from "@/src/ai/preferences";
+import { defaultPreferences, organizationScope, permits } from "@/src/ai/preferences";
 import { languages, type Language } from "@/src/ai/translation";
 import type { AiSettingsView } from "@/src/ai/types";
 import { Button, buttonStyles } from "@/src/components/ui/Button";
@@ -25,7 +25,8 @@ function isConnected(service: AiSettingsView) {
   return Boolean(service.model && (service.hasApiKey || isLocalProvider(service.provider)));
 }
 
-export function DetailAssistant({ optionsRef, item, snapshot, translated, display, progress, setProgress }: {
+export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, translated, display, progress, setProgress }: {
+  visibleBlock: () => number | undefined;
   optionsRef: Ref<() => void>;
   item: LibraryItem;
   snapshot?: Snapshot;
@@ -45,6 +46,7 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
   const [language, select] = useState<Language>(getAppLanguageSnapshot);
   const cache = snapshot?.translation?.layoutLimit ? snapshot.translation : undefined;
   const ready = snapshot && completedTranslation(snapshot);
+  const partial = !ready && cache && (cache.parts.length > 0 || Object.keys(cache.pending ?? {}).length > 0);
   useImperativeHandle(optionsRef, () => () => void activate("translate",true));
   const prefs = settings?.preferences ?? defaultPreferences;
   const connected = settings && isConnected(settings);
@@ -81,7 +83,8 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
     if (!optionsOnly && next === action) return;
     if (next === "translate" && !optionsOnly) {
       if (progress) { open(next); return; }
-      if (ready) { display(!translated); return; }
+      if (ready || translated) { display(!translated); return; }
+      if (partial) optionsOnly = true;
     }
     try {
       const service = await detailAiSettings();
@@ -91,8 +94,14 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
           permits(service.preferences ?? defaultPreferences, item)) {
         setBusy(true);
         try {
+          const { description, tags } = organizationScope(service.preferences ?? defaultPreferences, item);
+          if (!description && !tags) {
+            showToast(t("没有可补充的内容，已保留现有描述和标签"));
+            return;
+          }
           await organizeDetail(item.id);
-          showToast(t("已提交 AI 整理"), { tone: "success" });
+          showToast(description && tags ? t("已提交描述和标签整理") : description
+            ? t("仅整理描述，保留现有标签") : t("仅补充标签，保留现有描述"), { tone: "success" });
         } finally { setBusy(false); }
       } else {
         if (next === "translate") {
@@ -111,6 +120,11 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
         open(next);
       }
     } catch {
+      if (ticket !== epoch.current) return;
+      if (next === "translate" && partial) {
+        display(true);
+        return;
+      }
       showToast(t("无法执行 AI 操作，请检查服务设置。"), { tone: "danger" });
     }
   }
@@ -123,14 +137,17 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
     setProgress(t("正在翻译…"));
     try {
       await translateArticle(config, snapshot, target, controller.signal, (done, total) => {
-        if (!controller.signal.aborted) setProgress(tf("正在翻译 {done}/{total}", { done, total }));
-      }, !!ready && cache === ready);
+        if (!controller.signal.aborted) {
+          if (!ready) display(true);
+          setProgress(tf("正在翻译 {done}/{total}", { done, total }));
+        }
+      }, !!ready && cache === ready, visibleBlock);
       if (!controller.signal.aborted) {
         display(true);
         open(undefined);
       }
     } catch {
-      if (!controller.signal.aborted) showToast(t("翻译失败，请检查权限或服务后重试。"), { tone: "danger" });
+      if (!controller.signal.aborted) showToast(t("翻译中断，请检查权限或服务后继续。"), { tone: "danger" });
     } finally {
       job.current = null;
       setProgress("");
@@ -198,6 +215,10 @@ export function DetailAssistant({ optionsRef, item, snapshot, translated, displa
         {action === "translate" && ready && !progress && <>
           <p>{[languages[ready.language as Language],ready.model,ready.completedAt && new Date(ready.completedAt).toLocaleString()].filter(Boolean).join(" · ")}</p>
         </>}
+        {partial && !progress && <Button size="sm" variant="secondary" onPress={() => {
+          display(!translated);
+          open(undefined);
+        }}>{translated ? t("查看原文") : t("查看部分译文")}</Button>}
         {content()}
         {action === "translate" && cache && !progress &&
           <Button variant="ghost" size="sm" onPress={() => void remove()}>{t("删除译文")}</Button>}

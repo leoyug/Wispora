@@ -94,6 +94,8 @@ export interface Snapshot {
     service: string;
     language: string;
     parts: string[];
+    // Completed batches beyond the contiguous prefix. Older caches have only parts.
+    pending?: Record<number, string>;
     total: number;
   };
   id: string;

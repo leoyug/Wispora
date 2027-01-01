@@ -104,3 +104,53 @@ it("retries only the invalid entry and leaves a usable translation after failed 
   await repo.saveTranslation(saved,undefined);
   expect((await repo.getSnapshot(request.itemId))?.translation).toBeUndefined();
 });
+
+it("prioritizes the viewport, shows partial prose offline and resumes without resending it", async () => {
+  const { translatedArticle, completedTranslation } = await import("./articleLayout");
+  const { fetcher, request, snapshot } = await setup();
+  request.visibleBlock = 2;
+  fetcher.mockResolvedValueOnce(response('["末段"]')).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(response('["标题","首段"]'));
+  expect(await translateNext(request)).toEqual({ done: 1, total: 2 });
+  const first = JSON.parse(fetcher.mock.calls[0]![1].body);
+  expect(JSON.parse(first.messages.at(-1).content)).toEqual(["B".repeat(500)]);
+  await expect(translateNext(request)).rejects.toThrow("offline");
+  const saved = (await repo.getSnapshot(request.itemId))!;
+  expect(completedTranslation(saved)).toBeUndefined();
+  expect(translatedArticle(saved, true)?.html).toBe(snapshot.cleanHtml.replace("B".repeat(500), "末段"));
+  expect(await translateNext(request)).toEqual({ done: 2, total: 2 });
+  const complete = (await repo.getSnapshot(request.itemId))!;
+  expect(translatedArticle(complete)?.html).toBe("<p>首段</p><pre><code>private()</code></pre><p>末段</p>");
+  expect(complete.translation?.pending).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("aborts a pending batch without retrying or overwriting its checkpoint", async () => {
+  const { fetcher, request } = await setup();
+  const controller = new AbortController();
+  fetcher.mockImplementationOnce((_url, init) => {
+    controller.abort();
+    expect(init.signal.aborted).toBe(true);
+    return response("[]");
+  });
+  await expect(translateNext(request, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect((await repo.getSnapshot(request.itemId))?.translation?.parts).toEqual([]);
+});
+
+it("keeps the last complete translation usable during an out-of-order replacement", async () => {
+  const { translatedArticle } = await import("./articleLayout");
+  const { fetcher, request } = await setup();
+  fetcher.mockResolvedValueOnce(response('["标题","旧首段"]')).mockResolvedValueOnce(response('["旧末段"]'))
+    .mockResolvedValueOnce(response('["新末段"]')).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(response('["新标题","新首段"]'));
+  await translateNext(request);
+  await translateNext(request);
+  await translateNext({ ...request, visibleBlock: 2, restart: true });
+  await expect(translateNext(request)).rejects.toThrow("offline");
+  const preview = async () => translatedArticle((await repo.getSnapshot(request.itemId))!, true)?.html;
+  expect(await preview()).toContain("旧末段");
+  await translateNext(request);
+  expect(await preview()).toContain("新末段");
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});

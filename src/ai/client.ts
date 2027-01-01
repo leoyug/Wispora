@@ -73,7 +73,7 @@ export async function translationPreference(settings: AiSettingsView) {
 }
 
 export function translateArticle(settings: AiSettingsView, snapshot: Snapshot, language: Language,
-  signal: AbortSignal, progress: (done: number, total: number) => void, restart = false) {
+  signal: AbortSignal, progress: (done: number, total: number) => void, restart = false, visibleBlock?: () => number | undefined) {
   validateEndpoint(settings);
   return withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], async granted => {
     if (!granted) throw new Error("Permission denied");
@@ -81,10 +81,19 @@ export function translateArticle(settings: AiSettingsView, snapshot: Snapshot, l
       source: await sourceKey(snapshot), service: await serviceKey(settings) };
     if (signal.aborted) return;
     await browser.storage.local.set({[approvalKey]:{service:request.service,language}});
+    const jobId = crypto.randomUUID();
+    request.jobId = jobId;
     request.restart = restart;
     let previous = 0;
     while (!signal.aborted) {
-      const { done, total } = await browser.runtime.sendMessage(request) as { done: number; total: number };
+      request.visibleBlock = visibleBlock?.();
+      const cancel = () => {
+        void browser.runtime.sendMessage({ type: "ai:translate:cancel", jobId } satisfies ExtensionRequest).catch(() => {});
+      };
+      signal.addEventListener("abort", cancel, { once: true });
+      const { done, total } = await browser.runtime.sendMessage(request)
+        .finally(() => signal.removeEventListener("abort", cancel)) as { done: number; total: number };
+      if (signal.aborted) return;
       request.restart = false;
       if (!Number.isInteger(done) || done <= previous || !Number.isInteger(total) || done > total) throw new Error("Invalid progress");
       previous = done;
