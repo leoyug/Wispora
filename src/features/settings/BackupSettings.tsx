@@ -7,17 +7,18 @@ import {
   AdjustIcon,
   ArchiveIcon,
   ArrowRightIcon,
+  TabGroupIcon,
   TagsIcon,
-  BookIcon,
+  NewspaperIcon,
   DownloadIcon,
-  FileIcon,
   FileArchiveIcon,
   FolderIcon,
   FolderPlusIcon,
   ImageIcon,
   LinkIcon,
   LockIcon,
-  StarIcon,
+  LayersIcon,
+  LayersPlusIcon,
 } from "@/src/components/ui/icons";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
@@ -181,7 +182,7 @@ export function StorageBreakdown({ usage }: { usage?: Awaited<ReturnType<typeof 
   );
 }
 
-type RestoreRow = [label: string, count: number, icon: typeof StarIcon, addition?: boolean];
+type RestoreRow = [label: string, count: number, icon: typeof LayersIcon, addition?: boolean];
 
 function Breakdown({ title, rows }: { title: string; rows: RestoreRow[] }) {
   const language = useAppLanguage();
@@ -227,7 +228,7 @@ function RestorePreview({
   }, []);
   const scope = preview.data.scope;
   const excluded = scope
-    ? (Object.keys(scope) as (keyof typeof scope)[]).filter((key) => !scope[key]).map((key) => t(scopeLabels[key]))
+    ? (Object.keys(scope) as (keyof typeof scope)[]).filter((key) => key !== "text" && !scope[key]).map((key) => t(scopeLabels[key]))
     : [];
   const {
     data: { backup },
@@ -237,7 +238,7 @@ function RestorePreview({
   const { covers } = preview;
   const extraRows: RestoreRow[] = [
     ["新增标签", plan.tags, TagsIcon, true],
-    ["新增简报", plan.digests, BookIcon, true],
+    ["新增简报", plan.digests, NewspaperIcon, true],
     ["新增快捷视图", plan.views, AdjustIcon, true],
   ];
   return (
@@ -269,30 +270,29 @@ function RestorePreview({
           <p className="backup-note">
             {excluded.length
               ? tf("未备份：{items}。恢复时保留本地已有数据。", { items: excluded.join(t("、")) })
-              : t("完整备份")}
+              : t(scope.text === false ? "自选范围" : "完整备份")}
           </p>
         )}
         <Breakdown
           title={t("备份内容")}
           rows={[
-            ["收藏", backup.savedItems.length, StarIcon],
+            ["收藏", backup.savedItems.length, LayersIcon],
             ["灵感集", backup.collections?.length ?? 0, FolderIcon],
             ["标签", backup.tags.length, TagsIcon],
             ["图片和截图", covers, ImageIcon],
             [
               "标签页组",
               new Set(backup.collectionMemberships?.flatMap((m) => (m.tab?.group ? [m.tab.group.key] : []))).size,
-              FolderIcon,
+              TabGroupIcon,
             ],
             ["普通偏好", Object.keys(preview.data.preferences ?? {}).length, AdjustIcon],
-            ["网页正文", backup.snapshots.length, FileIcon],
-            ["内容简报", backup.digests?.length ?? 0, BookIcon],
+            ["内容简报", backup.digests?.length ?? 0, NewspaperIcon],
           ]}
         />
         <Breakdown
           title={t("恢复预览")}
           rows={[
-            ["新增收藏", plan.added, StarIcon, true],
+            ["新增收藏", plan.added, LayersPlusIcon, true],
             ["跳过重复收藏", plan.skipped, ArrowRightIcon],
             ["新增灵感集", plan.collections, FolderPlusIcon, true],
             ["补充灵感集关联", plan.memberships, LinkIcon, true],
