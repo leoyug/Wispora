@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { SettingsCard, SettingsDisclosure, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
+import { SettingsCard, SettingsDisclosure, SettingsReveal, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
 import { Button } from "@/src/components/ui/Button";
+import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
+import { Switch } from "@/src/components/ui/Switch";
+import { localFontNames, type LocalFace } from "@/src/lib/fontFamilyName";
 import { Field } from "@/src/components/ui/Field";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
 import { MoreIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
@@ -9,10 +12,13 @@ import "./readerFonts.css";
 import { useToast } from "@/src/components/ui/Toast";
 import { useGeneralPreferences, saveGeneral } from "@/src/lib/generalPreferences";
 import {
+  displayFontName,
+  updateLocalNames,
   importFont,
   installedFonts,
   removeFont,
   renameFont,
+  setFontEnabled,
   useFontFamily,
   useImportedFonts,
   type ReaderFont,
@@ -20,9 +26,11 @@ import {
 import { t } from "@/src/i18n/ui";
 
 function FontRow({ font }: { font: ReaderFont }) {
+  const title = displayFontName(font);
   const [edit, setEdit] = useState(false);
-  const [name, setName] = useState(font.name);
+  const [name, setName] = useState(title);
   const family = useFontFamily(font);
+  const enabled = font.enabled !== false;
   const prefs = useGeneralPreferences();
   const { showToast } = useToast();
   const fail = () => showToast(t("操作失败，请重试"), { tone: "danger" });
@@ -34,7 +42,7 @@ function FontRow({ font }: { font: ReaderFont }) {
     await removeFont(font.id);
   }
   return (
-    <div className="reading-font-row">
+    <div className="reading-font-row" data-enabled={enabled}>
       {edit ? (
         <div
           className="reading-font-rename"
@@ -69,40 +77,42 @@ function FontRow({ font }: { font: ReaderFont }) {
       ) : (
         <>
           <div className="reading-font-name">
-            {font.name}
-            <small>
-              {font.file
-                ? t("字体文件")
-                : font.name === font.family
-                  ? t("本机字体")
-                  : font.family + " · " + t("本机字体")}
-            </small>
+            {title}
+            <small>{font.postscriptName || "—"}</small>
           </div>
           <div className="reading-font-sample" style={{ fontFamily: family }}>
             <div lang="zh-CN">暮色落在书页上，窗外亮起了灯。</div>
             <div lang="en">At dusk, the windows fill with light.</div>
             {!family && <small>{t("字体不可用，已使用系统字体")}</small>}
           </div>
-          <Menu>
-            <Button size="icon" variant="ghost" aria-label={font.name + " · " + t("更多操作")}>
-              <MoreIcon size={16} />
-            </Button>
-            <MenuContent aria-label={font.name}>
-              <MenuItem
-                onAction={() => {
-                  setName(font.name);
-                  setEdit(true);
-                }}
-              >
-                <PencilIcon size={16} />
-                {t("重命名")}
-              </MenuItem>
-              <MenuItem danger onAction={() => void remove().catch(fail)}>
-                <TrashIcon size={16} />
-                {t("移除字体")}
-              </MenuItem>
-            </MenuContent>
-          </Menu>
+          <div className="reading-font-controls">
+            <Switch
+              controlOnly
+              label={title + " · " + t("在字体菜单中显示")}
+              isSelected={enabled}
+              onChange={(value) => void setFontEnabled(font.id, value).catch(fail)}
+            />
+            <Menu>
+              <Button size="icon" variant="ghost" aria-label={title + " · " + t("更多操作")}>
+                <MoreIcon size={16} />
+              </Button>
+              <MenuContent aria-label={title}>
+                <MenuItem
+                  onAction={() => {
+                    setName(title);
+                    setEdit(true);
+                  }}
+                >
+                  <PencilIcon size={16} />
+                  {t("重命名")}
+                </MenuItem>
+                <MenuItem danger onAction={() => void remove().catch(fail)}>
+                  <TrashIcon size={16} />
+                  {t("移除字体")}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          </div>
         </>
       )}
     </div>
@@ -111,16 +121,21 @@ function FontRow({ font }: { font: ReaderFont }) {
 
 export function ReaderFonts() {
   const fonts = useImportedFonts();
+  const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [expanded, expand] = useState(() => location.hash === "#settings/reading-fonts");
   const [adding, add] = useState(false);
   const [busy, setBusy] = useState(false);
+  const localNames = useRef(new Map<string, string>());
   const [local, list] = useState<string[]>([]);
   const { showToast } = useToast();
   const section = useRef<HTMLElement>(null);
   const [queryText, search] = useState("");
   const [known] = useState(() => [...installedFonts("zh"), ...installedFonts("en")]);
   const added = new Set(fonts.map((font) => font.family));
+  for (const [family, ps] of localNames.current) {
+    if (ps && fonts.some((font) => font.postscriptName === ps)) added.add(family);
+  }
   const matches = (local.length ? local : known.map((f) => f.family)).filter(
     (name) => !added.has(name) && name.toLowerCase().includes(queryText.trim().toLowerCase()),
   );
@@ -131,11 +146,13 @@ export function ReaderFonts() {
   }, [adding, expanded, fonts.length]);
   async function load() {
     setBusy(true);
-    const query = (window as Window & { queryLocalFonts?: () => Promise<{ family: string }[]> }).queryLocalFonts;
+    const query = (window as Window & { queryLocalFonts?: () => Promise<LocalFace[]> }).queryLocalFonts;
     try {
       if (!query) throw Error();
       const families = await query.call(window);
-      list([...new Set(families.map((f) => f.family))].sort());
+      localNames.current = localFontNames(families);
+      await updateLocalNames(localNames.current);
+      list([...localNames.current.keys()].sort());
     } catch {
       list([...installedFonts("zh"), ...installedFonts("en")].map((f) => f.family));
       showToast(t("无法读取完整字体列表，仍可选择字体文件。"), { tone: "warning" });
@@ -146,7 +163,7 @@ export function ReaderFonts() {
   async function save(source: File | string) {
     setBusy(true);
     try {
-      await importFont(source);
+      await importFont(source, typeof source === "string" ? localNames.current.get(source) : undefined);
       expand(true);
       add(false);
       list([]);
@@ -172,6 +189,7 @@ export function ReaderFonts() {
         if (adding && event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
+          trigger.current?.focus({ preventScroll: true });
           add(false);
         }
       }}
@@ -184,6 +202,7 @@ export function ReaderFonts() {
           control={
             <Button
               size="sm"
+              ref={trigger}
               aria-expanded={adding}
               onPress={() => {
                 search("");
@@ -194,47 +213,50 @@ export function ReaderFonts() {
             </Button>
           }
         />
-        {adding && (
-          <div className="reading-font-choices">
-            <div className="reading-font-actions">
-              <CompactSearchField
-                autoFocus
-                aria-label={t("搜索字体")}
-                placeholder={t("搜索字体")}
-                value={queryText}
-                onChange={search}
-              />
-              <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void load()}>
-                {t("读取本机")}
-              </Button>
-              <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => input.current?.click()}>
-                {t("选择文件")}
-              </Button>
-              <input
-                hidden
-                ref={input}
-                type="file"
-                accept=".ttf,.otf,.woff,.woff2"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void save(file);
-                  event.target.value = "";
-                }}
-              />
-            </div>
-            <div className="reading-font-list">
-              {matches.map((name) => (
-                <Button key={name} variant="ghost" size="sm" isDisabled={busy} onPress={() => void save(name)}>
-                  {name}
+        <SettingsReveal>
+          {adding && (
+            <div className="reading-font-choices">
+              <div className="reading-font-actions">
+                <CompactSearchField
+                  autoFocus
+                  aria-label={t("搜索字体")}
+                  placeholder={t("搜索字体")}
+                  value={queryText}
+                  onChange={search}
+                />
+                <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => void load()}>
+                  {t("读取本机")}
                 </Button>
-              ))}
-              {!matches.length && <div role="status">{t("没有匹配的字体")}</div>}
+                <Button variant="ghost" size="sm" isDisabled={busy} onPress={() => input.current?.click()}>
+                  {t("选择文件")}
+                </Button>
+                <input
+                  hidden
+                  ref={input}
+                  type="file"
+                  accept=".ttf,.otf,.woff,.woff2"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void save(file);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+              <div className="reading-font-list" key={queryText + ":" + local.length}>
+                <SlidingHighlight selector=".button" />
+                {matches.map((name) => (
+                  <Button key={name} variant="ghost" size="sm" isDisabled={busy} onPress={() => void save(name)}>
+                    {name}
+                  </Button>
+                ))}
+                {!matches.length && <div role="status">{t("没有匹配的字体")}</div>}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </SettingsReveal>
         {!!fonts.length && (
           <SettingsDisclosure
-            title={t("已添加字体") + " · " + fonts.length}
+            title={t("已添加字体") + " · " + fonts.filter((font) => font.enabled !== false).length + "/" + fonts.length + " " + t("已启用")}
             expanded={expanded}
             onExpandedChange={expand}
           >

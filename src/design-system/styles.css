@@ -1293,6 +1293,15 @@ html:not([data-theme="dark"]) .empty-mark { background: var(--color-background-s
   background: transparent;
 }
 
+/* React Aria also focuses hovered items. Reserve the ring for keyboard navigation. */
+.menu-content:has(> .sliding-highlight) { position: relative; isolation: isolate; }
+.menu-content > .sliding-highlight { border-radius: calc(var(--radius-card) - 6px); }
+.menu-content > .menu-item:not([data-focus-visible]) { outline: none; }
+.menu-content > .menu-item[data-focus-visible] { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.menu-content:has(> .sliding-highlight:not([hidden])) > .menu-item:not([data-focus-visible]) {
+  background: transparent;
+}
+
 .collection-picker-body .sliding-highlight,
 .collection-picker-body .button.collection-create { border-radius: calc(var(--radius-card) - 6px); }
 

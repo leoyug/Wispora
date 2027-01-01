@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { Button } from "@/src/components/ui/Button";
 import { CheckIcon, RefreshIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
@@ -9,6 +10,30 @@ import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { t } from "@/src/i18n/ui";
 
 type Panel = "font" | "preset";
+
+// Keep one surface while switching panels. Only a full dismissal runs the exit.
+function ReadingPanel({ panel, id, reduced, children }: {
+  panel: Panel;
+  id: string;
+  reduced: boolean;
+  children: React.ReactNode;
+}) {
+  const present = useIsPresent();
+  const hidden = { opacity: 0, y: -4, scale: 0.98 };
+  return (
+    <motion.div
+      className="wd-reading-options"
+      id={id}
+      data-panel={panel}
+      inert={!present}
+      initial={reduced ? false : hidden}
+      animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: reduced ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] } }}
+      exit={{ ...hidden, transition: { duration: reduced ? 0 : 0.12, ease: "easeIn" } }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 function FontLabel({ font }: { font: ReaderFont }) {
   const family = useFontFamily(font);
@@ -30,6 +55,8 @@ export function ReadingTools({
 }) {
   const prefs = useGeneralPreferences();
   const { showToast } = useToast();
+  const systemReduced = useReducedMotion();
+  const reduced = prefs.motion === "reduce" || !!systemReduced;
   const [panel, setPanel] = useState<Panel>();
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -48,8 +75,7 @@ export function ReadingTools({
     if (
       !old ||
       old.panel === panel ||
-      prefs.motion === "reduce" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
+      reduced
     )
       return;
     const ghost = old.content;
@@ -70,7 +96,7 @@ export function ReadingTools({
       fade.cancel();
       enter.cancel();
     };
-  }, [panel, prefs.motion]);
+  }, [panel, reduced]);
   useLayoutEffect(() => {
     const box = surface.current;
     if (!panel || !box) return;
@@ -177,7 +203,6 @@ export function ReadingTools({
       role="group"
       aria-label={t("阅读设置")}
       ref={root}
-      data-panel={panel}
       onKeyDown={(event) => {
         if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
@@ -185,7 +210,7 @@ export function ReadingTools({
         const horizontal = ["ArrowLeft", "ArrowRight"].includes(event.key);
         const items = Array.from(
           root.current!.querySelectorAll<HTMLButtonElement>(
-            horizontal ? ":scope > button" : ".reading-list:not(.reading-list-out) button",
+            horizontal ? ":scope > button" : ".wd-reading-options:not([inert]) .reading-list:not(.reading-list-out) button",
           ),
         );
         if (!items.length) {
@@ -225,33 +250,35 @@ export function ReadingTools({
       >
         <RefreshIcon size={16} aria-hidden="true" focusable="false" />
       </Button>
-      {panel && (
-        <div className="wd-reading-options" id={id}>
-          <div className="popover-surface" ref={surface}>
-            <div className="reading-list">
-              <SlidingHighlight selector=".button" />
-              {options.map((option) => {
-                const { id, name } = option;
-                return (
-                  <Button
-                    key={id}
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={selected === id}
-                    onPress={() =>
-                      apply(panel === "font" ? { font: id } : { font: "auto", preset: id as ReaderChoice["preset"], resetSize: true })
-                    }
-                  >
-                    {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
-                    {selected === id && <CheckIcon size={15} />}
-                  </Button>
-                );
-              })}
-              {panel === "font" && missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
+      <AnimatePresence>
+        {panel && (
+          <ReadingPanel key="reading" panel={panel} id={id} reduced={reduced}>
+            <div className="popover-surface" ref={surface}>
+              <div className="reading-list">
+                <SlidingHighlight selector=".button" />
+                {options.map((option) => {
+                  const { id, name } = option;
+                  return (
+                    <Button
+                      key={id}
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={selected === id}
+                      onPress={() =>
+                        apply(panel === "font" ? { font: id } : { font: "auto", preset: id as ReaderChoice["preset"], resetSize: true })
+                      }
+                    >
+                      {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
+                      {selected === id && <CheckIcon size={15} />}
+                    </Button>
+                  );
+                })}
+                {panel === "font" && missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </ReadingPanel>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

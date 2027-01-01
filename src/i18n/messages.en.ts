@@ -1,5 +1,7 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "已启用": "Enabled",
+  "在字体菜单中显示": "Show in font menu",
   "没有匹配的字体": "No matching fonts",
   "读取本机": "Local fonts",
   "移除字体": "Remove font",

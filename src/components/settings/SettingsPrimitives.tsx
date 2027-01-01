@@ -1,3 +1,4 @@
+import { useGeneralPreferences } from "@/src/lib/generalPreferences";
 import { useState } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { Button } from "@/src/components/ui/Button";
@@ -127,7 +128,8 @@ function RevealPanel({ children }: { children: ReactNode }) {
 }
 
 export function SettingsReveal({ children }: { children: ReactNode }) {
-  const reduced = useReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduced = useGeneralPreferences().motion === "reduce" || systemReduced;
   return reduced ? (
     children ? (
       <div className="settings-reveal">{children}</div>

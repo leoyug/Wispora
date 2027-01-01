@@ -14,11 +14,13 @@
 .reading-font-choices { padding:0 14px 14px; }
 .reading-font-actions { margin:6px 0 8px; gap:4px; }
 .reading-font-actions .button { flex:none; }
-.reading-font-list { max-height:210px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.reading-font-list { position:relative; isolation:isolate; max-height:210px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .reading-font-list .button { width:100%; justify-content:start; padding:8px 10px; text-align:left; overflow-wrap:anywhere; font-size:var(--text-body); line-height:21px; color:var(--color-content-primary); }
+.reading-font-list .sliding-highlight { border-radius:var(--radius-control); }
+.reading-font-list:has(> .sliding-highlight:not([hidden])) .button:not([data-focus-visible]) { background:transparent; }
 .reading-font-list [role=status] { padding:8px; font-size:var(--text-control); color:var(--color-content-secondary); }
 .reading-fonts-card .reading-font-list .button[data-focus-visible] { outline-offset:-2px; }
-@container (max-width:540px) {
+@container (max-width:640px) {
   .reading-font-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
   .reading-font-sample { grid-area:2/1/3/-1; text-align:left; font-size:var(--text-prose); }
   .reading-font-rename,.reading-font-actions { flex-wrap:wrap; }
@@ -28,3 +30,11 @@
 .reading-fonts-card .settings-card-row-copy span { font-size:var(--text-control); line-height:19px; }
 /* The search container already draws the focus ring around the whole field. */
 .reading-font-actions .tag-search-field input:focus-visible { outline:none; box-shadow:none; }
+.reading-font-controls { display:flex; align-items:center; gap:8px; }
+.reading-font-row[data-enabled="true"] .reading-font-name { color:var(--color-content-primary); }
+.reading-font-row[data-enabled="false"] :is(.reading-font-name, .reading-font-name small, .reading-font-sample) {
+  color:var(--color-content-tertiary);
+}
+.reading-font-controls .switch-copy { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.reading-font-controls .switch-field { gap:0; }
+.reading-font-controls .switch-field > .switch { padding:0 4px; min-height:40px; }
