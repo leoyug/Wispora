@@ -438,7 +438,6 @@ export function BackupSettings() {
   const [busy, setBusy] = useState<"export" | "check" | "restore">();
   const [backupError, setBackupError] = useState("");
   const [error, setError] = useState("");
-  const [result, setResult] = useState("");
 
   useEffect(() => {
     if (busy) return;
@@ -469,7 +468,6 @@ export function BackupSettings() {
     setBackupError("");
     setBusy(action);
     setError("");
-    setResult("");
   }
   async function download() {
     if (protect && (!password.trim() || password !== repeat)) {
@@ -483,7 +481,7 @@ export function BackupSettings() {
       setPassword("");
       setRepeat("");
       if (Object.values(scope).every(Boolean)) dismiss();
-      setResult(t("已发起下载，请确认备份文件已保存。"));
+      showToast(t("已发起备份下载，请确认文件已保存。"), { tone: "success" });
     } catch (cause) {
       setBackupError(t(cause instanceof BackupFileError ? cause.message : "无法生成备份，请检查可用空间后重试。"));
     } finally {
@@ -640,11 +638,6 @@ export function BackupSettings() {
         {backupError && (
           <p className="form-error" role="alert">
             {backupError}
-          </p>
-        )}
-        {result && (
-          <p className="form-success" role="status">
-            {result}
           </p>
         )}
       </section>

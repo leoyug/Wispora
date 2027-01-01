@@ -105,10 +105,11 @@ function AiSettings({ providers }: { providers: boolean }) {
   const [savedSettings, setSavedSettings] = useState<AiSettingsView>();
   const [draftKey, setDraftKey] = useState<(Pick<AiSettings, "provider" | "endpoint"> & { value: string })>();
   const apiKey = draftKey && canReuseAiKey(draftKey, settings) ? draftKey.value : "";
-  const [state, setState] = useState<"ready" | "saving" | "saved">("ready");
+  const [saving, setSaving] = useState(false);
   const [connectionState, setConnectionState] = useState<"idle" | "testing" | "success" | "error">("idle");
   const [connectionMessage, setConnectionMessage] = useState("");
   const [error, setError] = useState("");
+  const [endpointError, setEndpointError] = useState("");
   const [keyError, setKeyError] = useState(false);
   const local = isLocalProvider(settings.provider);
   const hasApiKey = savedSettings?.hasApiKey && canReuseAiKey(savedSettings, settings);
@@ -125,13 +126,25 @@ function AiSettings({ providers }: { providers: boolean }) {
     setSavedSettings(current => current && { ...current, enabled: false });
   }), []);
 
-  useEffect(() => { if (settings !== savedSettings) setState("ready"); }, [settings, savedSettings]);
+  function checkEndpoint() {
+    setEndpointError("");
+    try {
+      validateEndpoint(settings);
+      return true;
+    } catch (reason) {
+      const message = reason instanceof Error && !(reason instanceof TypeError)
+        ? t(reason.message) : t("请输入有效的接口地址。");
+      if (providers) setEndpointError(message);
+      else showToast(message, { tone: "danger" });
+      return false;
+    }
+  }
   const save = async () => {
-    setState("saving");
+    if (!checkEndpoint()) return;
+    setSaving(true);
     setError("");
     setKeyError(false);
     try {
-      validateEndpoint(settings);
       if (!settings.model.trim()) throw new Error("请填写模型 ID。");
       if (settings.enabled) {
         validatePreferences(settings.preferences ?? defaultPreferences);
@@ -147,16 +160,16 @@ function AiSettings({ providers }: { providers: boolean }) {
         }
         return sendExtensionMessage<AiSettingsView>({ type: "ai:config:save", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
       });
-      setSettings(view); setSavedSettings(view); setDraftKey(undefined); setState("saved");
+      setSettings(view); setSavedSettings(view); setDraftKey(undefined);
       showToast(t("AI 设置已保存"), { tone: "success" });
     } catch (reason) {
       if (providers && reason instanceof Error && reason.message === "请填写 API Key。") setKeyError(true);
       else {
         const message = reason instanceof Error ? t(reason.message) : t("保存 AI 设置失败");
-        setError(message);
         showToast(message, { tone: "danger" });
       }
-      setState("ready");
+    } finally {
+      setSaving(false);
     }
   };
   const [example,setExample]=useState(false)
@@ -166,9 +179,9 @@ function AiSettings({ providers }: { providers: boolean }) {
     catch (reason) { showToast(reason instanceof Error ? t(reason.message) : t("重试 AI 任务失败"), { tone: "danger" }); }
   };
   const testConnection = async () => {
+    if (!checkEndpoint()) return;
     setConnectionState("testing"); setConnectionMessage("");
     try {
-      validateEndpoint(settings);
       await withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], (granted) => {
         if (!granted) throw new Error("请允许访问服务商的域名，以便测试连接。");
         return sendExtensionMessage({ type: "ai:config:test", settings: { ...settings, apiKey: apiKey.trim() || undefined } });
@@ -178,6 +191,7 @@ function AiSettings({ providers }: { providers: boolean }) {
   };
   const setProvider = (provider: AiSettings["provider"]) => {
     setConnectionState("idle"); setConnectionMessage("");
+    setEndpointError("");
     const preset = provider === "custom" ? undefined : aiProviderPresets[provider];
     const next = { provider, endpoint: preset?.endpoint ?? (local ? "" : settings.endpoint), model: preset?.model ?? settings.model };
     if (!canReuseAiKey(settings, next)) { setDraftKey(undefined); setKeyError(false); }
@@ -193,8 +207,8 @@ function AiSettings({ providers }: { providers: boolean }) {
   </div>;
 
   const saveButton = (
-    <Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={state === "saving"} onPress={() => void save()}>
-      {state === "saving" ? t("保存中…") : t("保存设置")}
+    <Button variant="primary" raisedVariant="raisedPrimary" size="sm" isDisabled={saving} onPress={() => void save()}>
+      {saving ? t("保存中…") : t("保存设置")}
     </Button>
   );
   return <div className="settings-form">
@@ -209,11 +223,14 @@ function AiSettings({ providers }: { providers: boolean }) {
         <SettingsRow title={t("服务商")} description={t("选择服务商后会自动填入默认接口地址和模型。")} control={<AiProviderPicker value={settings.provider} onChange={setProvider} />} />
         <SettingsRow title={t("接口地址")} description={local ? t("请先启动 Ollama 并下载模型。本地连接无需密钥。") : t("请确认接口地址与密钥所属的服务区域一致。")} control={<Field className="field-reset-background" label={t("接口地址")} value={settings.endpoint} onChange={(endpoint) => {
           if (!canReuseAiKey(settings, { ...settings, endpoint })) setDraftKey(undefined);
+          setEndpointError("");
           setSettings((current) => ({ ...current, endpoint }));
           setKeyError(false);
           setConnectionState("idle");
           setConnectionMessage("");
-        }} placeholder="https://api.openai.com/v1" />} />
+        }} placeholder="https://api.openai.com/v1" isInvalid={!!endpointError} aria-describedby={endpointError ? "ai-endpoint-error" : undefined} />}>
+          {endpointError && <p id="ai-endpoint-error" className="form-error" role="alert">{endpointError}</p>}
+        </SettingsRow>
         <AiModelSelect onCatalog={media => setSettings(current => ({ ...current, media }))} key={settings.provider} settings={settings} apiKey={apiKey} provider={settings.provider} value={settings.model} onChange={(model) => { setConnectionState("idle"); setConnectionMessage(""); setSettings((current) => ({ ...current, model })); }} />
         {!local && <SettingsRow title={t("API 密钥")} description={hasApiKey ? t("留空可继续使用已保存的密钥。") : t("使用所选服务商提供的密钥。")} control={<Field className="field-reset-background" label={t("API 密钥")} type="password" value={apiKey} onChange={(key) => { setDraftKey({ provider: settings.provider, endpoint: settings.endpoint, value: key }); setKeyError(false); }} placeholder={hasApiKey ? t("已保存") : t("输入 API 密钥")} isInvalid={keyError && settings.enabled} aria-describedby={keyError && settings.enabled ? "ai-key-save-error" : undefined} />}>
           {keyError && settings.enabled ? <p id="ai-key-save-error" className="form-error" role="alert">{t("请输入 API 密钥。")}</p> : null}
@@ -230,8 +247,6 @@ function AiSettings({ providers }: { providers: boolean }) {
     <SettingsReveal>{settings.enabled&&<AiPreferences settings={settings} change={(preferences)=>setSettings(current=>({...current,preferences}))}/>}</SettingsReveal>
     <AiTasks saved={savedSettings} retry={retryFailed}/>
     </>}
-    {error ? <p className="form-error" role="alert">{error}</p> : null}
-    {state === "saved" ? <p className="form-success" role="status">{t("AI 设置已保存")}</p> : null}
   </div>;
 }
 

@@ -57,15 +57,24 @@ export function TransferSettings({ items }: { items: LibraryItem[] }) {
     try {
       const result = await importBookmarkRecords(preview.records, enrich);
       reset();
-      setStatus(tf("新增 {added} 条，跳过 {skipped} 条重复链接和 {invalid} 条无效记录。", {
-        added: result.added, skipped: result.skipped, invalid: preview.invalid,
-      }));
-      if (!result.added) return;
+      const { skipped } = result;
+      const { invalid } = preview;
+      if (skipped && invalid) {
+        setStatus(tf("已跳过 {skipped} 条重复链接和 {invalid} 条无效记录。", { skipped, invalid }));
+      } else if (skipped && result.added) {
+        setStatus(tf("已跳过 {skipped} 条重复链接。", { skipped }));
+      } else if (invalid) {
+        setStatus(tf("已跳过 {invalid} 条无效记录。", { invalid }));
+      }
+      if (!result.added) {
+        showToast(invalid ? t("没有新增收藏") : t("收藏项均已存在，无需重复导入"), { tone: "info" });
+        return;
+      }
       showUndoToast(tf("已添加 {count} 个收藏项", { count: result.added }), {
         onUndo: async () => {
           try {
             await inspirationRepository.deleteSavedItems(result.addedItems.map(item => item.id));
-            setStatus(tf("已撤回本次导入的 {count} 个收藏项。", { count: result.added }));
+            setStatus("");
             showToast(t("已撤回批量添加"), { tone: "success" });
           } catch { showToast(t("撤回添加失败，请稍后重试"), { tone: "danger" }); }
         },
@@ -103,7 +112,7 @@ export function TransferSettings({ items }: { items: LibraryItem[] }) {
           isSelected={enrich} onChange={setEnrich} isDisabled={busy} />
       </SettingsCard>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      {status && <p className="form-success" role="status">{status}</p>}
+      {status && <p className="import-summary" role="status">{status}</p>}
     </section>
     <section className="settings-form-section">
       <SettingsSectionHeading title={t("导出收藏")} description={tf("共 {count} 条收藏，不含已归档的内容。", { count: active.length })} />
@@ -111,7 +120,10 @@ export function TransferSettings({ items }: { items: LibraryItem[] }) {
         {formats.map(format => <SettingsRow key={format} title={format === "html" ? html : csv}
           description={format === "html" ? t("保留标题和网址，可导入浏览器。") : t("包含网址、标题、类型、描述、标签和星标。")}
           control={<Button variant="muted" size="sm" aria-label={format === "html" ? t("导出 HTML 文件") : t("导出 CSV 文件")} isDisabled={!active.length || busy} onPress={() => {
-            try { downloadBookmarks(active, format); }
+            try {
+              downloadBookmarks(active, format);
+              showToast(t("已开始导出收藏"), { tone: "success" });
+            }
             catch { showToast(t("导出失败，请重试。"), { tone: "danger" }); }
           }}><DownloadIcon size={18} focusable="false" aria-hidden="true" />{t("导出文件")}</Button>} />)}
       </SettingsCard>

@@ -126,7 +126,7 @@ html[data-theme="dark"] .brand:hover { color: var(--color-action-secondary-conte
 .settings-section-heading-action { flex: 0 0 auto; }
 .settings-section-heading { display: flex; flex-direction: column; gap: 3px; }
 .settings-section-heading h2 { margin: 0; color: var(--color-content-primary); font-size: var(--text-body); font-weight: 500; line-height: 20px; }
-.settings-section-heading p { margin: 0; color: var(--color-content-tertiary); font-size: var(--text-control); line-height: 20px; }
+.settings-section-heading p, .transfer-settings .import-summary { margin: 0; color: var(--color-content-tertiary); font-size: var(--text-control); line-height: 20px; }
 .appearance-theme-options { width: 292px; max-width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .appearance-theme-options.button-style-options { width: 214px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .button-style-options .button-style-preview { display: grid; place-items: center; aspect-ratio: auto; height: 50px; }
@@ -236,7 +236,7 @@ html:not([data-theme="dark"]) .ai-retry-button:is(:disabled, [data-disabled]) { 
   html:not([data-theme="dark"]) .batch-row > .button-soft:is(:hover, [data-hovered]):not(:disabled, [data-disabled]) { background-color: var(--color-background-surface-muted); }
 }
 .settings-empty-row { padding: 44px 24px; color: var(--color-content-tertiary); text-align: center; font-size: var(--text-body); }
-.settings-form .form-error, .settings-form .form-success { font-size: var(--text-body); line-height: 21px; }
+.settings-form .form-error { font-size: var(--text-body); line-height: 21px; }
 @media (max-width: 850px) {
   .settings-page-content { padding-inline: 16px; }
   .settings-card-row:has(.field, .select-menu, .ai-provider-select) { grid-template-columns: 1fr; }
@@ -746,7 +746,6 @@ html[data-theme="dark"] .source-jump { color: var(--color-action-secondary-conte
 .ai-task-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
 .ai-task-status > div { display: grid; gap: 4px; }
 .ai-task-status span { color: var(--color-content-tertiary); font-size: var(--text-caption); }
-.form-success { margin: -7px 0 0; color: var(--color-feedback-success-content); font-size: var(--text-label); }
 .ai-status-row strong { display: inline-flex; align-items: center; gap: 6px; }
 .tag-manager-list { max-height: min(560px, calc(100dvh - 150px)); overflow-y: auto; padding: 8px 20px 20px; }
 .tag-manager-row { min-height: 58px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--color-border-subtle); }
