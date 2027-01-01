@@ -29,7 +29,8 @@ const db = new Dexie("wispora.readerFonts");
 db.version(1).stores({ fonts: "id,language,&identity", files: "" });
 const fonts: Table<ReaderFont, string> = db.table("fonts");
 const files: Table<Blob, string> = db.table("files");
-export const useImportedFonts = () => useLiveQuery(() => fonts.toArray(), []) ?? [];
+const useFontRecords = () => useLiveQuery(() => fonts.toArray(), []);
+export const useImportedFonts = () => useFontRecords() ?? [];
 export const setFontEnabled = (id: string, enabled: boolean) => fonts.update(id, { enabled });
 export const renameFont = (id: string, name: string) => fonts.update(id, { name: name.trim() });
 export const removeFont = (id: string) =>
@@ -113,16 +114,17 @@ export async function importFont(source: File | string, postscriptName?: string)
     if (face) document.fonts.delete(face);
   }
 }
-export function useFontFamily(font?: ReaderFont) {
-  const [loaded, setLoaded] = useState("");
+function useFontLoad(font?: ReaderFont) {
+  const [result, setResult] = useState<{ id: string; loaded: boolean }>();
   useEffect(() => {
+    setResult(undefined);
     if (!font) return;
     let disposed = false;
     let face: FontFace | undefined;
     async function load(current: ReaderFont) {
       if (current.file) {
         const blob = await files.get(current.id);
-        if (!blob) return;
+        if (!blob) return false;
         const data = await blob.arrayBuffer();
         if (current.postscriptName === undefined) {
           const names = await readFontNames(data).catch(() => undefined);
@@ -131,35 +133,42 @@ export function useFontFamily(font?: ReaderFont) {
         face = await new FontFace(current.family, data).load();
         if (disposed) return;
         document.fonts.add(face);
-      } else if (!supports(current.family, current.language === "zh" ? "阅读文字" : "Wispora")) return;
-      if (!disposed) setLoaded(current.family);
+      } else if (!supports(current.family, current.language === "zh" ? "阅读文字" : "Wispora")) return false;
+      return true;
     }
-    void load(font).catch(() => setLoaded(""));
+    void load(font).catch(() => false).then((loaded) => {
+      if (!disposed) setResult({ id: font.id, loaded: !!loaded });
+    });
     return () => {
       disposed = true;
       if (face) document.fonts.delete(face);
     };
-  }, [font?.family, font?.file]);
-  return font && loaded === font.family ? quote(loaded) + ", var(--font-system)" : undefined;
+  }, [font?.id, font?.family, font?.file, font?.language]);
+  const loaded = font && result?.id === font.id ? result.loaded : undefined;
+  return { family: font && loaded ? quote(font.family) + ", var(--font-system)" : undefined, failed: loaded === false };
+}
+export function useFontFamily(font?: ReaderFont) {
+  return useFontLoad(font).family;
 }
 export function useReaderFonts(language: Language, selected: string) {
-  const imported = useImportedFonts();
-  const [installed, setInstalled] = useState<ReaderFont[]>([]);
-  useEffect(() => setInstalled(installedFonts(language)), [language]);
+  const imported = useFontRecords();
+  const [installed, setInstalled] = useState<{ language: Language; fonts: ReaderFont[] }>();
+  useEffect(() => setInstalled({ language, fonts: installedFonts(language) }), [language]);
   const list = [
     ...new Map(
-      [...installed, ...imported].filter((f) => f.language === language).map((f) => [f.identity ?? f.id, f]),
+      [...(installed?.fonts ?? []), ...(imported ?? [])].filter((f) => f.language === language).map((f) => [f.identity ?? f.id, f]),
     ).values(),
   ];
   const selection = ["auto", "system"].includes(selected)
     ? undefined
     : (list.find((f) => f.id === selected) ?? list.find((f) => f.identity === fontIdentity(selected, language)));
-  const family = useFontFamily(selection);
+  const { family, failed } = useFontLoad(selection);
+  const ready = installed?.language === language && imported !== undefined;
   return {
     // Filter after deduplication so an installed alias cannot restore a hidden font.
     fonts: list.filter((font) => font.enabled !== false).map((font) => ({ ...font, name: displayFontName(font) })),
     family,
     activeId: selection?.id ?? selected,
-    missing: !family && !["auto", "system"].includes(selected),
+    missing: ready && (!selection || failed) && !["auto", "system"].includes(selected),
   };
 }

@@ -1,6 +1,6 @@
 import { completedTranslation, translatedArticle } from "@/src/ai/articleLayout";
 import { useAppLanguage } from "@/src/i18n/useLanguage";
-import { bodyLanguage, readerSelection, type Language } from "@/src/lib/readerPreferences";
+import { bodyLanguage, readerLayout, readerSelection, type Language } from "@/src/lib/readerPreferences";
 import { useReaderFonts } from "@/src/lib/readerFonts";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useLayoutEffect, useRef, useMemo, useState } from "react";
@@ -106,7 +106,7 @@ export function DetailReader({
         <ReadingTools activeId={activeId} language={detected} fonts={fonts} missing={missing} viewport={ref} />
         {progress && <span className="wd-translation-progress" role="status">{progress}</span>}
       </div>
-      <div className="wd-sheet" lang={detected} data-size={choice.resetSize ? "normal" : prefs.readerSize}>
+      <div className="wd-sheet" lang={detected} data-size={readerLayout(choice, prefs.readerSize).size}>
         <ScrollArea key={key}
           orientation="vertical"
           className="wd-reader-area"

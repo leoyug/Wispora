@@ -28,3 +28,9 @@ export function readerSelection(choice: ReaderChoice, language: Language, family
     ? { font: family, preset: choice.preset }
     : { font: choice.font, preset: undefined };
 }
+
+// Existing sizes survive font changes. Only a preset or reset takes over sizing.
+export function readerLayout(choice: ReaderChoice, legacySize: string) {
+  const size = choice.resetSize ? "normal" : legacySize;
+  return { size, canReset: size !== "normal" || choice.font !== "auto" || choice.preset !== initialReader.preset };
+}

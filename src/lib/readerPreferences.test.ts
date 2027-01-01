@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bodyLanguage, initialReader, readerSelection } from "./readerPreferences";
+import { bodyLanguage, initialReader, readerLayout, readerSelection } from "./readerPreferences";
 
 it("uses the interface language for short samples and script for longer prose", () => {
   expect(bodyLanguage("Short", "zh")).toBe("zh");
@@ -14,4 +14,14 @@ it("shows the preset font only when present and clears preset selection for manu
   expect(options.includes(readerSelection(choice, "en", "Unavailable").font)).toBe(false);
   expect(readerSelection(choice, "en", "Charter").font).toBe("Charter");
   expect(readerSelection({ ...choice, font: "Charter" }, "en")).toEqual({ font: "Charter", preset: undefined });
+});
+
+it("preserves legacy sizes until a preset or reset takes over for this language", () => {
+  for (const size of ["normal", "large", "larger", "largest"]) {
+    expect(readerLayout(initialReader, size)).toEqual({ size, canReset: size !== "normal" });
+    expect(readerLayout({ ...initialReader, font: "Charter" }, size)).toEqual({ size, canReset: true });
+    expect(readerLayout({ ...initialReader, resetSize: true }, size)).toEqual({ size: "normal", canReset: false });
+    expect(readerLayout({ ...initialReader, preset: "Medium", resetSize: true }, size))
+      .toEqual({ size: "normal", canReset: true });
+  }
 });

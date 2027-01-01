@@ -4,7 +4,7 @@ import { Button } from "@/src/components/ui/Button";
 import { CheckIcon, RefreshIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
 import { saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
-import { initialReader, presets, readerSelection, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
+import { initialReader, presets, readerLayout, readerSelection, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
 import { useFontFamily, type ReaderFont } from "@/src/lib/readerFonts";
 import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { t } from "@/src/i18n/ui";
@@ -112,9 +112,11 @@ export function ReadingTools({
     };
   }, [panel]);
   const choice = prefs.reading[language];
+  const { canReset } = readerLayout(choice, prefs.readerSize);
   const releaseAnchor = useRef<() => void>(() => {});
   useEffect(() => () => releaseAnchor.current(), []);
   function apply(next: Partial<ReaderChoice>) {
+    if (Object.entries(next).every(([key, value]) => choice[key as keyof ReaderChoice] === value)) return;
     const node = viewport.current;
     const top = node?.getBoundingClientRect().top ?? 0;
     const anchor = Array.from(
@@ -210,7 +212,7 @@ export function ReadingTools({
         const horizontal = ["ArrowLeft", "ArrowRight"].includes(event.key);
         const items = Array.from(
           root.current!.querySelectorAll<HTMLButtonElement>(
-            horizontal ? ":scope > button" : ".wd-reading-options:not([inert]) .reading-list:not(.reading-list-out) button",
+            horizontal ? ":scope > button:not(:disabled)" : ".wd-reading-options:not([inert]) .reading-list:not(.reading-list-out) button",
           ),
         );
         if (!items.length) {
@@ -221,9 +223,13 @@ export function ReadingTools({
           }
           return;
         }
-        const i = items.indexOf(document.activeElement as HTMLButtonElement);
+        const focused = document.activeElement as HTMLButtonElement;
+        const origin = horizontal && focused.closest(".reading-list")
+          ? root.current!.querySelector<HTMLButtonElement>('[aria-expanded="true"]')
+          : focused;
+        const i = origin ? items.indexOf(origin) : -1;
         const step = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
-        const next = (i + step + items.length) % items.length;
+        const next = i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length;
         items[next]?.focus();
         if (horizontal) setPanel(next === 0 ? "font" : next === 1 ? "preset" : undefined);
       }}
@@ -242,13 +248,15 @@ export function ReadingTools({
         variant="ghost"
         size="icon"
         aria-label={t("重置排版")}
+        isDisabled={!canReset}
         onHoverStart={() => setPanel(undefined)}
         onPress={() => {
           setPanel(undefined);
+          if (root.current?.querySelector(":focus-visible")) document.getElementById(id + "font")?.focus();
           apply({ ...initialReader, resetSize: true });
         }}
       >
-        <RefreshIcon size={16} aria-hidden="true" focusable="false" />
+        <RefreshIcon trigger="none" size={16} aria-hidden="true" focusable="false" />
       </Button>
       <AnimatePresence>
         {panel && (
@@ -269,7 +277,7 @@ export function ReadingTools({
                       }
                     >
                       {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
-                      {selected === id && <CheckIcon size={15} />}
+                      {selected === id && <CheckIcon trigger="none" size={15} aria-hidden="true" focusable="false" />}
                     </Button>
                   );
                 })}
