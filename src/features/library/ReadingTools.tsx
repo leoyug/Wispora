@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
-import { CheckIcon, RefreshIcon, SettingsIcon } from "@/src/components/ui/icons";
+import { CheckIcon, RefreshIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
 import { saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
-import { initialReader, presets, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
+import { initialReader, presets, readerSelection, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
 import { useFontFamily, type ReaderFont } from "@/src/lib/readerFonts";
 import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { t } from "@/src/i18n/ui";
@@ -117,9 +117,14 @@ export function ReadingTools({
       releaseAnchor.current = stop;
     }
   }
+  const selected = panel === "font" ? activeId : readerSelection(choice, language).preset;
+  function focusOption() {
+    const list = root.current?.querySelector(".reading-list:not(.reading-list-out)");
+    (list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? list?.querySelector("button"))?.focus();
+  }
   const options =
     panel === "font"
-      ? [{ id: "auto", name: t("跟随预设") }, { id: "system", name: t("系统字体") }, ...fonts]
+      ? [{ id: "system", name: t("系统字体") }, ...fonts]
       : presets.map((id) => ({ id, name: t(id) }));
   useEffect(() => {
     if (!panel) return;
@@ -158,9 +163,7 @@ export function ReadingTools({
           }
           setPanel(key);
           if (event.pointerType === "keyboard")
-            requestAnimationFrame(() =>
-              root.current?.querySelector<HTMLElement>(".reading-list:not(.reading-list-out) :is([aria-pressed=true], input)")?.focus(),
-            );
+            requestAnimationFrame(focusOption);
         }}
       >
         {title}
@@ -189,9 +192,7 @@ export function ReadingTools({
           const trigger = document.activeElement;
           if (trigger?.hasAttribute("aria-expanded")) {
             setPanel(trigger.id === id + "font" ? "font" : "preset");
-            requestAnimationFrame(() =>
-              root.current?.querySelector<HTMLButtonElement>(".reading-list:not(.reading-list-out) [aria-pressed=true]")?.focus(),
-            );
+            requestAnimationFrame(focusOption);
           }
           return;
         }
@@ -236,29 +237,17 @@ export function ReadingTools({
                     key={id}
                     variant="ghost"
                     size="sm"
-                    aria-pressed={(panel === "font" ? activeId : choice.preset) === id}
+                    aria-pressed={selected === id}
                     onPress={() =>
-                      apply(panel === "font" ? { font: id } : { preset: id as ReaderChoice["preset"], resetSize: true })
+                      apply(panel === "font" ? { font: id } : { font: "auto", preset: id as ReaderChoice["preset"], resetSize: true })
                     }
                   >
                     {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
-                    {(panel === "font" ? activeId : choice.preset) === id && <CheckIcon size={15} />}
+                    {selected === id && <CheckIcon size={15} />}
                   </Button>
                 );
               })}
-              {panel === "font" && (
-                <>
-                  {missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => window.open("dashboard.html#settings/reading-fonts", "_blank", "noopener")}
-                  >
-                    {t("管理字体…")}
-                    <SettingsIcon size={15} />
-                  </Button>
-                </>
-              )}
+              {panel === "font" && missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
             </div>
           </div>
         </div>

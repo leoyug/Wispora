@@ -150,6 +150,7 @@ function PreviewSection({ activeChapter, chapter, description, children }: {
 }
 
 export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => void; currentChapter?: string }) {
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [confirmPreview, setConfirmPreview] = useState(false);
   const [savedPosition] = useState(readPreviewPosition);
   const [colorTab, setColorTab] = useState<ColorPreviewTab>(savedPosition?.colorTab ?? "primitive");
@@ -351,7 +352,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 }>
                   {previewGroup && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} defaultSelected />}
                 </SettingsGroup>
-                <SettingsDisclosure title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
+                <SettingsDisclosure expanded={previewExpanded} onExpandedChange={setPreviewExpanded} title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
                   <SettingsRow title={t("简报标题")} description={t("每期简报最上方的标题。")}/>
                   <SettingsRow title={t("每条收藏的介绍")} description={t("打开简报后，每条收藏下方的推荐理由。")}/>
                 </SettingsDisclosure>

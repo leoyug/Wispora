@@ -142,13 +142,19 @@ export function SettingsDisclosure({
   description,
   children,
   action,
+  expanded,
+  onExpandedChange,
 }: {
   title: string;
-  description: string;
+  description?: string;
+  expanded?: boolean;
+  onExpandedChange?: (open: boolean) => void;
   children: ReactNode;
   action?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internal, setInternal] = useState(false);
+  const open = expanded ?? internal;
+  const setOpen = onExpandedChange ?? setInternal;
   return (
     <SettingsGroup
       label={title}

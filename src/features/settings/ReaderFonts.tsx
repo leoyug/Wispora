@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { SettingsCard, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
+import { SettingsCard, SettingsDisclosure, SettingsRow, SettingsSectionHeading } from "@/src/components/settings/SettingsPrimitives";
 import { Button } from "@/src/components/ui/Button";
 import { Field } from "@/src/components/ui/Field";
 import { Menu, MenuContent, MenuItem } from "@/src/components/ui/Menu";
-import { MoreIcon, ChevronDownIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
+import { MoreIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
 import { CompactSearchField } from "@/src/components/ui/SearchField";
 import "./readerFonts.css";
 import { useToast } from "@/src/components/ui/Toast";
@@ -233,27 +233,15 @@ export function ReaderFonts() {
           </div>
         )}
         {!!fonts.length && (
-          <>
-            <Button
-              variant="ghost"
-              className="reading-font-summary"
-              aria-expanded={expanded}
-              onPress={() => expand(!expanded)}
-            >
-              <span>
-                {t("已添加字体")}
-                <small>{fonts.length}</small>
-              </span>
-              <ChevronDownIcon size={16} />
-            </Button>
-            {expanded && (
-              <div className="reading-font-items">
-                {fonts.map((font) => (
-                  <FontRow key={font.id} font={font} />
-                ))}
-              </div>
-            )}
-          </>
+          <SettingsDisclosure
+            title={t("已添加字体") + " · " + fonts.length}
+            expanded={expanded}
+            onExpandedChange={expand}
+          >
+            {fonts.map((font) => (
+              <FontRow key={font.id} font={font} />
+            ))}
+          </SettingsDisclosure>
         )}
       </SettingsCard>
     </section>

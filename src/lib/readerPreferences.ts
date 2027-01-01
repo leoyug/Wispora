@@ -17,3 +17,14 @@ export function bodyLanguage(text: string, fallback: Language): Language {
   const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
   return han + latin < 20 ? fallback : han * 3 >= latin ? "zh" : "en";
 }
+
+// Until preset metrics arrive, every preset uses the system font.
+export function presetFont(_preset: ReaderChoice["preset"], _language: Language): string {
+  return "system";
+}
+
+export function readerSelection(choice: ReaderChoice, language: Language, family = presetFont(choice.preset, language)) {
+  return choice.font === "auto"
+    ? { font: family, preset: choice.preset }
+    : { font: choice.font, preset: undefined };
+}

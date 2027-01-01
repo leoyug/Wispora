@@ -1,5 +1,5 @@
 import { useAppLanguage } from "@/src/i18n/useLanguage";
-import { bodyLanguage, type Language } from "@/src/lib/readerPreferences";
+import { bodyLanguage, readerSelection, type Language } from "@/src/lib/readerPreferences";
 import { useReaderFonts } from "@/src/lib/readerFonts";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -52,7 +52,7 @@ export function DetailReader({
     detect(bodyLanguage(content?.textContent ?? "", fallback));
   }, [html, fallback]);
   const choice = prefs.reading[detected];
-  const { fonts, family, missing, activeId } = useReaderFonts(detected, choice.font);
+  const { fonts, family, missing, activeId } = useReaderFonts(detected, readerSelection(choice, detected).font);
   const loading = snapshot === undefined || (!html && item.snapshotStatus === "pending" && snapshot !== null);
   const failed = snapshot === null || (!html && item.snapshotStatus === "complete");
   const partial = item.snapshotStatus === "partial";
