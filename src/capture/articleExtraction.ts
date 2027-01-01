@@ -1,3 +1,4 @@
+import { articleHeading, collectCredits } from "./articleCredits";
 import DOMPurify from "dompurify";
 import { Readability } from "@mozilla/readability";
 import { getCodeLanguage } from "./codeLanguage";
@@ -74,6 +75,9 @@ export function prepareArticle(source: Document, url: string) {
   const base = httpUrl(doc.querySelector("base")?.getAttribute("href"), url) ?? url;
   doc.querySelectorAll(noise).forEach((el) => el.remove());
   const scope = root.closest("article,.AnswerItem,.rich_media_area_primary") ?? root;
+  scope.querySelectorAll('[role="tooltip"], [hidden], [aria-hidden="true"]').forEach((node) => {
+    if (node.closest('a[rel~="author"],.nickname,[itemprop="author"],.byline')) node.remove();
+  });
   const authors =
     multiple && !specialized
       ? []
@@ -98,12 +102,15 @@ export function prepareArticle(source: Document, url: string) {
       authors.push({ name: profile.textContent?.trim() || "@" + account, url: new URL("/" + account, url).href });
     }
   }
+  let headline: string | undefined;
+  if (!multiple || specialized) collectCredits(scope, authors, (href) => httpUrl(href, base));
   for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
     try {
       const data = JSON.parse(script.textContent ?? "");
       for (const record of [data].flat().flatMap((value) => value?.["@graph"] ?? value)) {
         if (!["Article", "NewsArticle", "BlogPosting", "TechArticle"].includes(record?.["@type"])) continue;
         if (record.url && httpUrl(record.url, base)?.split("#")[0] !== url.split("#")[0]) continue;
+        if (typeof record.headline === "string") headline = record.headline.trim();
         const explicit = authors.length > 0;
         for (const author of [record.author].flat()) {
           const name =
@@ -122,6 +129,7 @@ export function prepareArticle(source: Document, url: string) {
   }
   const meta = doc.querySelector<HTMLMetaElement>('meta[name="author"]')?.content.trim();
   if (!authors.length && meta) authors.push({ name: meta });
+  const articleTitle = !multiple || specialized ? articleHeading(scope, pageURL, headline) : undefined;
   if (specialized) {
     root.remove();
     doc.body.replaceChildren(root);
@@ -139,6 +147,10 @@ export function prepareArticle(source: Document, url: string) {
     if (resolved) el.setAttribute(attr, resolved);
     else if (raw && !raw.startsWith("data:image/")) el.removeAttribute(attr);
     el.removeAttribute("srcset");
+  }
+  if (articleTitle) {
+    const heading = scope.querySelector("h1");
+    if (heading && root.contains(heading) && !heading.querySelector("img,video")) heading.remove();
   }
   const first = root.firstElementChild;
   if (first?.matches("h1,h2") && content(first) === doc.title.trim()) first.remove();
@@ -160,7 +172,7 @@ export function prepareArticle(source: Document, url: string) {
     const language = getCodeLanguage(pre);
     if (language) pre.dataset.language = language;
   }
-  return { doc, root, authors, specialized, url, limited, unavailable };
+  return { doc, root, articleTitle, authors, specialized, url, limited, unavailable };
 }
 type Prepared = ReturnType<typeof prepareArticle>;
 const content = (el: Element) => el.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -173,7 +185,7 @@ function assess(root: Element, html: string) {
   const parsed = new DOMParser().parseFromString(safe, "text/html").body;
   const text = content(parsed);
   const paragraphs = [...root.querySelectorAll("p")]
-    .filter((node) => !node.closest("nav,footer,aside,header"))
+    .filter((node) => !node.closest("nav,footer,aside,header") && !node.querySelector("style,script"))
     .map(content)
     .filter(Boolean);
   const ends = [paragraphs[0], paragraphs.at(-1)].filter(Boolean) as string[];
@@ -202,6 +214,7 @@ type Extraction = ReturnType<typeof assess> & {
   needsFallback: boolean;
   limited: boolean;
   authors: Prepared["authors"];
+  articleTitle?: string;
   byline?: string;
   excerpt?: string;
 };
@@ -242,17 +255,28 @@ export function extractArticle(
     ...selected,
     needsFallback,
     limited: prepared.limited,
+    articleTitle: prepared.articleTitle,
     authors,
     byline,
     excerpt: primary?.excerpt || article?.excerpt || undefined,
   };
 }
 
-export function articleFields({ cleanText, cleanHtml, authors, byline, excerpt, loss, limited }: Extraction) {
+export function articleFields({
+  articleTitle,
+  cleanText,
+  cleanHtml,
+  authors,
+  byline,
+  excerpt,
+  loss,
+  limited,
+}: Extraction) {
   const truncated = cleanHtml.length > 2_000_000 || cleanText.length > 1_000_000;
   const completeness =
     !cleanText && !cleanHtml.includes("<img") ? "failed" : truncated || loss || limited ? "partial" : "complete";
   return {
+    articleTitle,
     cleanHtml: cleanHtml.slice(0, 2_000_000),
     cleanText: cleanText.slice(0, 1_000_000),
     authors,

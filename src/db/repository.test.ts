@@ -36,6 +36,23 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("uses cleaned titles only for articles and keeps manual names on recapture", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const capture = createCapture({title: "Guide | Example", articleTitle: "Guide"});
+    for (const kind of ["website", "article"] as const) {
+      const {item} = await repo.createSavedItem({kind, url: capture.url});
+      await repo.completeCapture(item.id, capture, "manual-url");
+      const title = kind === "article" ? "Guide" : "Guide | Example";
+      expect((await repo.getSavedItem(item.id))?.title).toBe(title);
+      expect((await repo.getSnapshot(item.id))?.title).toBe(title);
+      await db.savedItems.update(item.id, {title: "My title"});
+      await repo.completeCapture(item.id, capture, "active-tab", true);
+      expect((await repo.getSavedItem(item.id))?.title).toBe("My title");
+    }
+    db.close();
+  });
+
   it("keeps the readable snapshot and cover on a structurally degraded refresh",async()=>{
     const db=createDatabase();
     const repo=new InspirationRepository(db);

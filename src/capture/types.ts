@@ -6,6 +6,7 @@ export interface PageCapture {
   baseUrl?: string;
   canonicalUrl?: string;
   title: string;
+  articleTitle?: string;
   documentTitle?: string;
   description: string;
   siteName?: string;

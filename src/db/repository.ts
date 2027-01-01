@@ -598,7 +598,7 @@ export class InspirationRepository {
           : candidateCanonical;
         const targetItem = duplicate ?? sourceItem;
         const { title, description } = targetItem.kind === "article"
-          ? resolveXArticleMetadata(new URL(capture.url), capture.title, capture.documentTitle, capture.description)
+          ? resolveXArticleMetadata(new URL(capture.url), capture.articleTitle ?? capture.title, capture.documentTitle, capture.description)
           : capture;
         const now = Date.now();
         const snapshotId = targetItem.snapshotId ?? createId("snapshot");

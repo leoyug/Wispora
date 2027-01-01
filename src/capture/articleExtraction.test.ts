@@ -121,3 +121,62 @@ it.each([
   expect(result.needsFallback).toBe(false);
   expect(articleFields(result)).toMatchObject({ cleanHtml: "", cleanText: "", completeness: "failed" });
 });
+
+describe("article credits and titles", () => {
+  const url = "https://example.org/post";
+  it("separates multiple credits before extraction without deleting reused portraits", () => {
+    const doc = page(`<title>A | B - C | Docs | Example</title><article><h1>A | B - C<button>Copy</button></h1>
+      <div class="team-authors"><div class="team-author"><img alt="Li" src="/li"><span>Li</span><a rel="me">Social</a></div>
+      <div class="team-author"><img alt="Jo" src="/jo"><span>Jo</span></div></div>
+      <p>Intro</p><figure><img width="32" src="/li"><figcaption>Portrait</figcaption></figure><p>End</p></article>`);
+    const prepared = prepareArticle(doc, url);
+    expect(prepared.authors).toEqual([{ name: "Li" }, { name: "Jo" }]);
+    expect(doc.images).toHaveLength(3);
+    for (const onlyBackup of [true, false]) {
+      const fields = articleFields(extractArticle(prepared, (d) => d.body.innerHTML, undefined, onlyBackup));
+      expect(fields.articleTitle).toBe("A | B - C");
+      expect(fields.cleanText).toBe("IntroPortraitEnd");
+      expect(fields.cleanHtml.match(/<img/g)).toHaveLength(1);
+      expect(fields.cleanHtml).toContain("/li");
+    }
+  });
+  it("keeps mixed paragraphs and figures, extracts a footer profile", () => {
+    const result = prepareArticle(
+      page(`<article><div class="byline"><p>开篇</p><figure><img src="/qr"></figure></div>
+      <footer><div itemprop="author"><a rel="author" href="/a">作者甲</a><a rel="me">社交</a></div></footer></article>`),
+      url,
+    );
+    expect(result.authors).toEqual([{ name: "作者甲", url: "https://example.org/a" }]);
+    expect(result.root.textContent?.trim()).toBe("开篇");
+    expect(result.root.querySelector("img")).toBeTruthy();
+  });
+  it("does not truncate uncertain titles or treat body photos as credits", () => {
+    const result = prepareArticle(
+      page('<title>A - Part II</title><article><h1>A</h1><p><img alt="Jo">Jo</p></article>'),
+      url,
+    );
+    expect(result.articleTitle).toBeUndefined();
+    expect(result.root.querySelector("img")).toBeTruthy();
+  });
+});
+
+it("uses the heading over a site-only share title and ignores hidden profile cards", () => {
+  const doc = page(`<title>简介 | Foo.js</title><meta property="og:title" content="Foo.js">
+    <main><div><h1>简介<a class="header-anchor">#</a></h1>
+    <div class="byline"><a rel="author" href="/team">团队<span role="tooltip">关注 简介</span></a></div>
+    <p>第一段</p></div></main>`);
+  const result = prepareArticle(doc, "https://cn.foojs.org/guide");
+  expect(result.articleTitle).toBe("简介");
+  expect(result.authors).toEqual([{ name: "团队", url: "https://cn.foojs.org/team" }]);
+  expect(result.root.textContent?.trim()).toBe("第一段");
+});
+
+it("removes only confirmed credits from a shared header and keeps body portraits", () => {
+  const doc = page(`<article><header><img alt="Lee" src="/face"><a rel="author" href="/lee">Lee</a>
+    <a rel="me" href="/social">Social</a><p>Lead</p></header>
+    <p>Body</p><figure><img src="/face" alt="Lee"><figcaption>Lee</figcaption></figure></article>`);
+  const { root, authors } = prepareArticle(doc, "https://example.org/post");
+  expect(authors).toEqual([{ name: "Lee", url: "https://example.org/lee" }]);
+  expect(root.querySelector("header")?.textContent?.trim()).toBe("Lead");
+  expect(root.querySelectorAll("img")).toHaveLength(1);
+});
