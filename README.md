@@ -104,6 +104,8 @@ AI API Key 和 Provider 设置不包含在备份中；迁移到新的浏览器�
 pnpm check
 ```
 
+发布前运行 `pnpm check:release`，包含大样本测试、Chrome 和 Edge 隔离构建、版本与权限检查。输出位于 `.output/check`，不会覆盖开发扩展。真实浏览器验收另见[候选版回归记录](docs/release-0.8.14.md)。
+
 ## 开源致谢 / Credits
 
 ### Built with

@@ -8,6 +8,8 @@
 
 > 2026-12-29 · 工作台体验优化已验收定版，见[发布验收记录](docs/release-0.8.10.md)。
 
+第四轮统一详情素材与翻译反馈，第五轮核查通知与外观，第六轮完成[候选版双端回归](docs/release-0.8.14.md)。真实模型和原生权限交互仍待验收，暂不发布。
+
 > 当前公开发行版 [0.8.10](https://github.com/leoyug/Wispora/releases/tag/wispora-v0.8.10) · GitHub Releases 正式分发
 
 > [隐私与权限验收](docs/privacy-acceptance-0.8.9.md)已覆盖 Chrome 和 Edge 的授权撤销、升级与恢复。隐私政策随扩展提供。

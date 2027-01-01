@@ -257,6 +257,7 @@ html:not([data-theme="dark"]) .ai-retry-button:is(:disabled, [data-disabled]) { 
 }
 .appearance-settings-card { container-type: inline-size; }
 .appearance-settings-card .settings-card-row-control > .select-menu { width: 144px; max-width: 100%; }
+.appearance-settings-card:lang(en) .settings-card-row-control > .select-menu { width: 180px; }
 @container (max-width: 480px) {
   .appearance-settings-card .settings-card-row:has(.appearance-theme-options) { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
   .appearance-settings-card .settings-card-row:has(.appearance-theme-options) .settings-card-row-control { justify-content: flex-start; }

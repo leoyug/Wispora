@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test && WISPORA_CHECK_BUILD=1 pnpm build",
+    "check:release": "WISPORA_LARGE_TEST=1 pnpm check && WISPORA_CHECK_BUILD=1 wxt build -b edge && node scripts/check-release.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
