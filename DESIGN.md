@@ -327,6 +327,24 @@ Wispora 采用 **Primitive + Semantic** 双层 Token 架构。
 - 不使用 Unicode、emoji 或临时手绘 SVG 代替界面图标。
 - 卡片站点图标与内容封面属于收藏内容，不属于通用图标系统。来源行的 favicon 以原始图片或 SVG 形状显示在 `16×16px` 区域，不统一加圆角、边框、内边距或阴影。关注源头像在卡片、紧凑卡片、详情列表中分别为 `40px`、`60px`、`64px`，统一使用一圈浅色细边框与近圆形大圆角，边框内的留白随尺寸由 `2px` 增至 `3px`；图片不叠加第二圈白边或阴影。站点图标优先使用页面声明并采集保存的 favicon；缺失或加载失败时尝试站点根目录 `/favicon.ico`，仍失败则显示 Kubai Line 通用网站占位，不允许留下空白。采集时仅对已授权同域、可解码的图标做本地像素分析：浅色透明标志自动使用深色底，其他图片保持原样；分析失败不影响收藏。详情编辑提供“图标底色：自动 / 浅底 / 深底”的预览与人工修正，人工设置优先于自动分析。内容封面应使用设计稿导出的实际资源并保存在 `public/assets/`，或使用收藏数据中的真实资源。
 
+### 阅读与操作通知（0.8.14 开发中）
+
+界面继续使用系统字体。仅正文可按语言选用本机字体或本地导入的字体。系统、Raycast、少数派、Linear、Medium 暂时沿用系统参数。代码块固定 JetBrains Mono 常规体 14px / 23px，语言和复制操作同排，长代码在块内横滚。
+
+通知沿用 Sonner，顶部居中，常规距顶 66px。阅读选单展开时向下避让 10px。单行 40px，正文 14px / 500，图标 18px，间隔 9px。外层采用平滑卡片圆角，操作按钮高 28px，圆角减 6px。普通通知 4 秒，带操作 7 秒，加载中不计时。下表按浅色、深色顺序列出既有基础变量。除特别标注外均为 100%，没有修改色板或语义变量定义。
+
+| 用途 | 之前 | 当前 | 浅色 / 深色基础变量（当前） |
+|---|---|---|---|
+| 通知底色 | `--color-background-surface-panel`（neutral-25 / 900） | `--color-action-raised-contrast` | `--color-neutral-800` / `--color-neutral-100` |
+| 正文、操作图标及撤回文字 | `--color-content-primary`（neutral-900 / 50） | `--color-content-raised-contrast` | `--color-neutral-25` / `--color-neutral-900` |
+| 撤回按钮 | `--color-background-field-hover`（neutral-100 / 800） | `--color-action-raised-contrast-hover` | `--color-neutral-700` / `--color-neutral-200` |
+| 悬停与键盘聚焦 | 旧悬停混色 | `--color-content-tertiary` | `--color-neutral-600` / `--color-neutral-400` |
+| 成功、错误、警告、信息 | 状态图标带底色 | 仅图标用 `--color-feedback-{success,error,warning,info}-content` | green-500 / 400、red-500 / 400、orange-500 / 300、blue-500 / 400 |
+| 实心星标 | 通用状态图标 | `--color-action-primary` | 两种主题均用 `--color-brand-500` |
+| 行内代码细边 | 无 | `--color-border-subtle` | `--color-neutral-200` / `--color-neutral-800`，均为 70% |
+
+通知移除卡片描边，阴影沿用原型的 `--shadow-base-control-drop`（黑色 10% 与 5%）。动效仅控制图层位置、缩放及显隐。
+
 ### 图片原位缩放 · Image Zoom
 
 归入「设计基础 → 效果与动效 → 图片原位缩放」。开发环境打开 `dashboard.html#design-system/effects`。用[双语阅读器](prototypes/reader-0813/reader.html)体验长文中的原位返回。示例和原型共用[动效实现](src/design-system/imageZoom.ts)及[样式](src/design-system/imageZoom.css)。修改实现后运行 `node prototypes/reader-0813/build-zoom.mjs` 刷新离线原型。

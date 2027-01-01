@@ -42,6 +42,7 @@ describe("local backup", () => {
     await source.savedItems.update(created.item.id, { cover: { ...created.item.cover, source: "screenshot", ogImage: "https://example.com/og.jpg", blob: new Blob(["image-bytes"], { type: "image/png" }), isUserSelected: true } });
     await repository.completeCapture(created.item.id, {
       url: "https://example.com/page", canonicalUrl: "https://example.com/page", title: "Original",
+      authors: [{name:"Ada",url:"https://example.com/ada"},{name:"Bob"}], byline:"Ada, Bob",
       description: "Description", cleanHtml: "<p>Snapshot</p><script>bad()</script>", cleanText: "Snapshot", completeness: "complete",
     });
     await source.savedItems.update(created.item.id, { siteIconAutoBackground: "dark", siteIconBackgroundOverride: "light" });
@@ -72,6 +73,7 @@ describe("local backup", () => {
     expect(restored?.siteIconBackgroundOverride).toBe("light");
     const snapshot = await target.snapshots.where("itemId").equals(restored!.id).first();
     expect(snapshot?.id).toBe(restored?.snapshotId);
+    expect(snapshot?.authors).toEqual([{name:"Ada",url:"https://example.com/ada"},{name:"Bob"}]);
     expect(snapshot?.cleanHtml).not.toContain("<script>");
     source.close(); target.close();
   });

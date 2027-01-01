@@ -1,3 +1,4 @@
+import "@/src/capture/dashboardExtraction";
 import { initializeButtonStyle } from "@/src/lib/buttonPreference";
 import { initializeGeneral } from "@/src/lib/generalPreferences";
 import React from "react";

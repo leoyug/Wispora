@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Wispora Code";
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .wd-overlay {
   position: fixed;
   inset: 0;
@@ -345,14 +353,14 @@ html[data-theme="dark"] .wd-panel {
 .wd-reader-tools {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   padding: 4px;
   border-radius: var(--radius-pill);
   background: var(--color-background-surface-panel);
   box-shadow: var(--shadow-control-raised);
 }
 .wd-reader-tools, .wd-reader-tools > .button { corner-shape: round; }
-.wd-reader-tools > .button { height: 30px; min-height: 30px; padding-inline: 12px; border-radius: var(--radius-pill); }
+.wd-reader-tools > .button { font-size:var(--text-body); color:var(--color-content-secondary); height: 30px; min-height: 30px; padding-inline: 12px; border-radius: var(--radius-pill); }
 .wd-reader-tools > .button-icon { width: 30px; padding: 0; margin-left: 7px; position: relative; }
 .wd-reader-tools > .button-icon::before {
   content: ""; position: absolute; left: -5px; height: 14px; border-left: 1px solid var(--color-border-subtle);
@@ -361,14 +369,12 @@ html[data-theme="dark"] .wd-panel {
   background: var(--color-background-ghost-hover);
   color: var(--color-content-primary);
 }
-.wd-reading-options { position: absolute; top: 100%; left: 50%; translate: -50% 0; padding-top: 8px; width: 100%; }
-.wd-reading-options .popover-surface { display: grid; padding: 5px; gap: 2px; }
-.wd-reading-options .button { justify-content: flex-start; border-radius: calc(var(--radius-card) - 5px); }
-.wd-reading-options label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px; font-size: var(--text-control); }
-.wd-reading-options input { width: 100%; min-width: 0; grid-column: 1 / -1; accent-color: var(--color-action-primary); cursor: pointer; }
+.wd-reading-options { position: absolute; top: 100%; left: 50%; translate: -50% 0; padding-top: 8px; width:min(276px, calc(100vw - 24px)); }
+.wd-reading-options .popover-surface { display: grid; padding: 6px; gap: 0; }
+
 .wd-sheet {
   position: absolute;
-  inset: 68px 0 24px;
+  inset: 74px 0 24px;
   width: min(calc(100% - 128px), 824px);
   margin-inline: auto;
   overflow: hidden;
@@ -377,23 +383,23 @@ html[data-theme="dark"] .wd-panel {
   box-shadow: var(--shadow-paper);
   overflow-wrap: anywhere;
 }
-.wd-paper-content { padding: 40px clamp(22px, 5vw, 72px) 64px; }
-.wd-sheet[data-font="serif"] .snapshot-reader { font-family: ui-serif, serif; }
+.wd-paper-content { padding: 36px 40px 50px; }
 .wd-sheet[data-size="large"] .snapshot-reader { font-size: var(--text-section-heading); }
 .wd-sheet[data-size="larger"] .snapshot-reader { font-size: calc(var(--text-title) * 1.25); }
 .wd-sheet[data-size="largest"] .snapshot-reader { font-size: calc(var(--text-title) * 1.375); }
-.wd-sheet .snapshot-content :is(h1,h2) { font-size: 1.5em; }
-.wd-sheet .snapshot-content :is(h3,h4,h5,h6) { font-size: 1.125em; }
+.wd-sheet .snapshot-content :is(h1,h2) { font-size: 1.32em; line-height:1.4; }
+.wd-sheet .snapshot-content :is(h3,h4,h5,h6) { font-size: 1em; line-height:1.45; }
+.wd-sheet .snapshot-content h3 {font-size:1.16em;}
 .wd-sheet .snapshot-reader {
-  width: min(100%, 680px);
+  width: min(100%, 660px);
   font: 400 var(--text-title)/1.8 var(--font-system);
   padding: 0;
 }
 .wd-sheet .snapshot-reader-heading h2 {
-  font-size: clamp(var(--text-heading), 2.6vw, 1.875em);
+  font-size: 1.8em;
   font-weight: 500;
-  margin-top: 12px;
-  line-height: 1.35;
+  margin-top: 18px;
+  line-height: 1.4;
 }
 .wd-sheet img {
   cursor: zoom-in;
@@ -650,13 +656,6 @@ html[data-theme="dark"] .wd-panel {
   }
 }
 
-@media (max-width: 767px) {
-  body:has(.wd-overlay) .toast-viewport[data-sonner-toaster] {
-    top: auto;
-    bottom: 76px;
-  }
-}
-
 .wd-stage:has(.wd-sharing),
 .wd-web:has(.wd-sharing),
 .wd-profile:has(.wd-sharing) {
@@ -900,4 +899,49 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 @media (max-width: 520px) {
   .wd-reading-bar { flex-wrap: wrap; justify-content: center; gap: 4px; }
   .wd-reading-bar:has(> :nth-child(2)) + .wd-sheet { top: 108px; }
+}
+.wd-paper-content .snapshot-reader, .wd-paper-content .snapshot-content { font-family: inherit; }
+.wd-reader :is(.snapshot-reader-heading, h1, h2, h3, h4, h5, h6) { text-wrap: balance; }
+.wd-reader .snapshot-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.65em .55em; font-weight:500; }
+.wd-sheet .snapshot-reader-heading { margin-bottom:18px; }
+.wd-sheet .snapshot-reader-heading > span { font:400 var(--text-body)/1.5 var(--font-system); }
+.wd-reader .snapshot-content p { margin-block:1.125em; }
+.wd-reader .snapshot-content figure { margin:1.6em 0; }
+.wd-reader .snapshot-content figure img { display:block; margin:0; border-radius:var(--radius-card); corner-shape:var(--corner-shape-smooth); }
+.wd-reader .snapshot-content figcaption { margin-top:.65em; font-size:.875em; line-height:1.6; }
+.wd-reader .snapshot-content :is(ul,ol) { margin-block:1.2em; }
+.wd-reader .snapshot-content hr { margin-block:2.6em; }
+.wd-reader .snapshot-code-block { margin:1.5em 0; border-radius:var(--radius-control); corner-shape:var(--corner-shape-smooth); }
+.wd-reader .snapshot-content :not(pre) > code { padding:1px 5px; box-decoration-break:clone; border:1px solid var(--color-border-subtle); }
+.wd-reader .snapshot-content :is(pre, code) { font:400 var(--text-body)/23px "Wispora Code", monospace; }
+.wd-reader .snapshot-content pre { margin:0; padding:16px 18px; font-variant-ligatures:none; white-space:pre; overflow-wrap:normal; word-break:normal; }
+.wd-reader .snapshot-code-toolbar { min-height:43px; padding:4px 7px 4px 16px; font-weight:500; font-family:var(--font-system); white-space:nowrap; }
+.wd-reader .snapshot-code-toolbar .button { flex:none; }
+.wd-dialog > .image-zoom-layer { z-index: 10; }
+.wd-reading-options { transform-origin:top center; transition:translate 210ms cubic-bezier(.2,0,0,1); }
+.wd-reading-options[data-panel="font"] { translate:calc(-50% - clamp(0px, 50vw - 150px, 48px)) 0; }
+.wd-reading-options[data-panel="preset"] { translate:calc(-50% + clamp(0px, 50vw - 150px, 8px)) 0; }
+.wd-reading-options .popover-surface { position:relative; isolation:isolate; overflow:auto; max-height:calc(100dvh - 84px); scroll-padding:6px; border-radius:var(--radius-control); }
+.wd-reading-options .button { justify-content:space-between; min-width:0; height:37px; padding:0 9px; gap:6px; font-size:var(--text-body); line-height:1.4; color:var(--color-content-primary); border-radius:calc(var(--radius-control) - 6px); corner-shape:var(--corner-shape-smooth); }
+.wd-reading-options .button[data-hovered]:not([aria-pressed="true"]) { background:transparent; }
+.wd-reader-tools > .button { transition:background-color 200ms var(--ease-smooth-out); }
+.wd-reading-options [role="status"] { padding:8px; font-size:var(--text-control); }
+@media(prefers-reduced-motion:reduce) { .wd-reading-options, .wd-reader-tools > .button { transition:none; } }
+
+.wd-reader-tools { isolation:isolate; }
+.wd-reader-tools > .sliding-highlight { border-radius:var(--radius-pill); transition:transform 200ms var(--ease-smooth-out),width 200ms var(--ease-smooth-out); }
+.wd-reader-tools > .button[aria-expanded="true"] { background:transparent; }
+.reading-list { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:0; isolation:isolate; }
+.reading-list-out { position:absolute; inset:6px 6px auto; pointer-events:none; }
+html[data-motion="reduce"] .wd-reading-options,
+html[data-motion="reduce"] .wd-reader-tools > .sliding-highlight { transition:none; }
+@media(prefers-reduced-motion:reduce) { .wd-reader-tools > .sliding-highlight { transition:none; } }
+
+.wd-reading-bar.wd-preview-switch { top:18px; }
+.reading-list .button > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.reading-list .button svg { flex:none; }
+.reading-list .button[data-focus-visible] { outline-offset:-2px; }
+@media(max-width:480px) {
+  .wd-paper-content { padding:32px 18px 50px; }
+  .wd-reader .snapshot-code-toolbar { padding-inline:10px 4px; }
 }

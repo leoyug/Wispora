@@ -2,7 +2,7 @@ import { BackupScopeRow, useBackupScope } from "@/src/features/settings/BackupSc
 import { InlineHelp } from "@/src/components/ui/InlineHelp";
 import { ButtonStyleDescription } from "@/src/features/settings/ButtonStyleDescription";
 import { DisclosureGroup, Disclosure, DisclosurePanel, DisclosureTrigger } from "@/src/components/ui/DisclosureGroup";
-import { PencilIcon, TrashIcon } from "@/src/components/ui/icons";
+import { CopyIcon, PencilIcon, TrashIcon } from "@/src/components/ui/icons";
 import { useRef, useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Tab, TabList, TabPanel, Tabs } from "@/src/components/ui/Tabs";
@@ -85,6 +85,7 @@ export function ComponentPreview() {
     <div className="component-row">
       <Menu><Button>{t("打开菜单")}</Button><MenuContent placement="bottom start" aria-label={t("菜单示例")}>
         <MenuItem id="edit" textValue={t("编辑名称")} onAction={() => setFeedback("编辑名称")}><PencilIcon size={18} /><span>{t("编辑名称")}</span></MenuItem>
+        <MenuItem id="copy" textValue={t("复制")} onAction={() => setFeedback("复制")}><CopyIcon size={18} /><span>{t("复制")}</span></MenuItem>
         <MenuItem id="disabled" textValue={t("禁用选项")} isDisabled><PencilIcon size={18} /><span>{t("禁用选项")}</span></MenuItem>
         <MenuItem id="delete" textValue={t("删除")} danger separatorBefore onAction={() => setDialog("confirm")}><TrashIcon size={18} /><span>{t("删除")}</span></MenuItem>
       </MenuContent></Menu>

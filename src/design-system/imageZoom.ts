@@ -63,6 +63,7 @@ export function bindImageZoom(
       }
     };
     el.onclick = async (e) => {
+      e.preventDefault();
       e.stopPropagation();
       if (pending) return;
       pending = true;
@@ -97,8 +98,20 @@ export function bindImageZoom(
     img.alt = origin.alt;
     img.draggable = false;
     overlay.append(img);
-    document.body.append(overlay);
-    overlay.showModal();
+    const host = origin.closest<HTMLElement>(".wd-dialog");
+    const siblings = host ? Array.from(host.children).filter((node): node is HTMLElement => node instanceof HTMLElement && !node.inert) : [];
+    if (host) {
+      host.append(overlay);
+      siblings.forEach(node => node.inert = true);
+      overlay.show();
+      overlay.onkeydown = event => {
+        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+      };
+      img.focus({ preventScroll: true });
+    } else {
+      document.body.append(overlay);
+      overlay.showModal();
+    }
     let exiting = false;
     function animate(exit: boolean) {
       if (reduceReaderMotion()) return;
@@ -136,10 +149,11 @@ export function bindImageZoom(
     function finish() {
       if (!overlay.isConnected) return;
       dispose = undefined;
-      origin.style.visibility = "";
+      origin.style.opacity = "";
+      siblings.forEach(node => node.inert = false);
       overlay.close();
       overlay.remove();
-      origin.focus({ preventScroll: true });
+      if (origin.isConnected) origin.focus({ preventScroll:true });
     }
     function close() {
       if (exiting) return;
@@ -155,7 +169,7 @@ export function bindImageZoom(
       close();
     };
 
-    origin.style.visibility = "hidden";
+    origin.style.opacity = "0";
     if (img.complete) animate(false);
     else
       img.onload = () => {

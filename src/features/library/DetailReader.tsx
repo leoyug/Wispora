@@ -1,6 +1,9 @@
 import { completedTranslation, translatedArticle } from "@/src/ai/articleLayout";
+import { useAppLanguage } from "@/src/i18n/useLanguage";
+import { bodyLanguage, readerSelection, type Language } from "@/src/lib/readerPreferences";
+import { useReaderFonts } from "@/src/lib/readerFonts";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useRef, useMemo, useState } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
 import { ReadingTools } from "./ReadingTools";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
@@ -15,14 +18,12 @@ export function DetailReader({
   snapshot,
   translated, progress,
   positions,
-  open,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
   translated: boolean;
   progress: string;
   positions: Map<string, number>;
-  open: (img: HTMLImageElement) => void;
 }) {
   const prefs = useGeneralPreferences();
   const ref = useRef<HTMLDivElement>(null);
@@ -33,12 +34,6 @@ export function DetailReader({
   useLayoutEffect(() => {
     const node = ref.current!;
     if (!snapshot) return;
-    const images = node.querySelectorAll("img");
-    images.forEach((img) => {
-      img.tabIndex = 0;
-      img.setAttribute("role", "button");
-      img.setAttribute("aria-label", img.alt || t("放大图片"));
-    });
     const top = positions.get(key) ?? 0;
     const blocks = Array.from(node.querySelectorAll(".snapshot-content :is(p,h1,h2,h3,h4,h5,h6,pre,li,figure,table,blockquote)"));
     const old = anchor.current;
@@ -74,11 +69,26 @@ export function DetailReader({
   }, [key, positions, !!snapshot]);
   const article = useMemo(() => snapshot && item.kind === "article" ? translatedArticle(snapshot) : undefined, [snapshot, item.kind]);
   const html = translated && article ? article.html : snapshot && snapshot.cleanHtml?.trim();
+  const fallback = useAppLanguage() === "zh-CN" ? "zh" : "en";
+  const [detected, detect] = useState<Language>(fallback);
+  useLayoutEffect(() => {
+    const content = ref.current?.querySelector(".snapshot-content")?.cloneNode(true) as HTMLElement | undefined;
+    content?.querySelectorAll("pre,code,.snapshot-code-block").forEach((node) => node.remove());
+    detect(bodyLanguage(content?.textContent ?? "", fallback));
+  }, [html, fallback]);
+  const choice = prefs.reading[detected];
+  const { fonts, family, missing, activeId } = useReaderFonts(detected, readerSelection(choice, detected).font);
   const loading = snapshot === undefined || (!html && item.snapshotStatus === "pending" && snapshot !== null);
   const failed = snapshot === null || (!html && item.snapshotStatus === "complete");
   const partial = item.snapshotStatus === "partial";
   const original = (
-    <a className="button button-secondary button-sm" href={item.url} target="_blank" rel="noreferrer" onClick={onOriginalLink}>
+    <a
+      className="button button-secondary button-sm"
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      onClick={onOriginalLink}
+    >
       {t("打开原文")}
     </a>
   );
@@ -93,34 +103,30 @@ export function DetailReader({
     <>
       <span className="sr-only" role="status">{translated && article ? t("AI 译文") : ""}</span>
       <div className="wd-preview-switch wd-reading-bar">
-        <ReadingTools />
+        <ReadingTools activeId={activeId} language={detected} fonts={fonts} missing={missing} viewport={ref} />
         {progress && <span className="wd-translation-progress" role="status">{progress}</span>}
       </div>
-      <div className="wd-sheet" data-font={prefs.readerFont} data-size={prefs.readerSize}>
-        <ScrollArea key={key} orientation="vertical" className="wd-reader-area" viewportProps={{
-          ref, className: "wd-reader", role: "region", "aria-label": t("阅读正文"), tabIndex: 0,
-          onClick: (e) => {
-            if (e.target instanceof HTMLImageElement) {
-              e.preventDefault();
-              open(e.target);
-            }
-          },
-          onKeyDown: (e) => {
-            if (e.target instanceof HTMLImageElement && ["Enter", " "].includes(e.key)) {
-              e.preventDefault();
-              open(e.target);
-            }
-          },
-          onErrorCapture: (e) => {
-            if (e.target instanceof HTMLImageElement) {
-              const placeholder = document.createElement("span");
-              placeholder.className = "wd-alt";
-              placeholder.textContent = e.target.alt || t("图片加载失败");
-              e.target.replaceWith(placeholder);
-            }
-          },
-        }}>
-          <div className="wd-paper-content">
+      <div className="wd-sheet" lang={detected} data-size={choice.resetSize ? "normal" : prefs.readerSize}>
+        <ScrollArea key={key}
+          orientation="vertical"
+          className="wd-reader-area"
+          viewportProps={{
+            ref,
+            className: "wd-reader",
+            role: "region",
+            "aria-label": t("阅读正文"),
+            tabIndex: 0,
+            onErrorCapture: (e) => {
+              if (e.target instanceof HTMLImageElement) {
+                const placeholder = document.createElement("span");
+                placeholder.className = "wd-alt";
+                placeholder.textContent = e.target.alt || t("图片加载失败");
+                e.target.replaceWith(placeholder);
+              }
+            },
+          }}
+        >
+          <div className="wd-paper-content" style={{ fontFamily: family }}>
             {snapshot && html ? (
               <>
                 <SnapshotReader
@@ -128,7 +134,9 @@ export function DetailReader({
                   baseUrl={safeUrl(
                     snapshot.baseUrl ||
                       snapshot.sourceUrl ||
-                      (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl) ? item.originalUrl : item.canonicalUrl),
+                      (normalizeUrl(item.originalUrl) === normalizeUrl(item.canonicalUrl)
+                        ? item.originalUrl
+                        : item.canonicalUrl),
                   )}
                   title={(translated && article?.title) || snapshot.title || item.title}
                   source={snapshot.byline || item.siteHost}
@@ -150,7 +158,7 @@ export function DetailReader({
                 <h2>{item.title}</h2>
                 {item.siteHost}
                 <div className="wd-empty" role="status">
-                  {loading ? t("正在读取正文…") : failed ? t("无法读取本地快照") : t("暂未获取文章正文")}
+                  {loading ? t("正在读取正文…") : failed ? t("无法读取本地快照") : t("未获取正文，请打开原文并重新收藏。")}
                   {!loading && original}
                 </div>
               </>

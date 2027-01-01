@@ -150,6 +150,7 @@ function PreviewSection({ activeChapter, chapter, description, children }: {
 }
 
 export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => void; currentChapter?: string }) {
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [confirmPreview, setConfirmPreview] = useState(false);
   const [savedPosition] = useState(readPreviewPosition);
   const [colorTab, setColorTab] = useState<ColorPreviewTab>(savedPosition?.colorTab ?? "primitive");
@@ -354,7 +355,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 }>
                   {previewGroup && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} defaultSelected />}
                 </SettingsGroup>
-                <SettingsDisclosure title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
+                <SettingsDisclosure expanded={previewExpanded} onExpandedChange={setPreviewExpanded} title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
                   <SettingsRow title={t("简报标题")} description={t("每期简报最上方的标题。")}/>
                   <SettingsRow title={t("每条收藏的介绍")} description={t("打开简报后，每条收藏下方的推荐理由。")}/>
                 </SettingsDisclosure>
@@ -500,6 +501,8 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <Button variant="secondary" onPress={() => showUndoToast(t("已删除收藏项"), { subject: "Rows is an unapologetically creative design collection", onUndo: () => { showToast(t("已撤回删除"), { tone: "success" }); } })}>{t("删除撤回")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
                 <Button variant="secondary" onPress={() => showToast(t("正在整理收藏项"), { isLoading: true })}>{t("正在整理收藏项")}</Button>
+                <Button variant="secondary" onPress={()=>showUndoToast(t("已标为星标"),{onUndo:()=>{showToast(t("已取消星标"))}})}>{t("已标为星标")}</Button>
+                <Button variant="secondary" onPress={()=>showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), {tone:"danger"})}>{t("长文案")}</Button>
                 <Button variant="secondary" onPress={previewLoadingToast}>{t("异步状态")}</Button>
                 <Button variant="secondary" onPress={() => {
                   clearToasts();

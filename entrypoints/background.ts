@@ -1,3 +1,4 @@
+import { remoteArticle } from "@/src/capture/remoteArticle";
 import { BUTTON_STYLE_KEY, initializeInstalledButtonStyle, normalizeButtonStyle } from "@/src/lib/buttonPreference";
 import { captureFullPage, shotFailure } from "@/src/capture/fullPageShot";
 import { readLimitedHtml } from "@/src/capture/readLimitedHtml";
@@ -44,8 +45,17 @@ async function readTab(tabId: number) {
     target: { tabId },
     files: ["/capture-page.js"],
   });
-  const capture = results[0]?.result as PageCapture | undefined;
+  const capture = results[0]?.result as (PageCapture & {needsFallback:boolean;loss:number}) | undefined;
   if (!capture?.url) throw new Error("页面采集脚本未返回内容。");
+  if (capture.needsFallback && capture.loss>0) {
+    try {
+      const [result]=await browser.scripting.executeScript({target:{tabId},files:["/capture-backup.js"]});
+      const alternate=result?.result as typeof capture | undefined;
+      if (alternate?.url===capture.url && alternate.loss<capture.loss) {
+        return {...alternate,byline:alternate.byline || capture.byline,excerpt:alternate.excerpt || capture.excerpt};
+      }
+    } catch { /* Keep the primary snapshot if the page navigated. */ }
+  }
   return capture;
 }
 
@@ -169,7 +179,9 @@ async function captureRemotePage(
       if (!response.ok) throw new Error(`网站返回 HTTP ${response.status}，无法补全。`);
       const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
       if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) throw new Error("目标地址没有返回网页内容。");
-      capture = readRemoteMetadata(await readLimitedHtml(response), request.url, response.url || request.url);
+      const html=await readLimitedHtml(response);
+      capture = readRemoteMetadata(html, request.url, response.url || request.url);
+      if (item.kind==="article" && !request.refreshArticleCover) capture=await remoteArticle(html,capture);
     } finally {
       clearTimeout(timeout);
     }
