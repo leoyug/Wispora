@@ -18,7 +18,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { ShotSegments } from "./ShotSegments";
-import { prefersShot, websiteImage, websiteSource } from "@/src/domain/websiteCover";
+import { prefersShot, websiteImage } from "@/src/domain/websiteCover";
 import { CoverArt, useLocalImage } from "@/src/components/inspiration/CoverArt";
 import { Tooltip } from "@/src/components/ui/Tooltip";
 import { FavoriteArt, useFavoriteFeedback } from "@/src/components/inspiration/FavoriteButton";
@@ -307,6 +307,13 @@ function Detail({
   const display = (show: boolean) => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined);
   const translated = !!snapshot && item.kind === "article" && snapshot.capturedAt === translation &&
     !!previewArticle;
+  const [interruption, setInterruption] = useState<"paused" | "failed">();
+  const completed = snapshot && completedTranslation(snapshot);
+  const stopped = interruption ?? (snapshot && snapshot.translation?.layoutLimit && snapshot.translation !== completed ? "paused" : undefined);
+  const feedback = translationProgress || (stopped === "failed" ? t("翻译失败")
+    : stopped ? t("翻译已暂停")
+    : !translated ? t(completed ? "已有译文" : "未翻译")
+    : t(previewArticle?.retained ? "译文含原文" : "正在查看译文"));
   const [failed, fail] = useState(false);
   const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
@@ -726,10 +733,10 @@ function Detail({
           ref={title ? undefined : description}
           className="wd-copy"
           data-full={title || full}
-          aria-label={title ? tf("编辑标题：{title}", { title: item.title }) : t("编辑描述")}
+          aria-label={title ? tf("编辑标题：{title}", { title: item.title }) : t(item.description?.trim() ? "编辑描述" : "添加描述")}
           onClick={(event) => void begin(field, event)}
         >
-          {item[field] || t("暂无描述")}
+          {item[field]?.trim() || t("添加描述")}
         </button>
         {editing && (
           <div className="wd-edit" data-keyboard={keyboardEdit.current}
@@ -786,7 +793,7 @@ function Detail({
       >
         {item.kind === "website" && !sheet && !zoomed && (
           <div className="wd-preview-switch">
-            <SegmentedControl<"shot" | "cover"> label={t("切换预览")} value={wantsShot ? "shot" : "cover"}
+            <SegmentedControl<"shot" | "cover"> label={t("临时预览")} value={wantsShot ? "shot" : "cover"}
               options={[
                 { id: "shot", label: t("截图"), icon: <CameraIcon size={16} /> },
                 { id: "cover", label: t("封面"), icon: <ImageIcon size={16} /> },
@@ -796,6 +803,7 @@ function Detail({
                   if (!blocked && !busy && await save()) setScreenshot("preview");
                 } else setShowPageShot(mode === "shot");
               }} />
+            {previewShot !== undefined && <span className="wd-preview-caption">{t("临时预览")}</span>}
           </div>
         )}
         {!sheet && pageShot && (
@@ -811,7 +819,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader article={previewArticle} visibleBlock={visibleBlock} progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} />
+          <DetailReader article={previewArticle} visibleBlock={visibleBlock} progress={article ? feedback : ""} translated={translated} item={item} snapshot={snapshot} positions={positions} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -872,8 +880,9 @@ function Detail({
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
         <header>
+          {nav}
           <DetailAssistant visibleBlock={() => visibleBlock.current} optionsRef={translationOptions} key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
-            display={display} progress={translationProgress} setProgress={setTranslationProgress} />
+            interruption={stopped} setInterruption={setInterruption} display={display} progress={translationProgress} setProgress={setTranslationProgress} />
           <Tooltip content={favoriteLabel}>
             <Button className="wd-star" variant="ghost" size="icon" aria-label={favoriteLabel}
               aria-pressed={item.isFavorite} onPress={() => {
@@ -931,14 +940,14 @@ function Detail({
               />
             </div>
             <div>
-              {t("封面")}
-              <DetailCoverMenu cover={item.kind === "website" ? { ...item.cover, source: websiteSource(item.cover) } : item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
+              {t("素材")}
+              <DetailCoverMenu website={item.kind === "website"} shot={item.kind === "website" ? availableShot : undefined} cover={item.cover} preferred={coverSource} busy={busy} choose={chooseCover} upload={addCover} />
             </div>
             {snapshot && (authors.length>0 || snapshot.byline) && <div>
               {t("作者")}
               <span>{authors.length ? authors.map(({name,url},i)=><span key={i}>
                 {i>0 && " · "}{typeof url==="string" && /^https?:\/\//i.test(url) && URL.canParse(url)
-                  ? <a href={url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+                  ? <a href={url} target="_blank" rel="noopener noreferrer"><u>{name}</u></a> : name}
               </span>) : snapshot.byline}</span>
             </div>}
             <div>

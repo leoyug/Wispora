@@ -25,12 +25,14 @@ function isConnected(service: AiSettingsView) {
   return Boolean(service.model && (service.hasApiKey || isLocalProvider(service.provider)));
 }
 
-export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, translated, display, progress, setProgress }: {
+export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, translated, display, interruption, setInterruption, progress, setProgress }: {
   visibleBlock: () => number | undefined;
   optionsRef: Ref<() => void>;
   item: LibraryItem;
   snapshot?: Snapshot;
   translated: boolean;
+  interruption?: "paused" | "failed";
+  setInterruption: (state?: "paused" | "failed") => void;
   progress: string;
   setProgress: (value: string) => void;
   display: (translated: boolean) => void;
@@ -83,8 +85,8 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
     if (!optionsOnly && next === action) return;
     if (next === "translate" && !optionsOnly) {
       if (progress) { open(next); return; }
-      if (ready || translated) { display(!translated); return; }
-      if (partial) optionsOnly = true;
+      if (!interruption && (ready || translated)) { display(!translated); return; }
+      if (partial || interruption) optionsOnly = true;
     }
     try {
       const service = await detailAiSettings();
@@ -134,6 +136,7 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
     const controller = new AbortController();
     job.current = controller;
     open(undefined);
+    setInterruption();
     setProgress(t("正在翻译…"));
     try {
       await translateArticle(config, snapshot, target, controller.signal, (done, total) => {
@@ -147,6 +150,7 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
         open(undefined);
       }
     } catch {
+      setInterruption(controller.signal.aborted ? "paused" : "failed");
       if (!controller.signal.aborted) showToast(t("翻译中断，请检查权限或服务后继续。"), { tone: "danger" });
     } finally {
       job.current = null;
@@ -166,7 +170,7 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
   function content() {
     if (action === "translate" && progress) return <>
       <p role="status">{progress}</p>
-      <Button size="sm" variant="secondary" onPress={() => { job.current?.abort(); open(undefined); }}>
+      <Button size="sm" variant="secondary" onPress={() => { setInterruption("paused"); job.current?.abort(); open(undefined); }}>
         {t("暂停翻译")}
       </Button>
     </>;
@@ -187,11 +191,13 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
     </>;
   }
   const aiLabel = t("智能整理");
-  const label = progress || (translated ? t("查看原文") : ready ? t("查看译文") : cache ? t("继续翻译") : t("翻译"));
+  const label = progress || (interruption === "failed" ? t("翻译失败 · 重试")
+    : interruption ? t("翻译已暂停 · 继续翻译") : translated ? t("查看原文") : ready ? t("查看译文") : cache ? t("继续翻译") : t("翻译"));
   async function remove() {
     if (!snapshot || job.current) return;
     try {
       await inspirationRepository.saveTranslation(snapshot,undefined);
+      setInterruption();
       display(false);
       open(undefined);
       showToast(t("已删除译文"),{tone:"success"});
@@ -215,10 +221,10 @@ export function DetailAssistant({ visibleBlock, optionsRef, item, snapshot, tran
         {action === "translate" && ready && !progress && <>
           <p>{[languages[ready.language as Language],ready.model,ready.completedAt && new Date(ready.completedAt).toLocaleString()].filter(Boolean).join(" · ")}</p>
         </>}
-        {partial && !progress && <Button size="sm" variant="secondary" onPress={() => {
+        {action === "translate" && (partial || (ready && interruption)) && !progress && <Button size="sm" variant="secondary" onPress={() => {
           display(!translated);
           open(undefined);
-        }}>{translated ? t("查看原文") : t("查看部分译文")}</Button>}
+        }}>{translated ? t("查看原文") : t(ready ? "查看译文" : "查看部分译文")}</Button>}
         {content()}
         {action === "translate" && cache && !progress &&
           <Button variant="ghost" size="sm" onPress={() => void remove()}>{t("删除译文")}</Button>}

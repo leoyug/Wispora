@@ -86,8 +86,9 @@ html[data-theme="dark"] .wd-panel {
 .wd-panel > header {
   flex: none;
   padding: 16px 20px 6px;
-  gap: 3px;
+  gap: 4px;
 }
+.wd-panel > header .wd-next { margin-right: 8px; }
 .wd-panel > header > .wd-star,
 .wd-domain > .button {
   margin-left: auto;
@@ -172,7 +173,7 @@ html[data-theme="dark"] .wd-panel {
   box-shadow: 0 0 0 8px var(--color-surface-hover);
 }
 .wd-actions {
-  margin: 20px 0 18px;
+  margin: 18px 0;
   gap: 10px;
 }
 .wd-expand.button {
@@ -290,7 +291,8 @@ html[data-theme="dark"] .wd-panel {
   }
 }
 .wd-meta > div {
-  min-height: 30px;
+  min-height: 32px;
+  gap: 12px;
 }
 .wd-meta {
   display: grid;
@@ -330,6 +332,10 @@ html[data-theme="dark"] .wd-panel {
   }
 }
 .wd-meta > div > span {
+  max-width: 70%;
+  overflow-wrap: anywhere;
+  text-align: right;
+  line-height: 20px;
   color: var(--color-text);
 }
 .wd-stage {
@@ -610,6 +616,9 @@ html[data-theme="dark"] .wd-panel {
   object-fit: contain;
 }
 @media (max-width: 407px) {
+  .wd-panel > header { padding-inline: 58px 12px; gap: 0; }
+  .wd-panel > header .wd-next { margin-right: 0; }
+  .wd-panel > header .button { width: 34px; min-width: 0; }
   .wd-root[data-panel="true"] .wd-close { left: max(36px, 100% - 324px); top: 34px; }
 }
 @media (max-width: 767px) {
@@ -748,9 +757,15 @@ html[data-theme="dark"] .wd-backdrop {
   z-index: 2;
   max-width: calc(100% - 112px);
 }
+.wd-preview-caption {
+  display: block;
+  text-align: center;
+  font-size: var(--text-label);
+}
 .wd-preview-switch .segmented-option { min-height: 30px; padding-inline: 12px; }
 @media (max-width: 375px) { .wd-preview-switch .segmented-option { padding-inline: 4px; gap: 3px; } }
 .wd-web:has(.wd-shot) { top: 52px; }
+.wd-preview-switch:has(.wd-preview-caption) ~ .wd-web { top: 76px; }
 .wd-web:has(.wd-photo[aria-pressed="true"]),
 .wd-lightbox {
   overscroll-behavior: none;
@@ -902,7 +917,7 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-assistant .wd-model { font-size: var(--text-label); }
 .wd-assistant .wd-model + p { margin-top: -6px; }
 .wd-assistant:has(.wd-model) > .button { justify-self: stretch; }
-@media (max-width: 900px) {
+@media (max-width: 1120px) {
   .wd-translation-progress { inset-inline-start:auto; top:calc(100% + 6px); }
   .wd-reading-bar:has(.wd-reading-options) .wd-translation-progress { visibility:hidden; }
   .wd-reading-bar:has(> :nth-child(2)) + .wd-sheet { top: 108px; }

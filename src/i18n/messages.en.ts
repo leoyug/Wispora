@@ -1,5 +1,18 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
+  "翻译失败": "Translation failed",
+  "素材": "Media",
+  "添加描述": "Add a description",
+  "临时预览": "Preview only",
+  "自动封面": "Generated",
+  "默认 · {source}": "Default · {source}",
+  "未翻译": "Not translated",
+  "翻译已暂停": "Translation paused",
+  "翻译失败 · 重试": "Translation failed · Retry",
+  "已有译文": "Translation available",
+  "正在查看译文": "Viewing translation",
+  "译文含原文": "Some text untranslated",
+  "翻译已暂停 · 继续翻译": "Paused · Resume translation",
   "翻译选项": "Translation options",
   "重新翻译": "Translate again",
   "删除译文": "Delete translation",
