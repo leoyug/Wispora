@@ -361,6 +361,21 @@ function Detail({
   const blocked = !!screenshot || !!pending || !!confirm;
 
   const panel = useRef<HTMLElement>(null);
+  const collapsedToggle = useRef<HTMLButtonElement>(null);
+  const expandedToggle = useRef<HTMLButtonElement>(null);
+  const restoreToggle = useRef(false);
+
+  // The two layouts mount separate buttons. Only move focus on explicit toggles or Escape.
+  function toggleDetails() {
+    restoreToggle.current = true;
+    expand(!expanded);
+  }
+  useLayoutEffect(() => {
+    if (!restoreToggle.current) return;
+    restoreToggle.current = false;
+    (expanded ? expandedToggle : collapsedToggle).current?.focus({ preventScroll: true });
+  }, [expanded]);
+
   useEffect(() => fail(false), [item.cover.blob, item.cover.image, item.cover.fileId]);
   useLayoutEffect(() => {
     const node = description.current;
@@ -445,7 +460,7 @@ function Detail({
       return;
     }
     if (small && expanded) {
-      expand(false);
+      toggleDetails();
       return;
     }
     onClose();
@@ -716,10 +731,10 @@ function Detail({
   );
   const favorite = useFavoriteFeedback();
   const favoriteLabel = item.isFavorite ? t("取消星标") : t("添加星标");
-  const togglePanel = (
-    <Button size="icon" variant="ghost" className="wd-panel-toggle"
+  const togglePanel = (ref: React.Ref<HTMLButtonElement>) => (
+    <Button ref={ref} size="icon" variant="ghost" className="wd-panel-toggle"
       aria-label={expanded ? t("收起信息") : t("展开信息")}
-      onPress={async () => { if (await save()) expand(!expanded); }}>
+      onPress={async () => { if (await save()) toggleDetails(); }}>
       <PanelRightIcon size={20} />
     </Button>
   );
@@ -875,7 +890,7 @@ function Detail({
         onPress={async () => { if (await save()) onClose(); }}>
         {settingsHost ? <ArrowLeftIcon size={20} aria-hidden="true" /> : <CloseIcon size={20} />}
       </Button>
-      {!expanded && <div inert={blocked} className="wd-controls">{togglePanel}</div>}
+      {!expanded && <div inert={blocked} className="wd-controls">{togglePanel(collapsedToggle)}</div>}
       {nav && !expanded && !blocked && !zoomed && <div className="wd-edges">{nav}</div>}
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
@@ -892,7 +907,7 @@ function Detail({
               <FavoriteArt ref={favorite.art} isFavorite={item.isFavorite} />
             </Button>
           </Tooltip>
-          {togglePanel}
+          {togglePanel(expandedToggle)}
         </header>
         <ScrollArea orientation="vertical" viewportProps={{ className: "wd-info" }}>
           <div className="wd-domain">

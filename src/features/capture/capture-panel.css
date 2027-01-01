@@ -86,3 +86,11 @@
 @media (prefers-reduced-motion: reduce) { .scroll-area.capture-panel { animation: none; } }
 
 .capture-scroll .form-checkbox { margin-top: -8px; }
+
+/* Keep the English type labels intact when the page leaves little room for icons. */
+@media (max-width: 389px) {
+  .capture-scroll:lang(en) .segmented-option { padding-inline: 4px; gap: 4px; }
+}
+@media (max-width: 359px) {
+  .capture-scroll:lang(en) .segmented-option { flex-direction: column; }
+}
