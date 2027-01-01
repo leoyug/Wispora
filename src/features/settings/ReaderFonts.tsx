@@ -19,17 +19,18 @@ import {
   removeFont,
   renameFont,
   setFontEnabled,
-  useFontFamily,
+  useFontLoad,
+  fontIdentity,
   useImportedFonts,
   type ReaderFont,
 } from "@/src/lib/readerFonts";
 import { t } from "@/src/i18n/ui";
 
-function FontRow({ font }: { font: ReaderFont }) {
+function FontRow({ font, onRemoved }: { font: ReaderFont; onRemoved: () => void }) {
   const title = displayFontName(font);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(title);
-  const family = useFontFamily(font);
+  const { family, failed } = useFontLoad(font);
   const enabled = font.enabled !== false;
   const prefs = useGeneralPreferences();
   const { showToast } = useToast();
@@ -40,6 +41,8 @@ function FontRow({ font }: { font: ReaderFont }) {
     if (current.font === font.id)
       await saveGeneral({ ...prefs, reading: { ...prefs.reading, [key]: { ...current, font: "auto" } } });
     await removeFont(font.id);
+    onRemoved();
+    showToast(t("已移除字体"), { tone: "success" });
   }
   return (
     <div className="reading-font-row" data-enabled={enabled}>
@@ -83,14 +86,16 @@ function FontRow({ font }: { font: ReaderFont }) {
           <div className="reading-font-sample" style={{ fontFamily: family }}>
             <div lang="zh-CN">暮色落在书页上，窗外亮起了灯。</div>
             <div lang="en">At dusk, the windows fill with light.</div>
-            {!family && <small>{t("字体不可用，已使用系统字体")}</small>}
+            {failed && <small>{t("字体不可用，已使用系统字体")}</small>}
           </div>
           <div className="reading-font-controls">
             <Switch
               controlOnly
               label={title + " · " + t("在字体菜单中显示")}
               isSelected={enabled}
-              onChange={(value) => void setFontEnabled(font.id, value).catch(fail)}
+              onChange={(value) => void setFontEnabled(font.id, value).then(() => {
+                showToast(t(value ? "已在字体菜单中显示" : "已从字体菜单隐藏，当前阅读字体不变"), { tone: "info" });
+              }).catch(fail)}
             />
             <Menu>
               <Button size="icon" variant="ghost" aria-label={title + " · " + t("更多操作")}>
@@ -132,12 +137,14 @@ export function ReaderFonts() {
   const section = useRef<HTMLElement>(null);
   const [queryText, search] = useState("");
   const [known] = useState(() => [...installedFonts("zh"), ...installedFonts("en")]);
+  const identities = new Set(fonts.map((font) => font.identity));
   const added = new Set(fonts.map((font) => font.family));
   for (const [family, ps] of localNames.current) {
     if (ps && fonts.some((font) => font.postscriptName === ps)) added.add(family);
   }
   const matches = (local.length ? local : known.map((f) => f.family)).filter(
-    (name) => !added.has(name) && name.toLowerCase().includes(queryText.trim().toLowerCase()),
+    (name) => name.toLowerCase().includes(queryText.trim().toLowerCase()) && !added.has(name) &&
+      !identities.has(fontIdentity(name, "zh")) && !identities.has(fontIdentity(name, "en")),
   );
   useLayoutEffect(() => {
     if (location.hash !== "#settings/reading-fonts" && !adding && !expanded) return;
@@ -164,6 +171,7 @@ export function ReaderFonts() {
     setBusy(true);
     try {
       await importFont(source, typeof source === "string" ? localNames.current.get(source) : undefined);
+      trigger.current?.focus({ preventScroll: true });
       expand(true);
       add(false);
       list([]);
@@ -175,7 +183,7 @@ export function ReaderFonts() {
           : code === "QuotaExceededError"
             ? t("空间不足，请释放空间后重试。")
             : t("无法导入，请选择有效的字体文件。"),
-        { tone: "danger" },
+        { tone: code === "ConstraintError" ? "warning" : "danger" },
       );
     } finally {
       setBusy(false);
@@ -260,8 +268,13 @@ export function ReaderFonts() {
             expanded={expanded}
             onExpandedChange={expand}
           >
-            {fonts.map((font) => (
-              <FontRow key={font.id} font={font} />
+            {fonts.map((font, index) => (
+              <FontRow key={font.id} font={font} onRemoved={() => {
+                requestAnimationFrame(() => {
+                  const actions = section.current?.querySelectorAll<HTMLButtonElement>(".reading-font-controls button[aria-haspopup]");
+                  (actions?.[Math.min(index, actions.length - 1)] ?? trigger.current)?.focus();
+                });
+              }} />
             ))}
           </SettingsDisclosure>
         )}

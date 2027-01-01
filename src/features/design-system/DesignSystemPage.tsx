@@ -279,7 +279,8 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             </div>
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="components" description={t("标签输入、菜单、弹窗、提示、滚动区域与设置布局的真实组件。")}><ComponentPreview /></PreviewSection>
+          <PreviewSection activeChapter={activeChapter} chapter="components" description={t("标签输入、菜单、弹窗、提示、滚动区域与设置布局的真实组件。")}>
+            <ComponentPreview />
             <div className="brand-icon-sizes">
               {[16, 18, 20, 22, 32].map((size) => (
                 <figure key={size}>
@@ -289,6 +290,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 </figure>
               ))}
             </div>
+          </PreviewSection>
           <PreviewSection activeChapter={activeChapter} chapter="controls" description={t("通过既有 variant 扩展语义，而不是创建相似按钮。")}>
             <div className="component-stack">
               <div className="component-row">
@@ -499,16 +501,16 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               <div className="component-row">
                 <Button variant="secondary" onPress={() => showToast(t("已应用筛选"), { action: { label: t("查看"), onPress: () => { showToast(t("当前正在查看筛选结果"), { tone: "info" }); } } })}>{t("普通操作")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已删除收藏项"), { subject: "Rows is an unapologetically creative design collection", onUndo: () => { showToast(t("已撤回删除"), { tone: "success" }); } })}>{t("删除撤回")}</Button>
-                <Button variant="secondary" onPress={() => showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
+                <Button variant="secondary" onPress={() => showUndoToast(tf("已添加 {count} 个收藏项", { count: 4 }), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
                 <Button variant="secondary" onPress={() => showToast(t("正在整理收藏项"), { isLoading: true })}>{t("正在整理收藏项")}</Button>
                 <Button variant="secondary" onPress={()=>showUndoToast(t("已标为星标"),{onUndo:()=>{showToast(t("已取消星标"))}})}>{t("已标为星标")}</Button>
                 <Button variant="secondary" onPress={()=>showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), {tone:"danger"})}>{t("长文案")}</Button>
                 <Button variant="secondary" onPress={previewLoadingToast}>{t("异步状态")}</Button>
                 <Button variant="secondary" onPress={() => {
                   clearToasts();
-                  showToast(t("链接已复制"), { tone: "success", duration: 10000 });
-                  showToast(t("部分网站未补全"), { description: t("收藏已保存，可稍后重新整理。"), tone: "warning", duration: 10000 });
-                  showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } });
+                  showToast(t("链接已复制"), { tone: "success" });
+                  showToast(t("部分网站未补全"), { description: t("收藏已保存，可稍后重新整理。"), tone: "warning" });
+                  showUndoToast(tf("已添加 {count} 个收藏项", { count: 4 }), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } });
                 }}>{t("堆叠通知")}</Button>
                 <Button variant="secondary" onPress={clearToasts}>{t("清空通知")}</Button>
               </div>

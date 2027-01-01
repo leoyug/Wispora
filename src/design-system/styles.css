@@ -833,14 +833,14 @@ html:not([data-theme="dark"]) .empty-mark { background: var(--color-background-s
 .toast-viewport .toast-stack-item[data-sonner-toast] { width: 100%; border-radius: var(--radius-floating-menu); transition: transform var(--toast-open) var(--toast-ease), opacity var(--toast-close) var(--toast-ease), height var(--toast-open) var(--toast-ease); }
 .toast-viewport .toast-stack-item[data-sonner-toast]:focus-visible { outline: 2px solid var(--color-action-secondary-content); outline-offset: 4px; box-shadow: none; }
 .toast-viewport .toast-stack-item[data-sonner-toast] { display: flex; justify-content: center; pointer-events: none; }
-.toast-message { position: relative; max-width: 100%; height: 100%; box-shadow: var(--shadow-base-control-drop); outline: none; pointer-events: auto; border-radius: var(--radius-card); corner-shape: var(--corner-shape-smooth); }
+.toast-message { user-select:none; position: relative; max-width: 100%; height: 100%; box-shadow: var(--shadow-base-control-drop); outline: none; pointer-events: auto; border-radius: var(--radius-card); corner-shape: var(--corner-shape-smooth); }
 .toast-card { display: flex; height: 100%; padding: 6px 20px 6px 16px; border-radius: inherit; corner-shape: inherit; background: var(--color-action-raised-contrast); color: var(--color-content-raised-contrast); }
 .toast-card:has(.toast-action) { padding-right: 6px; }
 .toast-body { display:flex; align-items:center; gap:9px; min-height:28px; min-width:0; transition: opacity var(--toast-close) var(--toast-ease); }
 .toast-stack-item[data-expanded="false"][data-front="false"] .toast-message { max-width:var(--toast-front-width,100%); overflow:hidden; }
 .toast-stack-item[data-expanded="false"][data-front="false"] .toast-body,
 .toast-stack-item[data-expanded="false"][data-front="false"] .toast-close { opacity: 0; pointer-events: none; }
-.toast-content { min-width:0; overflow-wrap:anywhere; }
+.toast-content { min-width:0; overflow-wrap:anywhere; max-height:min(36dvh, 220px); overflow:auto; scrollbar-width:thin; }
 .toast-title, .toast-description { margin:0; font:500 var(--text-body)/20px var(--font-system); }
 .toast-description, .toast-undo-shortcut { font:400 var(--text-control)/18px var(--font-system); }
 .toast-undo-subject { font-weight:inherit; }

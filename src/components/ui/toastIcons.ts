@@ -103,6 +103,7 @@ register(
 register("Archive", "已归档收藏项", "已归档 {count} 项收藏");
 register(
   "Trash",
+  "已移除字体",
   "已删除收藏项",
   "已删除 {count} 项收藏",
   "标签已删除",

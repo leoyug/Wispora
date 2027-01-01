@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from "@/src/lib/reducedMotion";
+import { NoticeIcon } from "./NoticeIcon";
 /**
  * Adapted from Rare UI Toast — https://rareui.com
  * Copyright (c) 2026 Swami Malode.
@@ -6,7 +6,7 @@ import { prefersReducedMotion } from "@/src/lib/reducedMotion";
  * Wispora adaptation: semantic tokens, Kubai Line icons and accessible actions.
  */
 import { CloseIcon } from "@/src/components/ui/icons";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { toastIcon } from "./toastIcons";
 import { cn } from "@/src/lib/cn";
 import { t } from "@/src/i18n/ui";
@@ -36,14 +36,8 @@ export function RareToastCard({
   onDismiss,
 }: RareToastCardProps) {
   useAppLanguage();
-  const [play, setPlay] = useState(false);
-  useLayoutEffect(() => {
-    if (prefersReducedMotion()) return;
-    const frame = requestAnimationFrame(() => setPlay(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
-  const { Icon, tone } = toastIcon(operation ?? (typeof title === "string" ? title : ""), type);
+  const { Icon, tone, name } = toastIcon(operation ?? (typeof title === "string" ? title : ""), type);
   useLayoutEffect(() => {
     const item = cardRef.current?.closest<HTMLElement>("[data-sonner-toast]");
     if (!item) return;
@@ -82,7 +76,7 @@ export function RareToastCard({
       className={cn("toast-message", shortcut === "undo" && "has-undo")}
       data-toast-id={id}
       data-tone={type}
-      role={type === "danger" ? "alert" : "group"}
+      role={tone === "danger" ? "alert" : "group"}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       tabIndex={-1}
@@ -95,7 +89,7 @@ export function RareToastCard({
       <div ref={cardRef} className="toast-card">
         <div className="toast-body">
           <span className={cn("toast-icon", "toast-icon-" + tone)}>
-            <Icon trigger="none" hover={play} size={18} focusable="false" aria-hidden="true" />
+            <NoticeIcon key={name} icon={Icon} />
           </span>
           <div className="toast-content">
             <p className="toast-title" id={titleId}>

@@ -56,7 +56,7 @@ function supports(family: string, text: string) {
     return sample.some((n, i) => n !== fallback[i]);
   });
 }
-function fontIdentity(name: string, language: Language) {
+export function fontIdentity(name: string, language: Language) {
   const simple = (label: string) => label.normalize("NFKC").toLowerCase().replace(/[ _-]/g, "");
   const key = simple(name);
   const alias = recommendations[language].find((group) => group.some((item) => simple(item) === key));
@@ -114,7 +114,7 @@ export async function importFont(source: File | string, postscriptName?: string)
     if (face) document.fonts.delete(face);
   }
 }
-function useFontLoad(font?: ReaderFont) {
+export function useFontLoad(font?: ReaderFont) {
   const [result, setResult] = useState<{ id: string; loaded: boolean }>();
   useEffect(() => {
     setResult(undefined);

@@ -130,7 +130,7 @@ function CodeToolbar({ language, text, wrapped, toggle }: { language: string; te
       setCopySuccess((current) => current + 1);
     } catch {
       setCopySuccess(0);
-      showToast(t("复制代码失败"), { tone: "danger" });
+      showToast(t("复制代码失败"), { tone: "danger", description: t("请检查浏览器剪贴板权限后重试。") });
     }
   };
 

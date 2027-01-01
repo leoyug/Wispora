@@ -40,8 +40,8 @@ const ACTION_TOAST_DURATION = 7000;
 let nextToastId = 0;
 
 function toastDuration(options: ToastOptions) {
-  if (options.duration !== undefined) return options.duration;
   if (options.isLoading) return 0;
+  if (options.duration !== undefined) return options.duration;
   return options.action ? ACTION_TOAST_DURATION : DEFAULT_TOAST_DURATION;
 }
 
@@ -127,7 +127,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showUndoToast = useCallback((message: string, options: { subject?: string; onUndo: () => void | Promise<void> }) => {
     const title = <>{message}{options.subject ? <> <strong className="toast-undo-subject">“{options.subject}”</strong></> : null}</>;
-    return showToast(title, { operation: message, tone: "success", shortcut: "undo", action: { label: t("撤回"), onPress: options.onUndo } });
+    return showToast(title, { operation: message, tone: "success", shortcut: "undo", action: { label: t("撤回"), onPress: async () => {
+      try { await options.onUndo(); }
+      catch { showToast(t("撤回失败，请稍后重试"), { tone: "danger" }); }
+    } } });
   }, [showToast]);
 
   const updateToast = useCallback((id: number, title: ReactNode, options: ToastUpdateOptions = {}) => {
@@ -136,7 +139,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     const action = options.action === null ? undefined : options.action ?? current.action;
     const isLoading = options.isLoading ?? false;
-    publish({ ...current, ...options, id, title, action, isLoading,
+    publish({ ...current, ...options, id, title, action, isLoading, operation: options.operation,
+      shortcut: action ? options.shortcut ?? current.shortcut : undefined,
       description: options.description === null ? undefined : options.description ?? current.description,
       duration: toastDuration({ ...options, action, isLoading }), revision: current.revision + 1 });
   }, [publish]);

@@ -959,6 +959,10 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-reading-options[data-panel="font"] { translate:calc(-50% - clamp(0px, 50vw - 150px, 48px)) 0; }
 .wd-reading-options[data-panel="preset"] { translate:calc(-50% + clamp(0px, 50vw - 150px, 8px)) 0; }
 .wd-reading-options .popover-surface { position:relative; isolation:isolate; overflow:auto; max-height:calc(100dvh - 84px); scroll-padding:6px; border-radius:var(--radius-control); }
+/* Leave room for wrapped feedback below a long font list. */
+body:has(.toast-stack-item[data-visible="true"]) .wd-reading-options .popover-surface {
+  max-height:max(80px, calc(100dvh - 96px - min(38dvh, 240px)));
+}
 .wd-reading-options .button { justify-content:space-between; min-width:0; height:37px; padding:0 9px; gap:6px; font-size:var(--text-body); line-height:1.4; color:var(--color-content-primary); border-radius:calc(var(--radius-control) - 6px); corner-shape:var(--corner-shape-smooth); }
 .wd-reading-options .button[data-hovered]:not([aria-pressed="true"]) { background:transparent; }
 .wd-reader-tools > .button { transition:background-color 200ms var(--ease-smooth-out); }

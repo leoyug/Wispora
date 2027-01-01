@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { toastIcon } from "./toastIcons";
 
 it("resolves bilingual notifications including variable values", () => {
-  for (const [zh, en, name] of [
+  const examples = [
     ["操作失败，请重试", "Action failed. Try again.", "OctagonX"],
     ["链接已复制", "Link copied", "ClipboardCheck"],
     ["复制链接失败", "Could not copy link", "ClipboardX"],
@@ -109,11 +109,25 @@ it("resolves bilingual notifications including variable values", () => {
     ["已撤回批量添加", "Batch add undone", "RotateCcw"],
     ["撤回添加失败，请稍后重试", "Could not undo adding. Try again later.", "OctagonX"],
     ["撤回取消归档失败，请稍后重试", "Could not undo restoration. Try again later.", "OctagonX"],
-  ] as const) {
+  ] as const;
+  expect(examples).toHaveLength(82);
+  for (const [zh, en, name] of examples) {
+    const tone = toastIcon(zh, "neutral").tone;
+    expect(toastIcon(en, "neutral").tone, en).toBe(tone);
     expect(toastIcon(zh, "neutral").name, zh).toBe(name);
     expect(toastIcon(en, "neutral").name, en).toBe(name);
   }
   expect(toastIcon("Access to foo.test revoked", "danger").name).toBe("Info");
   expect(toastIcon("已移除 300 张图片，释放 5 GB", "success").name).toBe("Trash");
   expect(toastIcon("Unexpected error", "danger").name).toBe("OctagonX");
+});
+
+it("uses the current status and keeps operation icons neutral", () => {
+  expect(toastIcon("链接已复制", "loading").name).toBe("LoaderCircle");
+  expect(toastIcon("代码已复制", "success").tone).toBe("neutral");
+  expect(toastIcon("Starred", "success").tone).toBe("filled");
+  expect(toastIcon("Unstarred", "success").tone).toBe("neutral");
+  expect(toastIcon("已移除字体", "success").name).toBe("Trash");
+  expect(toastIcon("Font removed", "success").name).toBe("Trash");
+  expect(toastIcon("Items added: 4", "neutral").name).toBe("CircleCheck");
 });

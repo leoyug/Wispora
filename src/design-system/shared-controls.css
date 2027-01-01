@@ -3,7 +3,7 @@
    in native Chromium surfaces while retaining the original round fallback elsewhere. */
 @supports (corner-shape: superellipse(1.6)) {
   :where(*, *::before, *::after) { corner-shape: var(--corner-shape-smooth); }
-  :where(.sidebar-scrollbar, .sidebar-scrollbar-thumb, .quick-filters button, .cover-orb i, .floating-trigger, .switch-control, .switch-thumb, .radio-indicator, .empty-mark, .toast-message, .toast-action, .toast-close, .t-spinner-check-track, .t-spinner-check-arc, .t-spinner-check-fill, .t-spinner-check-mark) { corner-shape: round; }
+  :where(.sidebar-scrollbar, .sidebar-scrollbar-thumb, .quick-filters button, .cover-orb i, .floating-trigger, .switch-control, .switch-thumb, .radio-indicator, .empty-mark, .toast-message, .toast-action, .toast-close) { corner-shape: round; }
 }
 html { overflow-y: scroll; scrollbar-gutter: stable; }
 html, body, #root { min-height: 100%; margin: 0; }

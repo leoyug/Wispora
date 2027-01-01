@@ -26,6 +26,8 @@ it("rolls back a failed blob write and deduplicates renamed, disabled families a
       await readFile(`node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff2`),
     ], weight + ".woff2");
     const regular = await file(400);
+    await expect(importFont(new File(["bad"], "broken.ttf"))).rejects.toThrow();
+    await expect(importFont(new File(["invalid"], "broken.woff2"))).rejects.toThrow("format");
     const original = IDBObjectStore.prototype.add;
     const write = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementation(function (this: IDBObjectStore, ...args) {
       if (this.name === "files") throw new DOMException("Full", "QuotaExceededError");
@@ -40,6 +42,7 @@ it("rolls back a failed blob write and deduplicates renamed, disabled families a
     expect(await files.count()).toBe(0);
     expect(faces.size).toBe(0);
     await importFont(regular);
+    await expect(importFont(regular)).rejects.toMatchObject({ name: "ConstraintError" });
     const [font] = await fonts.toArray();
     await renameFont(font.id, "Custom");
     await setFontEnabled(font.id, false);

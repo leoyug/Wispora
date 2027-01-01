@@ -99,12 +99,19 @@ export function ReadingTools({
     const box = surface.current;
     if (!panel || !box) return;
     const root = document.documentElement;
-    const place = () =>
-      root.style.setProperty("--reader-notice-top", Math.ceil(box.getBoundingClientRect().bottom + 10) + "px");
+    // The opening scale affects client rects but does not trigger ResizeObserver.
+    const place = () => {
+      const panel = box.parentElement!;
+      const anchor = panel.offsetParent?.getBoundingClientRect().bottom;
+      const bottom = anchor === undefined ? box.getBoundingClientRect().bottom : anchor + panel.offsetHeight;
+      root.style.setProperty("--reader-notice-top", Math.ceil(bottom + 10) + "px");
+    };
+    window.addEventListener("resize", place);
     const observer = new ResizeObserver(place);
     observer.observe(box);
     place();
     return () => {
+      window.removeEventListener("resize", place);
       observer.disconnect();
       root.style.removeProperty("--reader-notice-top");
     };
