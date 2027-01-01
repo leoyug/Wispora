@@ -15,12 +15,14 @@ import { t } from "@/src/i18n/ui";
 import type { LibraryItem, UpdateSavedItemInput } from "@/src/domain/inspiration";
 export function DetailMore({
   item,
+  translationOptions,
   hasSnapshot,
   action,
   update,
   showSite,
 }: {
   item: LibraryItem;
+  translationOptions?: () => void;
   hasSnapshot: boolean;
   action: (key: string) => void;
   update: (input: UpdateSavedItemInput) => void;
@@ -38,6 +40,7 @@ export function DetailMore({
       trigger={<Button variant="ghost" size="icon" aria-label={t("更多")}><MoreIcon size={20} /></Button>}
       actions={[
         { id: "copy", label: t("复制链接"), icon: <CopyIcon size={18} />, onAction: () => action("copy") },
+        ...(translationOptions ? [{id:"translation",label:t("翻译选项"),icon:<FileIcon size={18} />,onAction:translationOptions}] : []),
         ...(hasSnapshot ? [{ id: "snapshot", label: t("查看快照"), icon: <FileIcon size={18} />, onAction: () => action("snapshot") }] : []),
         {
           id: "icon", label: t("图标底色"), icon: <ContrastIcon size={18} />,

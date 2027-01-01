@@ -1,6 +1,7 @@
+import { paragraphs, validParagraph } from "./paragraphs";
 import { parseDocument } from "htmlparser2";
 import type { Snapshot } from "@/src/domain/inspiration";
-import { splitArticle } from "./translation";
+import { languages, splitArticle } from "./translation";
 
 const repetition = /(.{1,16})\1{7,}/u;
 const skip = new Set(["pre", "code", "kbd", "samp", "var", "math", "svg", "script", "style", "template", "textarea", "noscript", "iframe", "video", "audio", "canvas"]);
@@ -66,9 +67,29 @@ export function readBatch(raw: string, count: number): string[] {
   return values.map(s => s.trim());
 }
 
+export function completedTranslation(snapshot: Snapshot) {
+  const current = snapshot.translation;
+  const cache = current?.parts.length === current?.total ? current : current?.previous;
+  return cache?.layoutLimit && (cache.version === undefined || Object.hasOwn(languages, cache.language)) && cache.total === cache.parts.length &&
+    (cache.version === undefined || cache.version === 2) && cache.source === current?.source ? cache : undefined;
+}
+
 export function translatedArticle(snapshot: Snapshot) {
-  const cache = snapshot.translation;
+  const cache = completedTranslation(snapshot);
   if (!cache?.layoutLimit || cache.parts.length !== cache.total) return;
+  if (cache.version === 2) {
+    if (!Number.isInteger(cache.layoutLimit) || cache.layoutLimit < 128 || cache.layoutLimit > 1200) return;
+    const plan = paragraphs(snapshot,cache.layoutLimit);
+    if (plan.batches.length !== cache.total) return;
+    try {
+      const values = plan.batches.flatMap((batch,i) => readBatch(cache.parts[i]!,batch.length)
+        .map((s,j) => {
+          if (!validParagraph(batch[j]!,s) && s !== batch[j]!.trim()) throw new Error("Invalid translation");
+          return s;
+        }));
+      return {...plan.render(values),retained:cache.retained ?? 0};
+    } catch { return; }
+  }
   const plan = planArticle(snapshot, cache.layoutLimit);
   if (plan.batches.length !== cache.total) return;
   let retained = 0;

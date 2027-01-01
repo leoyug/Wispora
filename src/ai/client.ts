@@ -66,16 +66,26 @@ export async function organizeDetail(itemId: string) {
   if (!item || item.aiStatus === "failed") throw new Error("Organization failed");
 }
 
+const approvalKey = "articleTranslationApproval";
+export async function translationPreference(settings: AiSettingsView) {
+  const value = (await browser.storage.local.get(approvalKey))[approvalKey] as {service:string; language:Language} | undefined;
+  return { language:value?.language, approved:!!value && value.service === await serviceKey(settings) };
+}
+
 export function translateArticle(settings: AiSettingsView, snapshot: Snapshot, language: Language,
-  signal: AbortSignal, progress: (done: number, total: number) => void) {
+  signal: AbortSignal, progress: (done: number, total: number) => void, restart = false) {
   validateEndpoint(settings);
   return withRequestedHostPermissions([endpointPermissionPattern(settings.endpoint)], async granted => {
     if (!granted) throw new Error("Permission denied");
     const request: TranslationRequest = { type: "ai:translate", itemId: snapshot.itemId, language,
       source: await sourceKey(snapshot), service: await serviceKey(settings) };
+    if (signal.aborted) return;
+    await browser.storage.local.set({[approvalKey]:{service:request.service,language}});
+    request.restart = restart;
     let previous = 0;
     while (!signal.aborted) {
       const { done, total } = await browser.runtime.sendMessage(request) as { done: number; total: number };
+      request.restart = false;
       if (!Number.isInteger(done) || done <= previous || !Number.isInteger(total) || done > total) throw new Error("Invalid progress");
       previous = done;
       progress(done, total);

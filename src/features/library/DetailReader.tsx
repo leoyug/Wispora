@@ -1,5 +1,4 @@
-import { translatedArticle } from "@/src/ai/articleLayout";
-import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { completedTranslation, translatedArticle } from "@/src/ai/articleLayout";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { LibraryItem } from "@/src/domain/inspiration";
@@ -14,22 +13,23 @@ type Snapshot = Awaited<ReturnType<typeof inspirationRepository.getSnapshot>>;
 export function DetailReader({
   item,
   snapshot,
-  translated, display, progress,
+  translated, progress,
   positions,
   open,
 }: {
   item: LibraryItem;
   snapshot: Snapshot | null | false;
   translated: boolean;
-  display: (show: boolean) => void;
   progress: string;
   positions: Map<string, number>;
   open: (img: HTMLImageElement) => void;
 }) {
   const prefs = useGeneralPreferences();
   const ref = useRef<HTMLDivElement>(null);
-  const translation = translated && snapshot ? snapshot.translation : undefined;
-  const key = item.id + ":" + (snapshot && snapshot.capturedAt) + (translation ? ":" + translation.language : "");
+  const translation = translated && snapshot ? completedTranslation(snapshot) : undefined;
+  const anchor = useRef<{source:string; index:number; offset:number} | null>(null);
+  const source = item.id + ":" + (snapshot && snapshot.capturedAt);
+  const key = source + (translation ? ":" + translation.language : "");
   useLayoutEffect(() => {
     const node = ref.current!;
     if (!snapshot) return;
@@ -40,14 +40,30 @@ export function DetailReader({
       img.setAttribute("aria-label", img.alt || t("放大图片"));
     });
     const top = positions.get(key) ?? 0;
-    node.scrollTop = top;
-    const observer = new ResizeObserver(() => {
-      if (node.scrollTop < top) node.scrollTop = top;
-    });
-    if (top && node.firstElementChild) observer.observe(node.firstElementChild);
+    const blocks = Array.from(node.querySelectorAll(".snapshot-content :is(p,h1,h2,h3,h4,h5,h6,pre,li,figure,table,blockquote)"));
+    const old = anchor.current;
+    const block = old?.source === source ? blocks[old.index] : undefined;
+    function remember() {
+      positions.set(key,node.scrollTop);
+      const edge = node.getBoundingClientRect().top;
+      // Walk from the last visible paragraph to avoid scanning the whole article on every scroll.
+      let index = Math.max(0, Math.min(anchor.current?.index ?? 0, blocks.length - 1));
+      while (index > 0 && blocks[index-1]!.getBoundingClientRect().bottom > edge + 16) index--;
+      while (index < blocks.length && blocks[index]!.getBoundingClientRect().bottom <= edge + 16) index++;
+      anchor.current = node.scrollTop && index < blocks.length ?
+        {source,index,offset:blocks[index]!.getBoundingClientRect().top-edge} : null;
+    }
+    const restore = () => {
+      if (block && old) node.scrollTop += block.getBoundingClientRect().top-node.getBoundingClientRect().top-old.offset;
+      else node.scrollTop = old ? 0 : top;
+      remember();
+    };
+    restore();
+    const observer = new ResizeObserver(restore);
+    if ((block || top) && node.firstElementChild) observer.observe(node.firstElementChild);
     const stop = () => observer.disconnect();
     const control = new AbortController();
-    node.addEventListener("scroll", () => positions.set(key, node.scrollTop), { signal: control.signal });
+    node.addEventListener("scroll", remember, { signal: control.signal });
     for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
       node.addEventListener(event, stop, { signal: control.signal });
     return () => {
@@ -78,10 +94,7 @@ export function DetailReader({
       <span className="sr-only" role="status">{translated && article ? t("AI 译文") : ""}</span>
       <div className="wd-preview-switch wd-reading-bar">
         <ReadingTools />
-        {progress ? <span className="wd-translation-progress" role="status">{progress}</span> :
-          article && <SegmentedControl label={t("阅读版本")} value={translated ? "translated" : "original"}
-            options={[{ id: "original", label: t("原文") }, { id: "translated", label: t("译文") }]}
-            onChange={v => display(v === "translated")} />}
+        {progress && <span className="wd-translation-progress" role="status">{progress}</span>}
       </div>
       <div className="wd-sheet" data-font={prefs.readerFont} data-size={prefs.readerSize}>
         <ScrollArea key={key} orientation="vertical" className="wd-reader-area" viewportProps={{

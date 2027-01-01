@@ -83,7 +83,19 @@ export interface SavedItem {
 }
 
 export interface Snapshot {
-  translation?: { layoutLimit?: number; source: string; service: string; language: string; parts: string[]; total: number };
+  translation?: {
+    version?: number;
+    previous?: Snapshot["translation"];
+    model?: string;
+    completedAt?: number;
+    retained?: number;
+    layoutLimit?: number;
+    source: string;
+    service: string;
+    language: string;
+    parts: string[];
+    total: number;
+  };
   id: string;
   itemId: string;
   capturedAt: number;

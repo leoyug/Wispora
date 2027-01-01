@@ -133,7 +133,7 @@ export class InspirationRepository {
     });
   }
 
-  async saveTranslation(snapshot: Snapshot, translation: NonNullable<Snapshot["translation"]>) {
+  async saveTranslation(snapshot: Snapshot, translation: Snapshot["translation"]) {
     await this.database.transaction("rw", this.database.snapshots, this.database.savedItems, async () => {
       const current = await this.database.snapshots.get(snapshot.id);
       const item = await this.database.savedItems.get(snapshot.itemId);

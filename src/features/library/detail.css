@@ -873,6 +873,7 @@ html[data-theme="dark"] .wd-web :is(.wd-shot, .wd-photo) {
 .wd-updates a { padding: 9px 10px; border-radius: var(--radius-panel); color: var(--color-content-primary); text-decoration: none; }
 .wd-updates a:is(:hover, :focus-visible, :active) { background: var(--color-background-ghost-hover); text-decoration: none; }
 
+.wd-panel .wd-translate[aria-pressed="true"] { color: var(--color-action-primary); }
 .wd-assistant {
   display: grid;
   width: min(284px, calc(100vw - 32px));

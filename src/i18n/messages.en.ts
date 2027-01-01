@@ -1,6 +1,11 @@
 /** English interface copy. Keys are the established Chinese UI strings. */
 export const enUS: Record<string, string> = {
-  "AI 译文 · {count} 处保留原文": "AI translation · Original text kept in {count} places",
+  "翻译选项": "Translation options",
+  "重新翻译": "Translate again",
+  "删除译文": "Delete translation",
+  "已删除译文": "Translation deleted",
+  "删除译文失败": "Could not delete translation",
+  "AI 译文 · {count} 处保留原文": "AI translation · Untranslated passages: {count}",
   "仅发送标题和正文文字，保留图片与代码。服务商可能收费。": "Only the title and article text are sent. Images and code stay in place. Provider fees may apply.",
   "翻译为": "Translate to",
   "阅读版本": "Reading version",

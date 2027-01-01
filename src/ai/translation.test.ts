@@ -86,3 +86,21 @@ it("drops a response after permission is revoked during a request", async () => 
   await expect(translateNext(request)).rejects.toThrow();
   expect((await repo.getSnapshot(request.itemId))?.translation?.parts).toEqual([]);
 });
+
+it("retries only the invalid entry and leaves a usable translation after failed replacement", async () => {
+  const { fetcher, request } = await setup();
+  fetcher.mockResolvedValueOnce(response('["題","wrong 42"]'))
+    .mockResolvedValueOnce(response('["first"]')).mockResolvedValueOnce(response('["second"]'));
+  await translateNext(request);
+  const retry = JSON.parse(fetcher.mock.calls[1]![1].body);
+  expect(JSON.parse(retry.messages.at(-1).content)).toEqual(["A".repeat(1100)]);
+  await translateNext(request);
+  const old = (await repo.getSnapshot(request.itemId))!;
+  fetcher.mockRejectedValueOnce(new Error("offline"));
+  await expect(translateNext({...request,restart:true})).rejects.toThrow("offline");
+  const saved = (await repo.getSnapshot(request.itemId))!;
+  expect(saved.translation?.previous).toEqual(old.translation);
+  await expect(repo.saveTranslation(old,undefined)).rejects.toThrow();
+  await repo.saveTranslation(saved,undefined);
+  expect((await repo.getSnapshot(request.itemId))?.translation).toBeUndefined();
+});

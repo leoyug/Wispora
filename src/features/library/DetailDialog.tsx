@@ -33,6 +33,8 @@ import { Field } from "@/src/components/ui/Field";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { Dialog, Modal, ModalOverlay } from "@/src/components/ui/Modal";
 import { inspirationRepository as repo } from "@/src/db/repository";
+import { sourceKey } from "@/src/ai/translation";
+import { completedTranslation, translatedArticle } from "@/src/ai/articleLayout";
 import { DetailAssistant } from "./DetailAssistant";
 import type { LibraryItem, SavedItemKind, UpdateSavedItemInput } from "@/src/domain/inspiration";
 import { onOriginalLink, useGeneralPreferences } from "@/src/lib/generalPreferences";
@@ -274,7 +276,11 @@ function Detail({
   const item = saved.title !== undefined || saved.description !== undefined ? { ...record, ...saved } : record;
   const snapshot = useLiveQuery(async () => {
     try {
-      return (await repo.getSnapshot(item.id)) ?? false;
+      const saved = await repo.getSnapshot(item.id);
+      if (!saved) return false;
+      if (saved.translation && (saved.translation.source !== await sourceKey(saved) ||
+          (completedTranslation(saved) && !translatedArticle(saved)))) return {...saved, translation:undefined};
+      return saved;
     } catch {
       return null;
     }
@@ -290,11 +296,12 @@ function Detail({
   const [pending, preview] = useState<{ file: File; source: CoverChoice } | null>(null);
   const [confirm, ask] = useState<SavedItemKind | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
+  const translationOptions = useRef<() => void>(null);
   const [translation, displayTranslation] = useState<number>();
   const [translationProgress, setTranslationProgress] = useState("");
   const display = (show: boolean) => displayTranslation(show && snapshot ? snapshot.capturedAt : undefined);
   const translated = !!snapshot && item.kind === "article" && snapshot.capturedAt === translation &&
-    !!snapshot.translation?.layoutLimit && snapshot.translation.total === snapshot.translation.parts.length;
+    !!completedTranslation(snapshot);
   const [failed, fail] = useState(false);
   const [edit, setEdit] = useState<"title" | "description" | null>(initialEditing ? "title" : null);
   const [draft, write] = useState(item.title);
@@ -805,7 +812,7 @@ function Detail({
           </div>
         )}
         {sheet ? (
-          <DetailReader display={display} progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} open={show} />
+          <DetailReader progress={translationProgress} translated={translated} item={item} snapshot={snapshot} positions={positions} open={show} />
         ) : follow ? (
           <div className="wd-profile">
             <div className="wd-banner">
@@ -866,7 +873,7 @@ function Detail({
       {small && expanded && <div className="wd-shield" onClick={background} />}
       <aside hidden={!expanded} ref={panel} inert={blocked} className="wd-panel">
         <header>
-          <DetailAssistant key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
+          <DetailAssistant optionsRef={translationOptions} key={item.kind} item={item} snapshot={snapshot || undefined} translated={translated}
             display={display} progress={translationProgress} setProgress={setTranslationProgress} />
           <Tooltip content={favoriteLabel}>
             <Button className="wd-star" variant="ghost" size="icon" aria-label={favoriteLabel}
@@ -883,7 +890,7 @@ function Detail({
           <div className="wd-domain">
             <SiteIcon item={item} />
             <span>{item.siteHost}</span>
-            <DetailMore
+            <DetailMore translationOptions={article ? () => translationOptions.current?.() : undefined}
               item={item}
               hasSnapshot={!article && !!snapshot && !!snapshot.cleanHtml && !reading}
               action={more}
