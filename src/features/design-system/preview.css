@@ -164,6 +164,10 @@
 .brand-icon-sizes img { display: block; }
 .brand-icon-sizes figcaption { color: var(--color-content-tertiary); font-family: var(--font-metadata); font-size: var(--text-label); }
 .component-stack { display: grid; gap: 18px; }
+.component-stack > .tabs { container-type: inline-size; }
+@container (max-width: 320px) {
+  .component-stack .tabs[data-variant="pill"] .tabs-tab { padding-inline: 8px; }
+}
 .component-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sidebar-component-preview { width: min(100%, 260px); display: grid; gap: 12px; padding: 12px; border-radius: var(--radius-window); background: var(--color-background-surface); box-shadow: var(--shadow-surface-border); }
 .search-trigger-preview .sidebar-search { width: min(216px, 100%); }

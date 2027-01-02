@@ -42,12 +42,26 @@ export function RareToastCard({
     const item = cardRef.current?.closest<HTMLElement>("[data-sonner-toast]");
     if (!item) return;
     const card = cardRef.current!;
+    const content = card.querySelector<HTMLElement>(".toast-content");
     const measure = () => {
-      if (item.dataset.front === "true")
-        item.parentElement?.style.setProperty("--toast-front-width", card.offsetWidth + "px");
+      if (content) content.toggleAttribute("data-scrollable", content.scrollHeight > content.clientHeight);
+      const stack = item.parentElement;
+      if (!stack) return;
+      if (item.dataset.front === "true") {
+        stack.style.setProperty("--toast-front-width", card.offsetWidth + "px");
+        stack.style.setProperty("--toast-front-height", card.offsetHeight + "px");
+      }
+      // Sonner caches initial heights. Wrapping can change them without a new toast.
+      if (item.dataset.expanded !== "true") return;
+      let height = 0;
+      for (const row of stack.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"]:not([data-removed="true"])')) {
+        row.style.setProperty("--toast-preceding-height", height + "px");
+        height += row.querySelector<HTMLElement>(".toast-message")?.offsetHeight ?? 0;
+      }
     };
     const size = new ResizeObserver(measure);
     size.observe(card);
+    if (content) size.observe(content);
     const sync = () => {
       measure();
       const hidden =

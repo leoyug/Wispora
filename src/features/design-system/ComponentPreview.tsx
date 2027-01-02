@@ -60,8 +60,8 @@ export function ComponentPreview() {
     <Tabs variant="pill" aria-label={t("标签页示例")}>
       <TabList>
         <Tab id="primitive">{t("基础变量")}</Tab>
-        <Tab id="semantic">{t("语义角色")}</Tab>
-        <Tab id="disabled" isDisabled>{t("禁用选项")}</Tab>
+        <Tab id="semantic">{t("语义变量")}</Tab>
+        <Tab id="disabled" isDisabled>{t("停用状态")}</Tab>
       </TabList>
       <TabPanel id="primitive">{t("浅色和深色主题共用的基础值。")}</TabPanel>
       <TabPanel id="semantic">{t("按界面用途选择的变量。")}</TabPanel>

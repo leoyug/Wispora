@@ -30,6 +30,12 @@ function FontRow({ font, onRemoved }: { font: ReaderFont; onRemoved: () => void 
   const title = displayFontName(font);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(title);
+  const actions = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasEditing.current && !edit) actions.current?.focus();
+    wasEditing.current = edit;
+  }, [edit]);
   const { family, failed } = useFontLoad(font);
   const enabled = font.enabled !== false;
   const prefs = useGeneralPreferences();
@@ -55,7 +61,7 @@ function FontRow({ font, onRemoved }: { font: ReaderFont; onRemoved: () => void 
               event.preventDefault();
               setEdit(false);
             }
-            if (event.key === "Enter" && !event.nativeEvent.isComposing && name.trim())
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing && name.trim())
               void renameFont(font.id, name)
                 .then(() => setEdit(false))
                 .catch(fail);
@@ -98,7 +104,7 @@ function FontRow({ font, onRemoved }: { font: ReaderFont; onRemoved: () => void 
               }).catch(fail)}
             />
             <Menu>
-              <Button size="icon" variant="ghost" aria-label={title + " · " + t("更多操作")}>
+              <Button ref={actions} size="icon" variant="ghost" aria-label={title + " · " + t("更多操作")}>
                 <MoreIcon size={16} />
               </Button>
               <MenuContent aria-label={title}>
@@ -135,6 +141,14 @@ export function ReaderFonts() {
   const [local, list] = useState<string[]>([]);
   const { showToast } = useToast();
   const section = useRef<HTMLElement>(null);
+  const [removed, setRemoved] = useState<{ id: string; index: number }>();
+  useLayoutEffect(() => {
+    // Wait for the live query to remove the row before choosing its successor.
+    if (!removed || fonts.some((font) => font.id === removed.id)) return;
+    const actions = section.current?.querySelectorAll<HTMLButtonElement>(".reading-font-controls button[aria-haspopup]");
+    (actions?.[Math.min(removed.index, actions.length - 1)] ?? trigger.current)?.focus();
+    setRemoved(undefined);
+  }, [fonts, removed]);
   const [queryText, search] = useState("");
   const [known] = useState(() => [...installedFonts("zh"), ...installedFonts("en")]);
   const identities = new Set(fonts.map((font) => font.identity));
@@ -269,12 +283,7 @@ export function ReaderFonts() {
             onExpandedChange={expand}
           >
             {fonts.map((font, index) => (
-              <FontRow key={font.id} font={font} onRemoved={() => {
-                requestAnimationFrame(() => {
-                  const actions = section.current?.querySelectorAll<HTMLButtonElement>(".reading-font-controls button[aria-haspopup]");
-                  (actions?.[Math.min(index, actions.length - 1)] ?? trigger.current)?.focus();
-                });
-              }} />
+              <FontRow key={font.id} font={font} onRemoved={() => setRemoved({ id: font.id, index })} />
             ))}
           </SettingsDisclosure>
         )}
