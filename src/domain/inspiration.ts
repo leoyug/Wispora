@@ -42,6 +42,7 @@ export interface CoverData {
   width?: number;
   height?: number;
   isUserSelected?: boolean;
+  websiteSource?: "default" | "screenshot";
   source?: "default" | "og" | "screenshot" | "upload";
   ogImage?: string;
 }
@@ -82,6 +83,21 @@ export interface SavedItem {
 }
 
 export interface Snapshot {
+  translation?: {
+    version?: number;
+    previous?: Snapshot["translation"];
+    model?: string;
+    completedAt?: number;
+    retained?: number;
+    layoutLimit?: number;
+    source: string;
+    service: string;
+    language: string;
+    parts: string[];
+    // Completed batches beyond the contiguous prefix. Older caches have only parts.
+    pending?: Record<number, string>;
+    total: number;
+  };
   id: string;
   itemId: string;
   capturedAt: number;
@@ -89,6 +105,7 @@ export interface Snapshot {
   baseUrl?: string;
   title: string;
   byline?: string;
+  authors?: {name:string;url?:string}[];
   excerpt?: string;
   cleanText: string;
   cleanHtml: string;

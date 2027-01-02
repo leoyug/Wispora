@@ -43,7 +43,7 @@ export function DigestItemDetail({ id, close, settingsHost }: { id: string; clos
           await navigator.clipboard.writeText(url);
           showToast(t("链接已复制"), { tone: "success" });
         } catch {
-          showToast(t("复制链接失败"), { tone: "danger" });
+          showToast(t("复制链接失败"), { tone: "danger", description: t("请检查浏览器剪贴板权限后重试。") });
         }
       }}
       onUpdate={async input => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultPreferences, permits, sample, validatePreferences, type Preferences } from "./preferences";
+import { defaultPreferences, organizationScope, permits, sample, validatePreferences, type Preferences } from "./preferences";
 import { aiProviderPresets, aiRequestOptions } from "./presets";
 import { OpenAiCompatibleProvider } from "./openAiCompatibleProvider";
 import { validateEndpoint } from "./config";
@@ -18,6 +18,13 @@ function mock(tags = ["React", "UI", "Grid"]) {
 }
 
 describe("AI organization settings", () => {
+  it("only offers fields that AI can actually update", () => {
+    const item = { description: "Edited", descriptionSource: "user" as const, tagsEditedAt: 1 };
+    expect(organizationScope(defaultPreferences, item)).toEqual({ description: false, tags: false });
+    expect(organizationScope(defaultPreferences, { description: "Page" })).toEqual({ description: false, tags: true });
+    expect(organizationScope({ ...defaultPreferences, tags: false }, { description: "" }))
+      .toEqual({ description: true, tags: false });
+  });
   it.each(["ollama", "claude", "glm", "siliconflow", "minimax", "doubao"] as const)("uses the %s preset for real analysis payloads", async (id) => {
     const body = mock();
     await provider({}, id).analyze(sample);

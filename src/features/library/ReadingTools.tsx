@@ -1,25 +1,138 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { Button } from "@/src/components/ui/Button";
-import { RefreshIcon } from "@/src/components/ui/icons";
+import { CheckIcon, RefreshIcon } from "@/src/components/ui/icons";
 import { useToast } from "@/src/components/ui/Toast";
-import { choices, defaults, saveGeneral, useGeneralPreferences, type GeneralPreferences } from "@/src/lib/generalPreferences";
+import { saveGeneral, useGeneralPreferences } from "@/src/lib/generalPreferences";
+import { initialReader, presets, readerLayout, readerSelection, type Language, type ReaderChoice } from "@/src/lib/readerPreferences";
+import { useFontFamily, type ReaderFont } from "@/src/lib/readerFonts";
+import { SlidingHighlight } from "@/src/components/ui/SlidingHighlight";
 import { t } from "@/src/i18n/ui";
 
-type Panel = "readerFont" | "readerSize";
-const sizes = Object.keys(choices.readerSize) as GeneralPreferences["readerSize"][];
-const fonts = Object.keys(choices.readerFont) as GeneralPreferences["readerFont"][];
+type Panel = "font" | "preset";
 
-export function ReadingTools() {
+// Keep one surface while switching panels. Only a full dismissal runs the exit.
+function ReadingPanel({ panel, id, reduced, children }: {
+  panel: Panel;
+  id: string;
+  reduced: boolean;
+  children: React.ReactNode;
+}) {
+  const present = useIsPresent();
+  const hidden = { opacity: 0, y: -4, scale: 0.98 };
+  return (
+    <motion.div
+      className="wd-reading-options"
+      id={id}
+      data-panel={panel}
+      inert={!present}
+      initial={reduced ? false : hidden}
+      animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: reduced ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] } }}
+      exit={{ ...hidden, transition: { duration: reduced ? 0 : 0.12, ease: "easeIn" } }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function FontLabel({ font }: { font: ReaderFont }) {
+  const family = useFontFamily(font);
+  return <span style={{ fontFamily: family }}>{font.name}</span>;
+}
+
+export function ReadingTools({
+  language,
+  fonts,
+  missing,
+  activeId,
+}: {
+  activeId: string;
+  language: Language;
+  fonts: ReaderFont[];
+  missing: boolean;
+}) {
   const prefs = useGeneralPreferences();
   const { showToast } = useToast();
+  const systemReduced = useReducedMotion();
+  const reduced = prefs.motion === "reduce" || !!systemReduced;
   const [panel, setPanel] = useState<Panel>();
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
-  const size = sizes.indexOf(prefs.readerSize);
-  function apply(next: Partial<Pick<GeneralPreferences, Panel>>) {
-    void saveGeneral({ ...prefs, ...next }).catch(() => showToast(t("保存失败，请稍后重试。"), { tone: "danger" }));
+  const surface = useRef<HTMLDivElement>(null);
+  const previous = useRef<{ height: number; panel: Panel; content: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const box = surface.current;
+    const content = box?.querySelector<HTMLElement>(".reading-list");
+    if (!box || !panel || !content) {
+      previous.current = null;
+      return;
+    }
+    const old = previous.current;
+    const height = box.offsetHeight;
+    previous.current = { height, panel, content: content.cloneNode(true) as HTMLElement };
+    if (
+      !old ||
+      old.panel === panel ||
+      reduced
+    )
+      return;
+    const ghost = old.content;
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.classList.add("reading-list-out");
+    box.append(ghost);
+    const resize = box.animate([{ height: old.height + "px" }, { height: height + "px" }], {
+      duration: 210,
+      easing: "cubic-bezier(.2,0,0,1)",
+    });
+    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: "forwards" });
+    const enter = content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 70, fill: "backwards" });
+    fade.onfinish = () => ghost.remove();
+    return () => {
+      ghost.remove();
+      resize.cancel();
+      fade.cancel();
+      enter.cancel();
+    };
+  }, [panel, reduced]);
+  useLayoutEffect(() => {
+    const box = surface.current;
+    if (!panel || !box) return;
+    const root = document.documentElement;
+    // The opening scale affects client rects but does not trigger ResizeObserver.
+    const place = () => {
+      const panel = box.parentElement!;
+      const anchor = panel.offsetParent?.getBoundingClientRect().bottom;
+      const bottom = anchor === undefined ? box.getBoundingClientRect().bottom : anchor + panel.offsetHeight;
+      root.style.setProperty("--reader-notice-top", Math.ceil(bottom + 10) + "px");
+    };
+    window.addEventListener("resize", place);
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    place();
+    return () => {
+      window.removeEventListener("resize", place);
+      observer.disconnect();
+      root.style.removeProperty("--reader-notice-top");
+    };
+  }, [panel]);
+  const choice = prefs.reading[language];
+  const { canReset } = readerLayout(choice, prefs.readerSize);
+  function apply(next: Partial<ReaderChoice>) {
+    if (Object.entries(next).every(([key, value]) => choice[key as keyof ReaderChoice] === value)) return;
+    void saveGeneral({ ...prefs, reading: { ...prefs.reading, [language]: { ...choice, ...next } } }).catch(() =>
+      showToast(t("保存失败，请稍后重试。"), { tone: "danger" }),
+    );
   }
-
+  const selected = panel === "font" ? activeId : readerSelection(choice, language).preset;
+  function focusOption() {
+    const list = root.current?.querySelector(".reading-list:not(.reading-list-out)");
+    (list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? list?.querySelector("button"))?.focus();
+  }
+  const options =
+    panel === "font"
+      ? [{ id: "system", name: t("系统字体") }, ...fonts]
+      : presets.map((id) => ({ id, name: t(id) }));
   useEffect(() => {
     if (!panel) return;
     const dismiss = (event: PointerEvent) => {
@@ -28,6 +141,7 @@ export function ReadingTools() {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      event.stopPropagation();
       root.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
       setPanel(undefined);
     };
@@ -40,40 +154,118 @@ export function ReadingTools() {
   }, [panel]);
 
   function trigger(key: Panel, title: string, label: string) {
-    return <Button variant="ghost" size="sm" aria-label={label} aria-expanded={panel === key}
-      aria-controls={panel === key ? id : undefined}
-      onHoverStart={() => setPanel(key)}
-      onPress={event => {
-        if (panel === key && event.pointerType === "touch") { setPanel(undefined); return; }
-        setPanel(key);
-        if (event.pointerType === "keyboard") requestAnimationFrame(() =>
-          root.current?.querySelector<HTMLElement>(".wd-reading-options :is([aria-pressed=true], input)")?.focus());
-      }}>{title}</Button>;
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        id={id + key}
+        aria-label={label}
+        aria-expanded={panel === key}
+        aria-controls={panel === key ? id : undefined}
+        onHoverStart={() => setPanel(key)}
+        onPress={(event) => {
+          if (panel === key && event.pointerType === "touch") {
+            setPanel(undefined);
+            return;
+          }
+          setPanel(key);
+          if (event.pointerType === "keyboard")
+            requestAnimationFrame(focusOption);
+        }}
+      >
+        {title}
+      </Button>
+    );
   }
 
-  return <div className="wd-preview-switch wd-reader-tools" role="group" aria-label={t("阅读设置")} ref={root}
-    onPointerLeave={event => {
-      if (event.pointerType === "mouse" && !event.buttons && !root.current?.querySelector(":focus-visible")) setPanel(undefined);
-    }}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPanel(undefined); }}>
-    {trigger("readerFont", t("字体", "reader"), t("阅读字体"))}
-    {trigger("readerSize", t("字号"), t("阅读字号"))}
-    <Button variant="ghost" size="icon" aria-label={t("重置排版")} onHoverStart={() => setPanel(undefined)}
-      onPress={() => { setPanel(undefined); apply({ readerFont: defaults.readerFont, readerSize: defaults.readerSize }); }}>
-      <RefreshIcon size={16} aria-hidden="true" focusable="false" />
-    </Button>
-    {panel && <div className="wd-reading-options" id={id}>
-      <div className="popover-surface">
-        {panel === "readerFont" ? fonts.map(font =>
-          <Button key={font} variant="ghost" size="sm" aria-pressed={prefs.readerFont === font}
-            onPress={() => apply({ readerFont: font })}>{t(choices.readerFont[font])}</Button>
-        ) : <label>
-          <span>{t("字号")}</span><span>{choices.readerSize[prefs.readerSize]}</span>
-          <input type="range" aria-label={t("阅读字号")} aria-valuetext={choices.readerSize[prefs.readerSize]}
-            min={0} max={sizes.length - 1} step={1} value={size}
-            onChange={event => apply({ readerSize: sizes[event.currentTarget.valueAsNumber] })} />
-        </label>}
-      </div>
-    </div>}
-  </div>;
+  return (
+    <div
+      className="wd-reader-tools"
+      role="group"
+      aria-label={t("阅读设置")}
+      ref={root}
+      onKeyDown={(event) => {
+        if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const horizontal = ["ArrowLeft", "ArrowRight"].includes(event.key);
+        const items = Array.from(
+          root.current!.querySelectorAll<HTMLButtonElement>(
+            horizontal ? ":scope > button:not(:disabled)" : ".wd-reading-options:not([inert]) .reading-list:not(.reading-list-out) button",
+          ),
+        );
+        if (!items.length) {
+          const trigger = document.activeElement;
+          if (trigger?.hasAttribute("aria-expanded")) {
+            setPanel(trigger.id === id + "font" ? "font" : "preset");
+            requestAnimationFrame(focusOption);
+          }
+          return;
+        }
+        const focused = document.activeElement as HTMLButtonElement;
+        const origin = horizontal && focused.closest(".reading-list")
+          ? root.current!.querySelector<HTMLButtonElement>('[aria-expanded="true"]')
+          : focused;
+        const i = origin ? items.indexOf(origin) : -1;
+        const step = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
+        const next = i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length;
+        items[next]?.focus();
+        if (horizontal) setPanel(next === 0 ? "font" : next === 1 ? "preset" : undefined);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !event.buttons && !root.current?.querySelector(":focus-visible"))
+          setPanel(undefined);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPanel(undefined);
+      }}
+    >
+      {panel && <SlidingHighlight selector="button[aria-expanded]" selectedId={id + panel} />}
+      {trigger("font", t("字体", "reader"), t("阅读字体"))}
+      {trigger("preset", t("预设"), t("预设"))}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("重置排版")}
+        isDisabled={!canReset}
+        onHoverStart={() => setPanel(undefined)}
+        onPress={() => {
+          setPanel(undefined);
+          if (root.current?.querySelector(":focus-visible")) document.getElementById(id + "font")?.focus();
+          apply({ ...initialReader, resetSize: true });
+        }}
+      >
+        <RefreshIcon trigger="none" size={16} aria-hidden="true" focusable="false" />
+      </Button>
+      <AnimatePresence>
+        {panel && (
+          <ReadingPanel key="reading" panel={panel} id={id} reduced={reduced}>
+            <div className="popover-surface" ref={surface}>
+              <div className="reading-list">
+                <SlidingHighlight selector=".button" />
+                {options.map((option) => {
+                  const { id, name } = option;
+                  return (
+                    <Button
+                      key={id}
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={selected === id}
+                      onPress={() =>
+                        apply(panel === "font" ? { font: id } : { font: "auto", preset: id as ReaderChoice["preset"], resetSize: true })
+                      }
+                    >
+                      {"family" in option ? <FontLabel font={option} /> : <span>{name}</span>}
+                      {selected === id && <CheckIcon trigger="none" size={15} aria-hidden="true" focusable="false" />}
+                    </Button>
+                  );
+                })}
+                {panel === "font" && missing && <span role="status">{t("字体不可用，已使用系统字体")}</span>}
+              </div>
+            </div>
+          </ReadingPanel>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }

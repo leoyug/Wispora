@@ -1,7 +1,11 @@
+import CircleCheck from "kubai-icons-react/line/icons/circle-check";
+import LoaderCircle from "kubai-icons-react/line/icons/loader-circle";
+import OctagonX from "kubai-icons-react/line/icons/octagon-x";
+import { NoticeIcon } from "@/src/components/ui/NoticeIcon";
 import { Badge } from "@/src/components/ui/Badge";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { FileIcon, GlobeIcon, UserCheckIcon, RefreshIcon } from "@/src/components/ui/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import { Field } from "@/src/components/ui/Field";
 import { CloseButton, NativeButton } from "@/src/components/ui/Button";
@@ -55,6 +59,16 @@ export function CapturePanel({ page, initial, onClose }: CapturePanelProps) {
   const availableTags = initial?.tags ?? [];
   const [state, setState] = useState<SubmitState>("ready");
   const [result, setResult] = useState<CaptureResponse>();
+  const footer = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (state !== "success" && state !== "error") return;
+    const panel = footer.current?.closest(".capture-panel");
+    if (!panel) return;
+    // Saving replaces or disables the submit button. Respect focus moved elsewhere.
+    if (document.activeElement !== document.body) return;
+    const retry = panel.querySelector<HTMLButtonElement>(".capture-error button");
+    (retry ?? footer.current?.querySelector<HTMLButtonElement>("button:last-child"))?.focus();
+  }, [state, result]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -167,14 +181,9 @@ export function CapturePanel({ page, initial, onClose }: CapturePanelProps) {
       </section>
 
       {state === "saving" || state === "success" ? (
-        <section className="capture-result" aria-live="polite" aria-busy={state === "saving"}>
-          <div className="capture-result-icon">
-            <span className="t-spinner-check" data-state={state === "success" ? "done" : "spinning"} aria-hidden="true">
-              <span className="t-spinner-check-track" />
-              <span className="t-spinner-check-arc" />
-              <span className="t-spinner-check-fill" />
-              <span className="t-spinner-check-mark"><svg viewBox="0 0 24 24"><path d="M6.7 12.2L10.5 16L17.6 8.5" pathLength="1" /></svg></span>
-            </span>
+        <section className="capture-result" role="status" aria-atomic="true">
+          <div className="capture-result-icon" data-saved={state === "success" && !retrying}>
+            <NoticeIcon key={retrying ? "retry" : state} icon={state === "success" && !retrying ? CircleCheck : LoaderCircle} size={34} />
           </div>
           <div><strong>{resultTitle}</strong><p>{resultDescription}</p></div>
         </section>
@@ -186,11 +195,11 @@ export function CapturePanel({ page, initial, onClose }: CapturePanelProps) {
           <TagInput closeOnSelect label={t("标签（可选）")} tags={selectedTags} options={availableTags} key={kind} onChange={tags => setDrafts(prev => ({ ...prev, [kind]: { ...prev[kind], tags } }))} placement="bottom" />
           {kind === "website" && <FormCheckbox label={t("同时保存网页长截图")} isSelected={fullPage} onChange={setFullPage}
             description={fullPage ? t("页面将自动滚动，完成前请留在此标签页。按 Esc 可停止截图。") : undefined} />}
-          {state === "error" ? <div className="capture-error" role="alert"><p>{statusText}</p>{result && !result.ok && result.itemId ? <NativeButton type="button" size="sm" onClick={() => void retry()}><RefreshIcon size={18} aria-hidden="true" />{t("重试采集")}</NativeButton> : null}</div> : null}
+          {state === "error" ? <div className="capture-error" role="alert"><NoticeIcon icon={OctagonX} /><p>{statusText}</p>{result && !result.ok && result.itemId ? <NativeButton type="button" size="sm" onClick={() => void retry()}><RefreshIcon size={18} aria-hidden="true" />{t("重试采集")}</NativeButton> : null}</div> : null}
         </>
       )}
 
-      <footer className="capture-footer">
+      <footer ref={footer} className="capture-footer">
         {result?.ok && canRetry ? <>
           <NativeButton type="button" variant="secondary" raisedVariant="raisedSecondary" disabled={retrying} onClick={() => void openDashboard(result.itemId)}>{t("查看收藏项")}</NativeButton>
           <NativeButton type="button" variant="primary" disabled={retrying} onClick={() => void retryShot()}>{retrying ? t("正在重新截图…") : t("重新截图")}</NativeButton>

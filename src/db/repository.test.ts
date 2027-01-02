@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { joinedImportTarget, reconcileImport } from "@/src/features/import/importSavedUrls";
+import { prefersShot, websiteImage, websiteSource } from "@/src/domain/websiteCover";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SavedItem } from "@/src/domain/inspiration";
@@ -36,6 +37,35 @@ afterEach(async () => {
 });
 
 describe("InspirationRepository", () => {
+  it("uses cleaned titles only for articles and keeps manual names on recapture", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const capture = createCapture({title: "Guide | Example", articleTitle: "Guide"});
+    for (const kind of ["website", "article"] as const) {
+      const {item} = await repo.createSavedItem({kind, url: capture.url});
+      await repo.completeCapture(item.id, capture, "manual-url");
+      const title = kind === "article" ? "Guide" : "Guide | Example";
+      expect((await repo.getSavedItem(item.id))?.title).toBe(title);
+      expect((await repo.getSnapshot(item.id))?.title).toBe(title);
+      await db.savedItems.update(item.id, {title: "My title"});
+      await repo.completeCapture(item.id, capture, "active-tab", true);
+      expect((await repo.getSavedItem(item.id))?.title).toBe("My title");
+    }
+    db.close();
+  });
+
+  it("keeps the readable snapshot and cover on a structurally degraded refresh",async()=>{
+    const db=createDatabase();
+    const repo=new InspirationRepository(db);
+    const capture=createCapture({cleanHtml:'<article><p>Readable article text</p><pre>  test()</pre></article>',ogImage:"https://example.com/original.png",authors:[{name:"Ada"}]});
+    const {item}=await repo.createSavedItem({kind:"article",url:capture.url,description:"My note"});
+    await repo.completeCapture(item.id,capture);
+    const previous=await repo.getSnapshot(item.id);
+    await repo.completeCapture(item.id,createCapture({title:"Subscribe",ogImage:"https://example.com/avatar.png"}));
+    expect(await repo.getSnapshot(item.id)).toEqual(previous);
+    expect(await repo.getSavedItem(item.id)).toMatchObject({title:capture.title,description:"My note",cover:{image:capture.ogImage}});
+    db.close();
+  });
   it("prefills only the matching URL and keeps edits separate across capture kinds", async () => {
     const db = createDatabase();
     const repo = new InspirationRepository(db);
@@ -55,6 +85,32 @@ describe("InspirationRepository", () => {
     expect(await repo.getSavedItem(article.item.id)).toMatchObject({ title: "Custom", description: "", tagIds: [] });
     expect((await repo.captureContext(url)).matches.find(row => row.kind === "website")?.tags).toEqual(["Web"]);
     expect(await db.savedItems.count()).toBe(2);
+  });
+
+  it("remembers website overrides across reads and separates preview captures from selection", async () => {
+    const db = createDatabase();
+    const repo = new InspirationRepository(db);
+    const { item } = await repo.createSavedItem({ kind: "website", url: createCapture().url });
+    const read = async () => (await new InspirationRepository(db).getSavedItem(item.id))!.cover;
+    const blob = new Blob(["sample"], { type: "image/webp" });
+    const pageShot = { blob, preview: blob, width: 800, height: 1200 };
+    await repo.updateSavedItem(item.id, { pageShot });
+    expect(websiteSource(await read())).toBe("default");
+    await repo.updateSavedItem(item.id, { coverSource: "screenshot" });
+    expect(prefersShot(await read(), false)).toBe(true);
+    const og = "https://example.com/image.png";
+    await repo.updateSavedItem(item.id, { coverSource: "og", coverOgImage: og });
+    expect(prefersShot(await read(), true)).toBe(false);
+    expect(websiteImage(await read()).image).toBe(og);
+    await repo.updateSavedItem(item.id, { coverSource: "screenshot", pageShot });
+    expect(prefersShot(await read(), false)).toBe(true);
+    await repo.updateSavedItem(item.id, { coverSource: "upload", coverBlob: blob });
+    expect(prefersShot(await read(), true)).toBe(false);
+    expect(websiteImage(await read()).blob).toBeTruthy();
+    await repo.updateSavedItem(item.id, { coverSource: "default" });
+    for (const global of [false, true]) expect(prefersShot(await read(), global)).toBe(global);
+    expect(websiteImage(await read()).image).toBe(og);
+    expect(websiteImage(await read()).blob).toBeUndefined();
   });
 
   it("adds and replaces a website screenshot independently of the OG image", async () => {
@@ -1047,4 +1103,30 @@ it("creates a sidebar collection first without pinning ordinary collections", as
   expect(rows.find(row => row.id === ordinary.id)?.pinPosition).toBeUndefined();
   expect(rows.find(row => row.id === a)?.pinPosition).toBe(1);
   expect(rows.find(row => row.id === b)?.pinPosition).toBe(0);
+});
+
+it("retains the last good article, translation and status across incomplete, failed and interrupted refreshes", async () => {
+  const db = createDatabase();
+  const repo = new InspirationRepository(db);
+  const capture = createCapture({ cleanHtml: '<p>Readable article text</p><img src="/a"><img src="/b"><pre>code</pre>', authors: [{ name: "Ada" }] });
+  const { item } = await repo.createSavedItem({ kind: "article", url: capture.url });
+  await repo.completeCapture(item.id, capture);
+  const saved = (await repo.getSnapshot(item.id))!;
+  await repo.saveTranslation(saved, { language: "en-US", service: "test", source: "test", parts: ["cached"], total: 1 });
+  const previous = await repo.getSnapshot(item.id);
+  await db.savedItems.update(item.id, { title: "Personal title" });
+  await repo.completeCapture(item.id, { ...capture, cleanHtml: capture.cleanHtml.replace('<img src="/b">', '') });
+  expect(await repo.getSnapshot(item.id)).toEqual(previous);
+  await repo.markCaptureStarted(item.id);
+  await repo.failCapture(item.id, "offline");
+  expect((await repo.getSavedItem(item.id))?.snapshotStatus).toBe("complete");
+  await repo.markCaptureStarted(item.id);
+  await repo.recoverInterruptedCaptureTasks();
+  expect(await repo.getSavedItem(item.id)).toMatchObject({ title: "Personal title", snapshotStatus: "complete" });
+  await repo.completeCapture(item.id, capture);
+  expect(await repo.getSnapshot(item.id)).toEqual(previous);
+  await repo.completeCapture(item.id, { ...capture, cleanHtml: capture.cleanHtml + "<p>New</p>", cleanText: capture.cleanText + " New" });
+  expect((await repo.getSnapshot(item.id))?.translation).toBeUndefined();
+  expect((await repo.getSavedItem(item.id))?.title).toBe("Personal title");
+  db.close();
 });

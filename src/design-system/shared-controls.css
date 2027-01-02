@@ -3,7 +3,7 @@
    in native Chromium surfaces while retaining the original round fallback elsewhere. */
 @supports (corner-shape: superellipse(1.6)) {
   :where(*, *::before, *::after) { corner-shape: var(--corner-shape-smooth); }
-  :where(.sidebar-scrollbar, .sidebar-scrollbar-thumb, .quick-filters button, .cover-orb i, .floating-trigger, .switch-control, .switch-thumb, .radio-indicator, .empty-mark, .toast-message, .toast-action, .toast-close, .t-spinner-check-track, .t-spinner-check-arc, .t-spinner-check-fill, .t-spinner-check-mark) { corner-shape: round; }
+  :where(.sidebar-scrollbar, .sidebar-scrollbar-thumb, .quick-filters button, .cover-orb i, .floating-trigger, .switch-control, .switch-thumb, .radio-indicator, .empty-mark, .toast-message, .toast-action, .toast-close) { corner-shape: round; }
 }
 html { overflow-y: scroll; scrollbar-gutter: stable; }
 html, body, #root { min-height: 100%; margin: 0; }
@@ -289,10 +289,15 @@ html[data-theme="dark"] .tag-input-chip:is(:hover, :focus-visible) { color: var(
 .tag-input-popover[data-floating] { border-radius: var(--radius-card); }
 .tag-input-popover[data-floating] > button { border-radius: calc(var(--radius-card) - 8px); }
 @media (prefers-reduced-motion: no-preference) {
-  .tag-input-popover[data-floating], .wd-reading-options > .popover-surface,
-  .facet-menu, .facet-submenu, .item-context-popover, .menu-popover,
+  .tag-input-popover[data-floating],
+  .facet-menu, .facet-submenu, .item-context-popover, .menu-popover:not([data-exiting]),
   .popover-surface:is(.facet-filter-popover, .collection-picker-popover, .mobile-navigation-popover, .display-options, .select-menu-popover)[data-entering] {
     animation: facet-popover-in 160ms cubic-bezier(.16, 1, .3, 1);
   }
+  .menu-popover[data-exiting] {
+    pointer-events: none;
+    animation: menu-popover-out 120ms ease-in both;
+  }
 }
+@keyframes menu-popover-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @keyframes facet-popover-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

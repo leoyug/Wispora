@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { bindImageZoom } from "@/src/design-system/imageZoom";
+import "@/src/design-system/imageZoom.css";
+import { useCallback, useState, type CSSProperties } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { SelectMenu } from "@/src/components/ui/SelectMenu";
 import { Tab, TabList, TabPanel, Tabs } from "@/src/components/ui/Tabs";
@@ -159,6 +161,10 @@ export function FoundationPreview({ isDark }: { isDark: boolean }) {
 }
 
 export function EffectsPreview({ isDark }: { isDark: boolean }) {
+  const open = t("放大图片"), close = t("收起图片"), label = t("图片预览");
+  const attachZoom = useCallback((node: HTMLImageElement | null) => {
+    if (node) return bindImageZoom(node, { open, close, label });
+  }, [open, close, label]);
   const [duration, setDuration] = useState("--duration-fast");
   const [active, setActive] = useState(false);
 
@@ -211,6 +217,15 @@ export function EffectsPreview({ isDark }: { isDark: boolean }) {
         <span className={active ? "is-active" : undefined} style={{ transitionDuration: `var(${duration})` }} />
       </div>
       <TokenLists match={motionTokens} label={t("动效")} isDark={isDark} />
+    </section>
+    <section className="palette-family">
+      <div>
+        <h3>{t("图片原位缩放")}</h3>
+        <p className="token-catalog-note">{t("按住图片轻微缩小，松开放大。再次点击或按 Esc 回到原位。")}</p>
+      </div>
+      <img className="image-zoom-demo" src="/assets/covers/gradient-wall/01.webp" alt={t("渐变封面")}
+        ref={attachZoom} />
+      <p className="token-catalog-note">{t("按压 97.5% · 90ms　回弹 150ms　放大 440ms　收回 320ms")}</p>
     </section>
   </div>;
 }

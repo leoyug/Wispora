@@ -1,5 +1,6 @@
 import { useContext, useEffect, type ComponentProps, type ReactNode } from "react";
 import { Dialog, DialogTrigger, Menu as AriaMenu, MenuItem as AriaMenuItem, MenuTrigger as AriaMenuTrigger, Popover, SubmenuTrigger, OverlayTriggerStateContext, PopoverContext } from "react-aria-components";
+import { MenuHighlight } from "./MenuHighlight";
 import { cn } from "@/src/lib/cn";
 
 // Intent UI menu anatomy. Both anchored and pointer menus share items and states.
@@ -7,7 +8,7 @@ export const Menu = AriaMenuTrigger;
 export const MenuSubMenu = SubmenuTrigger;
 
 export function MenuSurface({ className, ...props }: ComponentProps<typeof AriaMenu>) {
-  return <AriaMenu className={typeof className === "function" ? (state) => cn("menu-content", className(state)) : cn("menu-content", className)} {...props} />;
+  return <MenuHighlight><AriaMenu className={typeof className === "function" ? (state) => cn("menu-content", className(state)) : cn("menu-content", className)} {...props} /></MenuHighlight>;
 }
 
 export function MenuContent({ children, placement = "top start", className, ...props }: Omit<ComponentProps<typeof AriaMenu>, "children"> & { children: ReactNode; placement?: ComponentProps<typeof Popover>["placement"] }) {

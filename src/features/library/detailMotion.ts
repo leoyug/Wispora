@@ -49,7 +49,7 @@ export function sharedMedia(root: HTMLElement, id: string, exit = false) {
   root.querySelectorAll(".wd-shot-bridge").forEach(node => node.remove());
   const card = document.querySelector<HTMLElement>(`[data-detail-id="${CSS.escape(id)}"]`);
   const source = card?.querySelector<HTMLElement>(".card-cover-wrap,.list-item-cover,.follow-avatar");
-  const target = root.querySelector<HTMLElement>(".wd-stage:not(.wd-out) :is(.wd-photo,.wd-shot,.wd-profile .wd-avatar)");
+  const target = root.querySelector<HTMLElement>(".wd-stage:not(.wd-out) :is(.wd-web:not([inert]) .wd-photo,.wd-web:not([inert]) .wd-shot,.wd-profile .wd-avatar)");
   if (!source || !target || target.getAttribute("aria-pressed") === "true" || root.querySelector(".wd-lightbox,.wd-out")) return;
   const a = source.getBoundingClientRect(),
     b = target.getBoundingClientRect();

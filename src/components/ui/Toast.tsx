@@ -14,6 +14,7 @@ export interface ToastAction {
 }
 
 export interface ToastOptions {
+  operation?: string;
   tone?: ToastTone;
   description?: ReactNode;
   duration?: number;
@@ -39,8 +40,8 @@ const ACTION_TOAST_DURATION = 7000;
 let nextToastId = 0;
 
 function toastDuration(options: ToastOptions) {
-  if (options.duration !== undefined) return options.duration;
   if (options.isLoading) return 0;
+  if (options.duration !== undefined) return options.duration;
   return options.action ? ACTION_TOAST_DURATION : DEFAULT_TOAST_DURATION;
 }
 
@@ -74,7 +75,7 @@ function ManagedToast({ toast, onDismiss }: { toast: ToastState; onDismiss: (id:
     Promise.resolve().then(toast.action.onPress).catch(() => undefined);
   };
 
-  return <RareToastCard id={toast.id} type={toast.isLoading ? "loading" : toast.tone ?? "neutral"} title={toast.title} description={toast.description} action={toast.action ? { label: toast.action.label, onPress: invokeAction } : undefined} shortcut={toast.shortcut} onDismiss={() => onDismiss(toast.id)} />;
+  return <RareToastCard operation={toast.operation} id={toast.id} type={toast.isLoading ? "loading" : toast.tone ?? "neutral"} title={toast.title} description={toast.description} action={toast.action ? { label: toast.action.label, onPress: invokeAction } : undefined} shortcut={toast.shortcut} onDismiss={() => onDismiss(toast.id)} />;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -126,7 +127,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showUndoToast = useCallback((message: string, options: { subject?: string; onUndo: () => void | Promise<void> }) => {
     const title = <>{message}{options.subject ? <> <strong className="toast-undo-subject">“{options.subject}”</strong></> : null}</>;
-    return showToast(title, { tone: "success", shortcut: "undo", action: { label: t("撤回"), onPress: options.onUndo } });
+    return showToast(title, { operation: message, tone: "success", shortcut: "undo", action: { label: t("撤回"), onPress: async () => {
+      try { await options.onUndo(); }
+      catch { showToast(t("撤回失败，请稍后重试"), { tone: "danger" }); }
+    } } });
   }, [showToast]);
 
   const updateToast = useCallback((id: number, title: ReactNode, options: ToastUpdateOptions = {}) => {
@@ -135,7 +139,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     const action = options.action === null ? undefined : options.action ?? current.action;
     const isLoading = options.isLoading ?? false;
-    publish({ ...current, ...options, id, title, action, isLoading,
+    publish({ ...current, ...options, id, title, action, isLoading, operation: options.operation,
+      shortcut: action ? options.shortcut ?? current.shortcut : undefined,
       description: options.description === null ? undefined : options.description ?? current.description,
       duration: toastDuration({ ...options, action, isLoading }), revision: current.revision + 1 });
   }, [publish]);
@@ -178,7 +183,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           if (front) { event.stopPropagation(); dismissToast(Number(front.dataset.toastId)); }
         }}>
         <Toaster id={toasterId} className="toast-viewport" position="top-center" swipeDirections={["top", "left", "right"]} visibleToasts={3} gap={10} expand={focused} hotkey={["altKey", "KeyT"]}
-          offset={20} mobileOffset={16} containerAriaLabel={t("通知")} customAriaLabel={t("通知")} toastOptions={{ unstyled: true, className: "toast-stack-item", duration: Infinity }} />
+          offset={{top:"max(66px, env(safe-area-inset-top), var(--reader-notice-top, 0px))"}} mobileOffset={{top:"max(66px, env(safe-area-inset-top), var(--reader-notice-top, 0px))",left:16,right:16}} containerAriaLabel={t("通知")} customAriaLabel={t("通知")} toastOptions={{ unstyled: true, className: "toast-stack-item", duration: Infinity }} />
       </div>
     </StackPausedContext.Provider>, document.body)}
   </ToastContext.Provider>;

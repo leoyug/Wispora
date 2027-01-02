@@ -6,10 +6,12 @@ export interface PageCapture {
   baseUrl?: string;
   canonicalUrl?: string;
   title: string;
+  articleTitle?: string;
   documentTitle?: string;
   description: string;
   siteName?: string;
   byline?: string;
+  authors?: {name:string;url?:string}[];
   excerpt?: string;
   cleanText: string;
   cleanHtml: string;
@@ -41,6 +43,8 @@ export type ExtensionRequest =
   | { type: "ai:preview"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:config:test"; settings: AiSettings & { apiKey?: string } }
   | { type: "ai:process" }
+  | { type: "ai:translate:cancel"; jobId: string }
+  | import("@/src/ai/translation").TranslationRequest
   | { type: "ai:retry"; itemId: string }
   | { type: "ai:retry-failed" }
   | { type: "ai:tasks:summary" };

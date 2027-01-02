@@ -150,6 +150,7 @@ function PreviewSection({ activeChapter, chapter, description, children }: {
 }
 
 export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => void; currentChapter?: string }) {
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [confirmPreview, setConfirmPreview] = useState(false);
   const [savedPosition] = useState(readPreviewPosition);
   const [colorTab, setColorTab] = useState<ColorPreviewTab>(savedPosition?.colorTab ?? "primitive");
@@ -220,6 +221,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
   const [previewTags, setPreviewTags] = useState<string[]>(["design"]);
   const [previewProvider, setPreviewProvider] = useState<AiProviderId>("openai");
   const [previewModel, setPreviewModel] = useState("gpt-4.1-mini");
+  const [previewCoverSource, setPreviewCoverSource] = useState("default");
   const [previewSort, setPreviewSort] = useState<"newest" | "oldest">("newest");
   const [previewSwitch, setPreviewSwitch] = useState(true);
   const [previewStorage, setPreviewStorage] = useState<"session" | "local">("session");
@@ -277,7 +279,8 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
             </div>
           </PreviewSection>
 
-          <PreviewSection activeChapter={activeChapter} chapter="components" description={t("标签输入、菜单、弹窗、提示、滚动区域与设置布局的真实组件。")}><ComponentPreview /></PreviewSection>
+          <PreviewSection activeChapter={activeChapter} chapter="components" description={t("标签输入、菜单、弹窗、提示、滚动区域与设置布局的真实组件。")}>
+            <ComponentPreview />
             <div className="brand-icon-sizes">
               {[16, 18, 20, 22, 32].map((size) => (
                 <figure key={size}>
@@ -287,6 +290,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 </figure>
               ))}
             </div>
+          </PreviewSection>
           <PreviewSection activeChapter={activeChapter} chapter="controls" description={t("通过既有 variant 扩展语义，而不是创建相似按钮。")}>
             <div className="component-stack">
               <div className="component-row">
@@ -328,10 +332,12 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 <RadioGroup className="ai-key-storage" showOptionTooltips label={t("保存方式")} value={previewStorage} onChange={setPreviewStorage} options={[{ value: "session", label: t("仅当前会话") }, { value: "local", label: t("本地浏览器") }]} />
                 <Badge>{t("产品设计")}</Badge><Badge variant="neutral">React Aria</Badge>
                 <FacetFilter showSummary label={t("标签")} icon={<TagsIcon trigger="parent" size={20} aria-hidden="true" />} options={[{ id: "design", label: t("设计"), count: 15 }, { id: "react", label: "React", count: 8 }, { id: "motion", label: t("动效"), count: 6 }]} selectedValues={previewTags} onChange={setPreviewTags} searchable searchPlaceholder={t("搜索标签")} />
-                <SelectMenu label={t("封面")} value="default" options={[
+                <SelectMenu label={t("封面")} value={previewCoverSource} options={[
                   { value: "default", label: t("默认"), hint: t("页面 OG 图") },
+                  { value: "og", label: t("页面 OG 图") },
+                  { value: "screenshot", label: t("网站截图") },
                   { value: "refresh", label: t("重新生成"), separatorBefore: true },
-                ]} onChange={() => {}} />
+                ]} onChange={value => { if (value !== "refresh") setPreviewCoverSource(value); }} />
                 <SelectMenu label={t("排序方式")} value={previewSort} options={[{ value: "newest", label: t("最近收藏"), icon: <ArrowUpDownIcon size={16} /> }, { value: "oldest", label: t("最早收藏"), icon: <ArrowUpDownIcon size={16} /> }]} onChange={setPreviewSort} icon={<ArrowUpDownIcon size={18} aria-hidden="true" />} />
                 <LibraryLayoutSelect<"newest"|"oldest"|"updated"> value={previewLayout.view==='l'?previewLayout.density:'cards'} cfg={previewLayout} change={setPreviewLayout} sort={previewOrder} onSort={setPreviewOrder} options={[{value:"newest",label:t("最近收藏")},{value:"oldest",label:t("最早收藏")},{value:"updated",label:t("最近更新")}]} />
               </div>
@@ -351,7 +357,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
                 }>
                   {previewGroup && <Switch label={t("优先使用已有标签")} description={t("发送最多 100 个已有标签名称，减少近义标签。")} defaultSelected />}
                 </SettingsGroup>
-                <SettingsDisclosure title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
+                <SettingsDisclosure expanded={previewExpanded} onExpandedChange={setPreviewExpanded} title={t("简报提示词")} description={t("告诉 AI 你希望它怎么写。留空时，AI 会按默认方式撰写。")}>
                   <SettingsRow title={t("简报标题")} description={t("每期简报最上方的标题。")}/>
                   <SettingsRow title={t("每条收藏的介绍")} description={t("打开简报后，每条收藏下方的推荐理由。")}/>
                 </SettingsDisclosure>
@@ -456,7 +462,7 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               title={t("正文快照")}
               source="example.com"
               status={t("完整")}
-              html={'<pre><code class="language-css">.example { color: inherit; }\n/* The current theme supplies the text color. */</code></pre><pre><code class="language-jsx">export const Example = () =&gt; &lt;span className="example"&gt;Wispora&lt;/span&gt;;</code></pre><pre>Plain text</pre>'}
+              html={'<pre><code class="language-css">.example { color: inherit; }\n/* The current theme supplies the text color. Toggle line wrapping to read this longer comment without scrolling horizontally. */</code></pre><pre><code class="language-jsx">export const Example = () =&gt; &lt;span className="example"&gt;Wispora&lt;/span&gt;;</code></pre><pre>Plain text</pre>'}
               isArticle
             />
           </PreviewSection>
@@ -495,14 +501,16 @@ export function DesignSystemPage({ onBack, currentChapter }: { onBack: () => voi
               <div className="component-row">
                 <Button variant="secondary" onPress={() => showToast(t("已应用筛选"), { action: { label: t("查看"), onPress: () => { showToast(t("当前正在查看筛选结果"), { tone: "info" }); } } })}>{t("普通操作")}</Button>
                 <Button variant="secondary" onPress={() => showUndoToast(t("已删除收藏项"), { subject: "Rows is an unapologetically creative design collection", onUndo: () => { showToast(t("已撤回删除"), { tone: "success" }); } })}>{t("删除撤回")}</Button>
-                <Button variant="secondary" onPress={() => showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
+                <Button variant="secondary" onPress={() => showUndoToast(tf("已添加 {count} 个收藏项", { count: 4 }), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } })}>{t("批量撤回")}</Button>
                 <Button variant="secondary" onPress={() => showToast(t("正在整理收藏项"), { isLoading: true })}>{t("正在整理收藏项")}</Button>
+                <Button variant="secondary" onPress={()=>showUndoToast(t("已标为星标"),{onUndo:()=>{showToast(t("已取消星标"))}})}>{t("已标为星标")}</Button>
+                <Button variant="secondary" onPress={()=>showToast(t("截图失败，请重新选择「网站截图」后在原网页点击 Wispora 图标"), {tone:"danger"})}>{t("长文案")}</Button>
                 <Button variant="secondary" onPress={previewLoadingToast}>{t("异步状态")}</Button>
                 <Button variant="secondary" onPress={() => {
                   clearToasts();
-                  showToast(t("链接已复制"), { tone: "success", duration: 10000 });
-                  showToast(t("部分网站未补全"), { description: t("收藏已保存，可稍后重新整理。"), tone: "warning", duration: 10000 });
-                  showUndoToast(t("已添加 4 个收藏项"), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } });
+                  showToast(t("链接已复制"), { tone: "success" });
+                  showToast(t("部分网站未补全"), { description: t("收藏已保存，可稍后重新整理。"), tone: "warning" });
+                  showUndoToast(tf("已添加 {count} 个收藏项", { count: 4 }), { onUndo: () => { showToast(t("已撤回批量添加"), { tone: "success" }); } });
                 }}>{t("堆叠通知")}</Button>
                 <Button variant="secondary" onPress={clearToasts}>{t("清空通知")}</Button>
               </div>

@@ -15,6 +15,7 @@ export function sameContent(a: LibraryItem, b: LibraryItem) {
     a.originalUrl === b.originalUrl && a.canonicalUrl === b.canonicalUrl && a.createdAt === b.createdAt &&
     a.localShot?.id === b.localShot?.id && a.cover.fileId === b.cover.fileId &&
     a.pageShot?.blob.size === b.pageShot?.blob.size && a.pageShot?.preview.size === b.pageShot?.preview.size &&
+    a.cover.websiteSource === b.cover.websiteSource && a.cover.source === b.cover.source && a.cover.ogImage === b.cover.ogImage &&
     a.cover.image === b.cover.image && a.cover.blob?.size === b.cover.blob?.size &&
     a.cover.blob?.type === b.cover.blob?.type && a.cover.isUserSelected === b.cover.isUserSelected &&
     a.cover.width === b.cover.width && a.cover.height === b.cover.height &&

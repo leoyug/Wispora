@@ -30,8 +30,15 @@ export default defineUnlistedScript({
       const { width } = plan();
       const canvas = await html2canvas(root, {
         scale: width / pageWidth, width: pageWidth, height: root.scrollHeight,
-        onclone: (_, element) => {
-          if (!selector) return;
+        onclone: (doc, element) => {
+          // html2canvas clips both axes even for overflow-x: clip on a
+          // viewport-height document. Only relax the cloned page boundary.
+          if (!selector) {
+            for (const node of [doc.documentElement, doc.body]) {
+              if (node.clientHeight < root.scrollHeight) node.style.setProperty("overflow", "visible", "important");
+            }
+            return;
+          }
           element.style.setProperty("height", root.scrollHeight + "px", "important");
           element.style.setProperty("max-height", "none", "important");
           element.style.setProperty("overflow", "visible", "important");

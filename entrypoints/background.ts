@@ -1,3 +1,4 @@
+import { remoteArticle } from "@/src/capture/remoteArticle";
 import { BUTTON_STYLE_KEY, initializeInstalledButtonStyle, normalizeButtonStyle } from "@/src/lib/buttonPreference";
 import { captureFullPage, shotFailure } from "@/src/capture/fullPageShot";
 import { readLimitedHtml } from "@/src/capture/readLimitedHtml";
@@ -13,6 +14,7 @@ import { sample, defaultPreferences } from "@/src/ai/preferences";
 import { getAppLanguage } from "@/src/i18n/language";
 import { aiRequestOptions } from "@/src/ai/presets";
 import { OpenAiCompatibleProvider } from "@/src/ai/openAiCompatibleProvider";
+import { translateNext } from "@/src/ai/translationRunner";
 import { processAiQueue, retryAnalysis } from "@/src/ai/runner";
 import { readRemoteMetadata } from "@/src/capture/readRemoteMetadata";
 import { analyzeSiteIcon } from "@/src/capture/analyzeSiteIcon";
@@ -43,8 +45,17 @@ async function readTab(tabId: number) {
     target: { tabId },
     files: ["/capture-page.js"],
   });
-  const capture = results[0]?.result as PageCapture | undefined;
+  const capture = results[0]?.result as (PageCapture & {needsFallback:boolean;loss:number}) | undefined;
   if (!capture?.url) throw new Error("页面采集脚本未返回内容。");
+  if (capture.needsFallback && capture.loss>0) {
+    try {
+      const [result]=await browser.scripting.executeScript({target:{tabId},files:["/capture-backup.js"]});
+      const alternate=result?.result as typeof capture | undefined;
+      if (alternate?.url===capture.url && alternate.loss<capture.loss) {
+        return {...alternate,byline:alternate.byline || capture.byline,excerpt:alternate.excerpt || capture.excerpt};
+      }
+    } catch { /* Keep the primary snapshot if the page navigated. */ }
+  }
   return capture;
 }
 
@@ -168,7 +179,9 @@ async function captureRemotePage(
       if (!response.ok) throw new Error(`网站返回 HTTP ${response.status}，无法补全。`);
       const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
       if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) throw new Error("目标地址没有返回网页内容。");
-      capture = readRemoteMetadata(await readLimitedHtml(response), request.url, response.url || request.url);
+      const html=await readLimitedHtml(response);
+      capture = readRemoteMetadata(html, request.url, response.url || request.url);
+      if (item.kind==="article" && !request.refreshArticleCover) capture=await remoteArticle(html,capture);
     } finally {
       clearTimeout(timeout);
     }
@@ -259,6 +272,8 @@ export default defineBackground(() => {
     for (const port of captureLanguagePorts) void sendAppearance(port, languageRevision);
   });
 
+  // Only live fetch handles are transient. Translation checkpoints are stored in IndexedDB.
+  const translations = new Map<string, AbortController>();
   browser.runtime.onMessage.addListener((request: ExtensionRequest, sender) => {
     if (request.type.startsWith("ai:") && !isTrustedAiMessageSender(
       sender,
@@ -321,6 +336,17 @@ export default defineBackground(() => {
       });
     }
     if (request.type === "ai:process") return processAiQueue().then(() => inspirationRepository.getAiTaskSummary());
+    if (request.type === "ai:translate:cancel") {
+      translations.get(request.jobId)?.abort();
+      return Promise.resolve(true);
+    }
+    if (request.type === "ai:translate") {
+      const id = request.jobId ?? crypto.randomUUID();
+      if (translations.has(id)) return Promise.reject(new Error("Translation already running"));
+      const controller = new AbortController();
+      translations.set(id, controller);
+      return runHostOperation(() => translateNext(request, controller.signal)).finally(() => translations.delete(id));
+    }
     if (request.type === "ai:retry") {
       return retryAnalysis(request.itemId);
     }

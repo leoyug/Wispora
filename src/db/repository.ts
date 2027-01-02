@@ -84,6 +84,23 @@ function hasReadableFields(snapshot: Snapshot) {
     );
 }
 
+// The worker has no DOM. Compare structural tags in the already sanitized snapshots.
+function losesArticleContent(previous: Snapshot, incoming: Snapshot) {
+  if (previous.cleanText?.length > incoming.cleanText.length * 2) return true;
+  const count = (html: string) => {
+    const counts = new Map<string, number>();
+    for (const match of html.matchAll(/<(img|pre|table|math|figcaption|video)(?=[\s>])/gi)) {
+      const tag = match[1]!.toLowerCase();
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const before = count(previous.cleanHtml);
+  const after = count(incoming.cleanHtml);
+  for (const [tag, n] of before) if ((after.get(tag) ?? 0) < n) return true;
+  return false;
+}
+
 export type BatchAction =
   | { kind: "join"; collections: string[]; name: string }
   | { kind: "remove"; collectionId: string }
@@ -133,6 +150,21 @@ export class InspirationRepository {
     });
   }
 
+  async saveTranslation(snapshot: Snapshot, translation: Snapshot["translation"]) {
+    await this.database.transaction("rw", this.database.snapshots, this.database.savedItems, async () => {
+      const current = await this.database.snapshots.get(snapshot.id);
+      const item = await this.database.savedItems.get(snapshot.itemId);
+      if (item?.kind !== "article" || current?.itemId !== snapshot.itemId ||
+          current.title !== snapshot.title || current.cleanHtml !== snapshot.cleanHtml ||
+          current.capturedAt !== snapshot.capturedAt || current.cleanText !== snapshot.cleanText ||
+          current.completeness !== snapshot.completeness ||
+          JSON.stringify(current.translation) !== JSON.stringify(snapshot.translation)) {
+        throw new Error("Snapshot changed");
+      }
+      await this.database.snapshots.update(snapshot.id, { translation });
+    });
+  }
+
   async getSnapshot(itemId: string) {
     const snapshot = await this.database.snapshots.where("itemId").equals(itemId).first();
     if (snapshot && !hasReadableFields(snapshot)) {
@@ -178,7 +210,11 @@ export class InspirationRepository {
         cover.label = kindLabels[nextKind];
         cover.motif = nextKind === "follow" ? "orb" : "type";
       }
+      if (nextKind === "website" && (input.coverSource === "default" || input.coverSource === "screenshot")) {
+        cover.websiteSource = input.coverSource;
+      }
       if (input.coverBlob || input.coverOgImage) {
+        delete cover.websiteSource;
         cover.source = input.coverSource ?? (input.coverBlob ? "upload" : "og");
         cover.ogImage = input.coverOgImage ?? cover.ogImage ?? (item.kind !== "article" ? cover.image : undefined);
         cover.image = input.coverOgImage;
@@ -598,7 +634,7 @@ export class InspirationRepository {
           : candidateCanonical;
         const targetItem = duplicate ?? sourceItem;
         const { title, description } = targetItem.kind === "article"
-          ? resolveXArticleMetadata(new URL(capture.url), capture.title, capture.documentTitle, capture.description)
+          ? resolveXArticleMetadata(new URL(capture.url), capture.articleTitle ?? capture.title, capture.documentTitle, capture.description)
           : capture;
         const now = Date.now();
         const snapshotId = targetItem.snapshotId ?? createId("snapshot");
@@ -610,6 +646,7 @@ export class InspirationRepository {
           baseUrl: capture.baseUrl,
           title,
           byline: capture.byline,
+          authors: capture.authors,
           excerpt: capture.excerpt,
           cleanText: capture.cleanText,
           cleanHtml: capture.cleanHtml,
@@ -620,17 +657,35 @@ export class InspirationRepository {
         const previousSnapshot = targetItem.snapshotId
           ? await this.database.snapshots.get(targetItem.snapshotId)
           : undefined;
-        const snapshot = previousSnapshot && hasReadableFields(previousSnapshot)
-          && ((previousSnapshot.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim())
-            || (typeof previousSnapshot.cleanText === "string" && previousSnapshot.cleanText.trim() && !incomingSnapshot.cleanText.trim())
-            || (previousSnapshot.completeness === "complete" && incomingSnapshot.completeness !== "complete"))
-          ? previousSnapshot
-          : incomingSnapshot;
-        const nextDescription = preserveFields ? targetItem : resolveDescription(targetItem, { description, source: "page" });
+        const article = targetItem.kind === "article";
+        const previous = previousSnapshot && hasReadableFields(previousSnapshot) && previousSnapshot.completeness !== "failed"
+          ? previousSnapshot : undefined;
+        const degraded = previous && (
+          (article && losesArticleContent(previous, incomingSnapshot)) ||
+          (previous.cleanHtml.trim() && !incomingSnapshot.cleanHtml.trim()) ||
+          (previous.cleanText?.trim() && !incomingSnapshot.cleanText.trim()) ||
+          (previous.completeness === "complete" && incomingSnapshot.completeness !== "complete") ||
+          incomingSnapshot.completeness === "failed"
+        );
+        // Refreshing metadata alone must not invalidate the source fingerprint or the reading anchor.
+        if (article && previous && !degraded && previous.title === incomingSnapshot.title &&
+            previous.cleanHtml === incomingSnapshot.cleanHtml && previous.cleanText === incomingSnapshot.cleanText &&
+            previous.completeness === incomingSnapshot.completeness) {
+          incomingSnapshot.capturedAt = previous.capturedAt;
+          incomingSnapshot.translation = previous.translation;
+          if (!incomingSnapshot.authors?.length && !incomingSnapshot.byline) {
+            incomingSnapshot.authors = previous.authors;
+            incomingSnapshot.byline = previous.byline;
+          }
+        }
+        const snapshot = previous && degraded ? previous : incomingSnapshot;
+        const manualTitle = article && previous?.title && targetItem.title !== previous.title;
+        const retained = snapshot === previousSnapshot && targetItem.kind === "article";
+        const nextDescription = preserveFields || retained ? targetItem : resolveDescription(targetItem, { description, source: "page" });
         const automaticImage = targetItem.kind === "article" && !targetItem.cover.source
           ? capture.articleCover ?? capture.ogImage
           : capture.ogImage;
-        const nextCover = targetItem.cover.isUserSelected
+        const nextCover = retained || targetItem.cover.isUserSelected
           ? targetItem.cover
           : {
               ...targetItem.cover,
@@ -638,8 +693,8 @@ export class InspirationRepository {
               blob: undefined,
               label: title || targetItem.cover.label,
             };
-        if (capture.ogImage) nextCover.ogImage = capture.ogImage;
-        if (!targetItem.cover.isUserSelected && targetItem.localCover) {
+        if (!retained && capture.ogImage) nextCover.ogImage = capture.ogImage;
+        if (!retained && !targetItem.cover.isUserSelected && targetItem.localCover) {
           await this.media.replace(targetItem.id, "cover");
           await this.database.savedItems.update(targetItem.id, { localCover: undefined });
         }
@@ -648,7 +703,7 @@ export class InspirationRepository {
         await this.database.savedItems.update(targetItem.id, {
           canonicalUrl,
           siteHost: new URL(candidateCanonical).hostname.replace(/^www\./, ""),
-          title: preserveFields ? targetItem.title : title.trim() || targetItem.title,
+          title: preserveFields || manualTitle || (retained && !duplicate) ? targetItem.title : title.trim() || targetItem.title,
           description: nextDescription.description,
           descriptionSource: nextDescription.descriptionSource,
           cover: nextCover,
@@ -696,10 +751,16 @@ export class InspirationRepository {
     });
   }
 
+  private async statusAfterCaptureFailure(itemId: string) {
+    const item = await this.database.savedItems.get(itemId);
+    const snapshot = item?.snapshotId ? await this.database.snapshots.get(item.snapshotId) : undefined;
+    return snapshot && hasReadableFields(snapshot) ? snapshot.completeness : "failed";
+  }
+
   async failCapture(itemId: string, reason: string) {
     const now = Date.now();
-    await this.database.transaction("rw", this.database.savedItems, this.database.tasks, async () => {
-      await this.database.savedItems.update(itemId, { snapshotStatus: "failed", updatedAt: now });
+    await this.database.transaction("rw", this.database.savedItems, this.database.tasks, this.database.snapshots, async () => {
+      await this.database.savedItems.update(itemId, { snapshotStatus: await this.statusAfterCaptureFailure(itemId), updatedAt: now });
       const task = await this.database.tasks.where("itemId").equals(itemId).and((candidate) => candidate.type === "capture").first();
       if (task) await this.database.tasks.update(task.id, { status: "failed", lastError: reason, updatedAt: now });
     });
@@ -707,7 +768,7 @@ export class InspirationRepository {
 
   async recoverInterruptedCaptureTasks() {
     const now = Date.now();
-    await this.database.transaction("rw", this.database.savedItems, this.database.tasks, async () => {
+    await this.database.transaction("rw", this.database.savedItems, this.database.tasks, this.database.snapshots, async () => {
       const interrupted = await this.database.tasks.where("status").equals("running").and((task) => task.type === "capture").toArray();
       if (!interrupted.length) return;
       const error = "浏览器后台在采集期间中断，请在来源页面重试。";
@@ -715,10 +776,10 @@ export class InspirationRepository {
         key: task.id,
         changes: { status: "failed", lastError: error, updatedAt: now },
       })));
-      await this.database.savedItems.bulkUpdate(interrupted.map((task) => ({
+      await this.database.savedItems.bulkUpdate(await Promise.all(interrupted.map(async (task) => ({
         key: task.itemId,
-        changes: { snapshotStatus: "failed", updatedAt: now },
-      })));
+        changes: { snapshotStatus: await this.statusAfterCaptureFailure(task.itemId), updatedAt: now },
+      }))));
     });
   }
 

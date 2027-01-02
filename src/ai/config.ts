@@ -84,11 +84,13 @@ async function readCredential(stored: Record<string, unknown>) {
 }
 
 /** For independent features. The caller must verify its own grant before sending. */
-export async function getDigestCredentials() {
+export async function getProviderCredentials() {
   const credential = await getStoredCredential();
   validateEndpoint(credential.settings);
   return credential.settings.model && (credential.apiKey || isLocalProvider(credential.settings.provider)) ? credential : null;
 }
+
+export const getDigestCredentials = getProviderCredentials;
 
 export async function getAiCredentials(): Promise<{ settings: AiSettings; apiKey: string } | null> {
   const credential = await getStoredCredential();

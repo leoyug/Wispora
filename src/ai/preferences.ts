@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SavedItem } from "@/src/domain/inspiration";
 import type { AiAnalysisInput } from "./types";
 
 export const preferenceSchema = z.object({
@@ -14,6 +15,13 @@ export const preferenceSchema = z.object({
 });
 export type Preferences = z.infer<typeof preferenceSchema>;
 export const defaultPreferences = preferenceSchema.parse({});
+
+export function organizationScope(prefs: Preferences, item: Pick<SavedItem, "description" | "descriptionSource" | "tagsEditedAt">) {
+  return {
+    description: prefs.description && (!item.description.trim() || item.descriptionSource === "ai"),
+    tags: prefs.tags && !item.tagsEditedAt,
+  };
+}
 
 function hostname(value: string) {
   return new URL(value).hostname.toLowerCase().replace(/\.$/, "");
