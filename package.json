@@ -8,7 +8,7 @@
   "bugs": {
     "url": "https://github.com/leoyug/Wispora/issues"
   },
-  "version": "0.8.14",
+  "version": "0.8.13",
   "private": true,
   "license": "MIT",
   "type": "module",

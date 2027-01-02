@@ -82,8 +82,8 @@ it("resolves bilingual notifications including variable values", () => {
     ["未能保存按钮样式，请重试。", "Couldn’t save the button style. Try again.", "OctagonX"],
     ["已经是最新版本", "You're up to date", "Info"],
     [
-      "发现新版本 v0.8.14，请关闭扩展页面等待浏览器更新。",
-      "Version 0.8.14 is available. Close extension pages to let the browser install it.",
+      "发现新版本 v0.8.13，请关闭扩展页面等待浏览器更新。",
+      "Version 0.8.13 is available. Close extension pages to let the browser install it.",
       "Info",
     ],
     [
