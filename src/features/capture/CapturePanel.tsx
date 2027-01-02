@@ -5,7 +5,7 @@ import { NoticeIcon } from "@/src/components/ui/NoticeIcon";
 import { Badge } from "@/src/components/ui/Badge";
 import { ScrollArea } from "@/src/components/ui/ScrollArea";
 import { FileIcon, GlobeIcon, UserCheckIcon, RefreshIcon } from "@/src/components/ui/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormCheckbox } from "@/src/components/ui/FormCheckbox";
 import { Field } from "@/src/components/ui/Field";
 import { CloseButton, NativeButton } from "@/src/components/ui/Button";
@@ -59,6 +59,16 @@ export function CapturePanel({ page, initial, onClose }: CapturePanelProps) {
   const availableTags = initial?.tags ?? [];
   const [state, setState] = useState<SubmitState>("ready");
   const [result, setResult] = useState<CaptureResponse>();
+  const footer = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (state !== "success" && state !== "error") return;
+    const panel = footer.current?.closest(".capture-panel");
+    if (!panel) return;
+    // Saving replaces or disables the submit button. Respect focus moved elsewhere.
+    if (document.activeElement !== document.body) return;
+    const retry = panel.querySelector<HTMLButtonElement>(".capture-error button");
+    (retry ?? footer.current?.querySelector<HTMLButtonElement>("button:last-child"))?.focus();
+  }, [state, result]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -189,7 +199,7 @@ export function CapturePanel({ page, initial, onClose }: CapturePanelProps) {
         </>
       )}
 
-      <footer className="capture-footer">
+      <footer ref={footer} className="capture-footer">
         {result?.ok && canRetry ? <>
           <NativeButton type="button" variant="secondary" raisedVariant="raisedSecondary" disabled={retrying} onClick={() => void openDashboard(result.itemId)}>{t("查看收藏项")}</NativeButton>
           <NativeButton type="button" variant="primary" disabled={retrying} onClick={() => void retryShot()}>{retrying ? t("正在重新截图…") : t("重新截图")}</NativeButton>

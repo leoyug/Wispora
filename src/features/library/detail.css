@@ -763,7 +763,14 @@ html[data-theme="dark"] .wd-backdrop {
   font-size: var(--text-label);
 }
 .wd-preview-switch .segmented-option { min-height: 30px; padding-inline: 12px; }
-@media (max-width: 375px) { .wd-preview-switch .segmented-option { padding-inline: 4px; gap: 3px; } }
+@media (max-width: 480px) {
+  /* Keep the hit areas inside the 10px sheet gutter and 18px text inset. */
+  .wd-stage:has(.wd-sheet) ~ .wd-edges { padding-inline: 0; }
+  .wd-stage:has(.wd-sheet) ~ .wd-edges .button { width: 28px; min-width: 0; padding: 0; }
+}
+@media (max-width: 375px) {
+  .wd-preview-switch .segmented-control .segmented-option { padding-inline: 4px; gap: 3px; }
+}
 .wd-web:has(.wd-shot) { top: 52px; }
 .wd-preview-switch:has(.wd-preview-caption) ~ .wd-web { top: 76px; }
 .wd-web:has(.wd-photo[aria-pressed="true"]),

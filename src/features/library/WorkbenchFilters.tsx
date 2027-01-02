@@ -145,7 +145,17 @@ export function WorkbenchFilters({
         searchPlaceholder={tf("搜索{name}", { name: tr(label) })}
       />
       {!!f[k]?.length && (
-        <button className="facet-remove" aria-label={tf("清除{name}", { name: tr(label) })} onClick={() => update(k, [])}>
+        <button className="facet-remove" aria-label={tf("清除{name}", { name: tr(label) })} onClick={(event) => {
+          const chip = event.currentTarget.closest(".facet-chip");
+          const bar = chip?.closest(".workbench-facets");
+          update(k, []);
+          requestAnimationFrame(() => {
+            // Additional filters return to the More menu when cleared.
+            const target = chip?.isConnected ? chip.querySelector<HTMLButtonElement>(".facet-filter-trigger")
+              : bar?.querySelector<HTMLButtonElement>(".more-facets > button");
+            target?.focus();
+          });
+        }}>
           <X trigger="none" focusable="false" strokeWidth={1.2} aria-hidden="true" size={14} />
         </button>
       )}
@@ -255,7 +265,11 @@ export function WorkbenchFilters({
         </div>
       )}
       {Object.values(f).some((v) => v.length > 0) && (
-        <Button className="clear-facets" variant="ghost" size="sm" onPress={() => set({})}>
+        <Button className="clear-facets" variant="ghost" size="sm" onPress={(event) => {
+          const bar = event.target.closest(".workbench-facets");
+          set({});
+          bar?.querySelector<HTMLButtonElement>(".facet-filter-trigger")?.focus();
+        }}>
           {tr("清除")}
         </Button>
       )}

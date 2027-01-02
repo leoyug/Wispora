@@ -567,7 +567,7 @@ html[data-theme="dark"] .source-jump { color: var(--color-action-secondary-conte
 .follow-avatar { width: 40px; height: 40px; flex: 0 0 40px; display: block; box-sizing: border-box; overflow: hidden; padding: 2px; border: 1px solid var(--color-border-surface); border-radius: 42%; background: var(--color-background-surface); }
 .follow-avatar .site-icon-image { border-radius: 42%; }
 
-.inspiration-list { box-shadow: 0 0 0 var(--border-width-half) var(--color-border-surface); width: 100%; margin-top: 12px; overflow: hidden; border-radius: var(--radius-card); background: var(--color-background-surface-panel); }
+.inspiration-list { container-type: inline-size; box-shadow: 0 0 0 var(--border-width-half) var(--color-border-surface); width: 100%; margin-top: 12px; overflow: hidden; border-radius: var(--radius-card); background: var(--color-background-surface-panel); }
 .inspiration-list-item { position: relative; min-width: 0; width: 100%; min-height: 96px; display: flex; align-items: center; gap: 6px; padding: var(--space-card-edge) 48px var(--space-card-edge) 12px; color: var(--color-content-secondary); background: var(--color-background-surface-panel); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
 .inspiration-list > .inspiration-list-item { content-visibility: auto; contain-intrinsic-block-size: auto 96px; }
 .inspiration-list > .is-compact-list { contain-intrinsic-block-size: auto 50px; }
@@ -599,6 +599,25 @@ html[data-theme="dark"] .source-jump { color: var(--color-action-secondary-conte
 .list-item-title { width: 100%; overflow: hidden; margin: 0; padding: 4px; color: var(--color-content-primary); font-family: var(--font-description); font-size: var(--text-body); font-weight: 400; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 .list-item-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
 .list-item-cover { position: relative; width: 128px; height: 72px; flex: 0 0 128px; overflow: hidden; border-radius: var(--radius-panel); }
+@container (max-width: 360px) {
+  .inspiration-list-item > .list-item-cover {
+    width: clamp(64px, 23cqi, 80px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex-basis: auto;
+    margin-inline-start: 0;
+  }
+  .inspiration-list-item:not(.is-compact-list) { padding-right: 36px; }
+  .inspiration-list-item.is-compact-list {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: 24px 18px;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+  .is-compact-list > .batch-pick { grid-row: span 2; }
+  .is-compact-list > .compact-list-url { margin: 0; padding: 0; max-width: 100%; }
+}
 .list-item-cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; box-shadow: inset 0 0 0 var(--border-width-half) var(--color-border-elevated); pointer-events: none; }
 .list-item-cover .cover-image,
 .list-item-cover .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: inherit; aspect-ratio: auto; object-fit: cover; }
